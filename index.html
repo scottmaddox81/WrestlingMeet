@@ -2122,7 +2122,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // The wrestler's name from one side of a lineup row: skip rankings, grades and records.
   function cleanName(s) {
     const cells = String(s || "").split(/[|·•]/).map((x) => x.replace(/#\d+/g, "").replace(/\(\s*\d{1,2}\s*\)/g, "").replace(/\b\d{1,3}\s*-\s*\d{1,3}\b/g, "").replace(/\s+/g, " ").trim());
-    const c = cells.find((x) => /[A-Za-z]{2}/.test(x) && !/^(fr|so|jr|sr|freshman|sophomore|junior|senior)\.?$/i.test(x));
+    const c = cells.find((x) => /[A-Za-z]{2}/.test(x) && !/^(fr|so|jr|sr|freshman|sophomore|junior|senior)\.?$/i.test(x) && !/forfeit|\bempty\b|^moves (up|down)/i.test(x));
     return c ? c.replace(/^[^A-Za-z]+|[^A-Za-z.')]+$/g, "").trim() : "";
   }
   // Accepts the lineup tool's file/clipboard JSON, or plain text with one weight per line.
@@ -2141,7 +2141,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const heads = data && Array.isArray(data.heads) ? data.heads.filter((h) => typeof h === "string").map((h) => h.trim()).filter((h) => h && h.length < 50 && /[A-Za-z]/.test(h) && !/^(wt|weight|vs\.?)$/i.test(h)) : [];
     const division = rows.some((r) => [100, 105, 110, 115, 125, 130, 135, 140, 145, 155, 170, 235].includes(r.w)) && !rows.some((r) => [106, 113, 126, 132, 138, 144, 157, 165, 175, 215, 285].includes(r.w)) ? "girls" : "boys";
     const tc = (h) => h === h.toUpperCase() ? h.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : h;
-    return { rows, division, ta: tc(heads[0] || ""), tb: tc(heads[1] || ""), source: data && typeof data.source === "string" ? data.source : "" };
+    const allOf = (k) => data && Array.isArray(data[k]) ? data[k].map(cleanName).filter(Boolean) : [];
+    return { rows, division, allA: allOf("allA"), allB: allOf("allB"), ta: tc(heads[0] || ""), tb: tc(heads[1] || ""), source: data && typeof data.source === "string" ? data.source : "" };
   }
   function renderOpps() {
     const p = oppParsed;
@@ -2152,19 +2153,24 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       : "";
     const rows = opps.slice().sort((a, b) => a.team.localeCompare(b.team));
     $("oppList").innerHTML = rows.length
-      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.length} wrestlers · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
+      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
       : `<p class="empty">No opponent rosters saved yet.</p>`;
   }
   function oppFor(m) { const t = (ourSide(m) === "h" ? m.away : m.home).trim().toLowerCase(); return t ? opps.find((o) => o.team.toLowerCase() === t) || null : null; }
   function saveOpp(team, side) {
     const p = oppParsed; if (!p || !team.trim()) { $("oppMsg").textContent = "Type the team name first."; return; }
-    const o = normOpp({ team, division: p.division, source: p.source, savedAt: Date.now(), list: p.rows.map((r) => ({ w: r.w, n: side === "a" ? r.a : r.b })) });
+    // Lineup names keep their weight; the rest of the roster (from the page's dropdowns) is saved without one.
+    const list = p.rows.map((r) => ({ w: r.w, n: side === "a" ? r.a : r.b })).filter((r) => r.n);
+    const seen = new Set(list.map((r) => r.n.toLowerCase()));
+    (side === "a" ? p.allA : p.allB).forEach((n) => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ w: 0, n }); } });
+    const o = normOpp({ team, division: p.division, source: p.source, savedAt: Date.now(), list });
     if (!o || !o.list.length) { $("oppMsg").textContent = "That side has no names."; return; }
     opps = [o].concat(opps.filter((x) => x.id !== o.id)); keepOpps(); ghSaveOpp(o);
     $("oppMsg").textContent = `Saved ${o.list.length} ${o.team} wrestlers.`;
     renderOpps(); fillDatalists();
   }
   function useOpp(o) {
+    if (!o.list.some((r) => r.w)) { $("oppMsg").textContent = "This roster has no weights to fill in."; return; }
     const s = ourSide(meet), z = s === "h" ? "a" : "h", wts = WEIGHTS[meet.division];
     if (z === "a") meet.away = o.team; else meet.home = o.team;
     $("homeName").value = meet.home; $("awayName").value = meet.away;
@@ -2175,7 +2181,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   async function oppImport(text) {
     oppParsed = parseLineup(text);
-    $("oppMsg").textContent = oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
+    let old = false; try { const d = JSON.parse(text); old = !!(d && Array.isArray(d.rows) && !d.v); } catch (e) {}
+    $("oppMsg").textContent = old ? "This came from the old Grab lineup button. Replace it with the new one from the tools page, then grab again." : oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
     renderOpps();
   }
   $("oppBtn").addEventListener("click", () => { const p = $("oppPanel"); p.hidden = !p.hidden; $("oppBtn").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) renderOpps(); });
