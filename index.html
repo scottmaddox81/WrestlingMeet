@@ -537,6 +537,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
   </details>
 
+  <p class="hmsg" id="dualMsg" hidden role="status" style="margin-top:12px"></p>
   <div class="notice" id="sampleNote" hidden>
     <p><b>Sample meet.</b> These names and results are examples so you can see how scoring works.</p>
     <button class="btn" type="button" id="sampleClear">Start a blank meet</button>
@@ -2321,11 +2322,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 3:55 PM";
+  const APP_VERSION = "Dec 7, 3:58 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
-  [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
+  [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#savedPanel", "saved"],
    ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
@@ -2537,7 +2538,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const rows = opps.filter((o) => !o.own && !isOurs(o.team)).sort((a, b) => a.team.localeCompare(b.team));
     const mine = opps.find((o) => o.own || isOurs(o.team));
     $("oppList").innerHTML = rows.length
-      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.l).length || o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster${o.list.some((r) => /^\d{3,4}/.test(r.rt)) ? "" : " · no ratings"} · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
+      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.l).length || o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster${o.list.some((r) => /^\d{3,4}/.test(r.rt)) ? "" : " · no ratings"} · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use as opponent</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
       : `<p class="empty">No opponent rosters saved yet.</p>`;
     const mineN = mine ? mine.list.filter((r) => /^\d{3,4}/.test(r.rt)).length : 0;
     $("oppList").insertAdjacentHTML("afterbegin", mine && mineN ? `<p class="hint pad" style="padding-top:10px">${esc(ourTeam())} ratings saved ${esc(fmtDate(mine.savedAt))} (${mineN} of ${mine.list.length} wrestlers rated). Projections use them.</p>` : `<p class="hint pad" style="padding-top:10px">No ${esc(ourTeam())} ratings yet. Grab a matchup that includes ${esc(ourTeam())} and save its side to turn on projections.</p>`);
@@ -2592,7 +2593,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     meet.bouts.forEach((b, i) => { const r = o.list.find((x) => x.w === wts[i] && x.l) || (o.list.some((x) => x.l) ? null : o.list.find((x) => x.w === wts[i])); if (r) { b[z] = r.n; const el = $(z + i); if (el) el.value = r.n; n++; } });
     $("oppMsg").textContent = `Filled ${n} ${o.team} wrestlers into this meet.`;
     touched(); update(); fillDatalists();
+    // From the Rosters page, show the result on the score sheet.
+    if (document.body.dataset.view === "rosters") { setView("dual"); flashDual(`${o.team} is now the opponent: ${n} wrestler${n === 1 ? "" : "s"} filled in at their weights.`); }
   }
+  let dualMsgT = null;
+  function flashDual(t) { const el = $("dualMsg"); el.textContent = t; el.hidden = false; clearTimeout(dualMsgT); dualMsgT = setTimeout(() => { el.hidden = true; }, 7000); }
   async function oppImport(text) {
     oppParsed = parseLineup(text);
     let old = false; try { const d = JSON.parse(text); old = !!(d && Array.isArray(d.rows) && !(d.v >= 3)); } catch (e) {}
