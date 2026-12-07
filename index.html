@@ -271,6 +271,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rmid .rbtn { padding: 0 4px; font-size: 13px; }
 .rrec { width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff; background: #c4262e; align-self: center; color: transparent; overflow: hidden; transition: border-radius .15s; }
 .rrec.on { border-radius: 14px; background: #f0575e; }
+.rrec.paused { border-radius: 50%; background: #c4262e; }
+.rlive.paused { background: #a86400; }
 @media (orientation: landscape) and (max-height: 560px) {
   .rbody { flex-direction: row; }
   .rpad { width: 360px; flex: 0 0 auto; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; overflow-y: auto; }
@@ -454,6 +456,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         <div class="rcol h" id="rH"></div>
         <div class="rmid">
           <button type="button" class="rrec" id="rRec" aria-label="Start recording">Rec</button>
+          <button type="button" class="rbtn go" id="rFin" hidden style="background:#1d7a3e;border-color:#1d7a3e">Finish</button>
           <button type="button" class="rbtn" id="rClk" data-ms="clk">Start clock</button>
           <button type="button" class="rbtn" id="rUndo" data-ms="undo">Undo</button>
           <button type="button" class="rbtn" id="rPer" data-ms="per">End P1</button>
@@ -1383,7 +1386,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     drawBug(ctx, W, H);
     const st = cv.parentNode.getBoundingClientRect();
     if (st.width && st.height) { const k = Math.min(st.width / W, st.height / H); cv.style.width = Math.floor(W * k) + "px"; cv.style.height = Math.floor(H * k) + "px"; }
-    if (REC.mr) $("rLive").textContent = "REC " + fmt(Date.now() - REC.t0);
+    if (REC.mr) $("rLive").textContent = (REC.paused ? "PAUSED " : "REC ") + fmt(recElapsed());
   }
   function recMime() {
     const c = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -1392,8 +1395,29 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   async function keepAwake() { try { if (navigator.wakeLock) REC.lock = await navigator.wakeLock.request("screen"); } catch (e) {} }
   function releaseLock() { try { if (REC.lock) REC.lock.release(); } catch (e) {} REC.lock = null; }
+  // Recorded time, leaving out paused stretches.
+  function recElapsed() { return Date.now() - REC.t0 - REC.pausedMs - (REC.paused ? Date.now() - REC.pausedAt : 0); }
+  function recFinish() {
+    if (!REC.mr) return;
+    if (REC.file) $("recVid").pause();
+    REC.paused = false;
+    try { REC.mr.stop(); } catch (e) {}
+  }
+  // While recording, the big button pauses and resumes; Finish ends the video.
   function recToggle() {
-    if (REC.mr) { if (REC.file) $("recVid").pause(); try { REC.mr.stop(); } catch (e) {} return; }
+    if (REC.mr) {
+      if (!REC.mr.pause || !REC.mr.resume) { recFinish(); return; }
+      try {
+        if (REC.paused) {
+          REC.mr.resume(); REC.pausedMs += Date.now() - REC.pausedAt; REC.paused = false;
+          if (REC.file) $("recVid").play().catch(() => {});
+        } else {
+          REC.mr.pause(); REC.pausedAt = Date.now(); REC.paused = true;
+          if (REC.file) $("recVid").pause();
+        }
+      } catch (e) { recFinish(); return; }
+      recUI(); return;
+    }
     if ((!REC.stream && !REC.file) || REC.blob) return;
     const cv = $("recCv");
     if (!cv.captureStream || !window.MediaRecorder) { recMsg("This browser can't record video. Use Safari on iOS 15 or newer."); return; }
@@ -1416,7 +1440,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       recUI();
     };
     try { mr.start(1000); } catch (e) { recMsg("Couldn't start recording."); return; }
-    REC.mr = mr; REC.t0 = Date.now(); REC.closeArm = false;
+    REC.mr = mr; REC.t0 = Date.now(); REC.closeArm = false; REC.paused = false; REC.pausedMs = 0;
     if (REC.file) {
       const v = $("recVid");
       v.onended = () => { if (REC.mr) { try { REC.mr.stop(); } catch (e) {} } };
@@ -1454,8 +1478,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function recUI() {
     if (!REC.open) return;
-    const r = $("rRec"), on = !!REC.mr;
-    r.classList.toggle("on", on); r.setAttribute("aria-label", on ? "Stop recording" : "Start recording");
+    const r = $("rRec"), on = !!REC.mr, live = on && !REC.paused;
+    r.classList.toggle("on", live); r.classList.toggle("paused", on && REC.paused);
+    r.setAttribute("aria-label", live ? "Pause recording" : on ? "Resume recording" : "Start recording");
+    $("rFin").hidden = !on;
+    $("rLive").classList.toggle("paused", on && REC.paused);
     r.hidden = !!REC.blob; r.disabled = !REC.stream && !REC.file && !on;
     $("rFlip").textContent = REC.file ? "Camera" : "Flip";
     $("rLive").hidden = !on;
@@ -1499,6 +1526,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("recBtn").addEventListener("click", () => openRec(-1));
   $("rClose").addEventListener("click", closeRec);
   $("rRec").addEventListener("click", recToggle);
+  $("rFin").addEventListener("click", recFinish);
   $("rRetry").addEventListener("click", recCam);
   $("rFlip").addEventListener("click", () => { if (REC.mr) return; if (!REC.file) REC.facing = REC.facing === "environment" ? "user" : "environment"; recCam(); });
   $("rUseFile").addEventListener("click", () => $("rFile").click());
