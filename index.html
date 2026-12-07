@@ -80,6 +80,8 @@ button, input, select { font: inherit; color: inherit; }
 .hcard.go { background: var(--green); border-color: var(--green); color: #fff; }
 .hcard.go small { color: rgba(255,255,255,.85); }
 .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.hmsg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); font-weight: 600; font-size: 14px; }
+.hclose { align-self: flex-end; font-size: 13px; color: var(--muted); margin: -4px 4px 2px; min-height: 28px; }
 .hfoot { text-align: center; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
 .hfoot a { color: inherit; }
 .linkb { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
@@ -348,7 +350,7 @@ tr:last-child td { border-bottom: 0; }
 .flip[aria-pressed="true"].a { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* Spectator (view-only) mode: same layout, controls frozen */
-body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly .ded button, body.readonly #recBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
+body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly #dClose, body.readonly .ded button, body.readonly #recBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
 /* GitHub backup settings */
 .ghf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 10px; }
 .ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -594,6 +596,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
 
   <div class="dacts" id="dualActions">
+    <button class="btn" type="button" id="dClose">Close meet</button>
     <button class="btn" type="button" id="dNew">New meet</button>
     <button class="btn" type="button" id="dSaved">Saved meets</button>
   </div>
@@ -2276,10 +2279,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
     const S = seasonStats(), lastT = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
     const card = (go, title, sub, cls = "") => `<button type="button" class="hcard ${cls}" data-go="${go}"><b>${title}</b><small>${esc(sub)}</small></button>`;
-    $("home").innerHTML =
+    const msg = homeMsg; homeMsg = "";
+    $("home").innerHTML = (msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "") +
       `<button type="button" class="hcard resume" data-go="dual"><span class="hk">${started ? "Resume meet" : meet.sample ? "Sample meet" : "Score sheet"}</span>` +
       `<b>${started ? `${esc(teamOf(s))} vs ${esc(teamOf(o))}` : "No meet in progress"}</b>` +
       `<small>${started ? `${us}–${them} · ${T.n} of 14 bouts${T.final ? " · Final" : ""}` : "Open the bout sheet"}</small></button>` +
+      (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet (saves it)</button>` : "") +
       card("new", "+ New dual meet", started ? "Saves this meet, then starts the next" : "Pick the opponent and start", "go") +
       `<div class="hgrid">` +
       card("tours", "Tournaments", lastT ? `${tours.length} · latest ${lastT.name || "tournament"}` : "Westfield's matches and team score") +
@@ -2294,11 +2299,24 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const b = e.target.closest("[data-go]"); if (!b) return;
     const g = b.dataset.go;
     if (g === "new") openNewModal();
+    else if (g === "close") closeMeet();
     else if (g === "reload") $("reloadBtn").click();
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
   $("dNew").addEventListener("click", () => openNewModal());
+  // Close the meet: it saves to Saved meets, the score sheet clears (Westfield's lineup stays), and Home shows it was saved.
+  let homeMsg = "";
+  function closeMeet() {
+    if (!canWrite) return;
+    const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
+    const has = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim()));
+    if (has) { saveCurrent(true); homeMsg = `Saved and closed: ${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}${T.final ? "" : ` (${T.n} of 14 bouts)`}. It's in Saved meets.`; }
+    else homeMsg = "Meet closed.";
+    loadMeet(meet.sample ? blankMeet() : carryMeet(meet));
+    setView("home");
+  }
+  $("dClose").addEventListener("click", closeMeet);
   $("dSaved").addEventListener("click", () => setView("saved"));
 
   // ---- New meet: a pop-up that saves the meet on screen, then sets up the next one. ----
