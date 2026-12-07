@@ -99,6 +99,8 @@ select, .txt { background: var(--surface); border: 1px solid var(--line); border
 .bout.dff::before { background: var(--muted); }
 .bout.current { background: color-mix(in srgb, var(--amber) 9%, var(--surface)); }
 .wt { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px; }
+.wt .chc { font-family: var(--body); font-weight: 500; font-size: 10px; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.wt .chc b { font-weight: 700; color: var(--fg); }
 .wt small { font-family: var(--body); font-weight: 600; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
 .name { width: 100%; min-width: 0; border: 1px solid transparent; border-radius: 6px; padding: 7px 9px; background: transparent; }
 .name:hover { border-color: var(--line); }
@@ -331,6 +333,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <span class="onmat" id="onMat">—</span>
       <span class="prog" id="prog">0 of 14 bouts</span>
       <span class="lead" id="lead">Tied</span>
+      <span class="prog" id="choiceNow" hidden></span>
     </div>
     <div class="team away">
       <span class="team-tag">Visitor<span class="dot"></span></span>
@@ -353,6 +356,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <div class="chips" id="division" role="group" aria-labelledby="divLbl">
         <button type="button" class="chip" data-div="boys" aria-pressed="false" title="Boys (NFHS)">Boys</button>
         <button type="button" class="chip" data-div="girls" aria-pressed="false" title="Girls (NFHS)">Girls</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="flabel" id="oeLbl">Flip: Westfield choice in</span>
+      <div class="chips" id="oeChips" role="group" aria-labelledby="oeLbl">
+        <button type="button" class="chip" data-oe="odd" aria-pressed="false">Odd</button>
+        <button type="button" class="chip" data-oe="even" aria-pressed="false">Even</button>
       </div>
     </div>
     <div class="field grow">
@@ -566,7 +576,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function blankCrit() { const o = {}; INPUTS.forEach((k) => { o[k] = 0; }); return o; }
 
   function blankBouts() { return Array.from({ length: 14 }, () => ({ h: "", a: "", w: "", t: "", d: "", log: [], tm: blankTm() })); }
-  function blankMeet() { return { home: "Westfield", away: "Visitor", division: "boys", start: 0, ded: { h: 0, a: 0 }, crit: { h: blankCrit(), a: blankCrit() }, flip: "", bouts: blankBouts(), sample: false, sid: "" }; }
+  function blankMeet() { return { home: "Westfield", away: "Visitor", division: "boys", start: 0, ded: { h: 0, a: 0 }, crit: { h: blankCrit(), a: blankCrit() }, flip: "", oe: "", bouts: blankBouts(), sample: false, sid: "" }; }
   const str = (v) => (typeof v === "string" ? v.slice(0, 80) : "");
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
   // Shape any stored or shared meet into a safe, complete object.
@@ -579,6 +589,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     out.ded = { h: num(m.ded && m.ded.h), a: num(m.ded && m.ded.a) };
     ["h", "a"].forEach((s) => INPUTS.forEach((k) => { out.crit[s][k] = num(m.crit && m.crit[s] && m.crit[s][k]); }));
     out.flip = m.flip === "h" || m.flip === "a" ? m.flip : "";
+    out.oe = m.oe === "odd" || m.oe === "even" ? m.oe : "";
     out.bouts = m.bouts.map((b) => ({
       h: str(b && b.h), a: str(b && b.a), d: str(b && b.d),
       w: ["h", "a", "dff"].includes(b && b.w) ? b.w : "",
@@ -604,6 +615,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet");
 
+  // Choice of position for period 2 alternates by bout number (order wrestled); the disk flip says whether Westfield has odd or even bouts.
+  function boutNo(i) { return order().indexOf(i) + 1; }
+  function choiceSide(i) {
+    if (!meet.oe) return "";
+    const wf = (boutNo(i) % 2 === 1) === (meet.oe === "odd"), s = ourSide(meet);
+    return wf ? s : s === "h" ? "a" : "h";
+  }
+  function teamOf(s) { return s === "h" ? (meet.home.trim() || "Home") : (meet.away.trim() || "Visitor"); }
   function order() { const o = []; for (let k = 0; k < 14; k++) o.push((meet.start + k) % 14); return o; }
   function pts(b) { return (b.w === "h" || b.w === "a") && TYPES[b.t] ? TYPES[b.t].pts : 0; }
   function done(b) { return b.w === "dff" || ((b.w === "h" || b.w === "a") && !!TYPES[b.t]); }
@@ -618,7 +637,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       row.className = "bout"; row.dataset.i = i;
       const typeBtns = Object.entries(TYPES).map(([k, v]) => `<button type="button" data-t="${k}" aria-pressed="false" title="${v.label} (${v.pts})" aria-label="${v.label}">${v.short}</button>`).join("");
       row.innerHTML =
-        `<div class="wt">${wts[i]}<small hidden>On mat</small></div>` +
+        `<div class="wt">${wts[i]}<small hidden>On mat</small><span class="chc"></span></div>` +
         `<input class="name h" id="h${i}" data-f="h" value="${esc(b.h)}" placeholder="Home wrestler" aria-label="${wts[i]} home wrestler">` +
         `<div class="res">` +
           `<div class="seg" role="group" aria-label="${wts[i]} winner">` +
@@ -732,7 +751,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
-      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice</span>${["h", "a"].map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
+      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${t.per === 2 && choiceSide(i) ? ` · ${esc(nm(choiceSide(i)))} has it` : ""}</span>${["h", "a"].map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
       : "";
     const tmRow = `<div class="mstime">${["h", "a"].map((s) => `<div>${[["i", "Injury", 90000], ["b", "Blood", 300000]].map(([p, lab, L]) => `<button type="button" data-ms="tm" data-k="${p + s}" aria-pressed="${!!b.tm[p + s].at}">${lab} <span data-clk="${i}:${p + s}"></span><small>of ${fmt(L)}</small></button>`).join("")}</div>`).join("")}</div>`;
     return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
@@ -775,6 +794,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const cur = Number(row.dataset.i) === current;
       row.classList.toggle("current", cur);
       row.querySelector(".wt small").hidden = !cur;
+      const ri = Number(row.dataset.i), cs = choiceSide(ri), n = boutNo(ri);
+      row.querySelector(".chc").innerHTML = `Bout ${n} (${n % 2 ? "odd" : "even"})` + (cs ? ` · <b>${esc(teamOf(cs))}</b> choice` : "");
     });
     const { H, A, n: nDone, v, tb, final, Hf, Af } = T;
     const nameOf = (s) => (s === "h" ? homeN : awayN);
@@ -782,6 +803,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("homeDed").textContent = meet.ded.h; $("awayDed").textContent = meet.ded.a;
     $("onMat").textContent = current >= 0 ? WEIGHTS[meet.division][current] : "Final";
     $("prog").textContent = `${nDone} of 14 bouts`;
+    const cn = $("choiceNow");
+    if (current >= 0 && meet.oe) { const n = boutNo(current); cn.hidden = false; cn.textContent = `Bout ${n} (${n % 2 ? "odd" : "even"}) · ${teamOf(choiceSide(current))} has choice`; }
+    else cn.hidden = true;
+    $("oeChips").querySelectorAll("[data-oe]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.oe === meet.oe)));
+    autoSaveCheck(nDone, persist);
     $("lead").textContent = H !== A
       ? `${H > A ? homeN : awayN} ${final ? "wins" : "leads"} by ${Math.abs(H - A)}`
       : final ? (tb ? `${nameOf(tb.w)} wins, criterion ${tb.k}` : "Tied, see criteria") : "Tied";
@@ -954,6 +980,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const k = btn.dataset.ded; meet.ded[k] = Math.max(0, meet.ded[k] + Number(btn.dataset.d)); touched(); update();
   }));
   $("division").addEventListener("click", (e) => { const x = e.target.closest("[data-div]"); if (!x || !canWrite || x.dataset.div === meet.division) return; meet.division = x.dataset.div; touched(); buildRows(); save(); });
+  $("oeChips").addEventListener("click", (e) => { const x = e.target.closest("[data-oe]"); if (!x || !canWrite) return; meet.oe = meet.oe === x.dataset.oe ? "" : x.dataset.oe; touched(); update(); });
   $("startWt").addEventListener("click", (e) => { const x = e.target.closest("[data-start]"); if (!x || !canWrite) return; meet.start = Number(x.dataset.start); touched(); buildRows(); save(); });
 
   // Which side is Westfield (falls back to home).
@@ -969,6 +996,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return m;
   }
   function loadMeet(m) {
+    lastDone = -1; clearTimeout(autoT);
     meet = m; last = { h: null, a: null }; openMS.clear();
     $("homeName").value = meet.home; $("awayName").value = meet.away;
     $("confirmNew").hidden = true; $("confirmOpen").hidden = true; $("copyOut").hidden = true;
@@ -993,7 +1021,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const T = totals(), h = m.home.trim() || "Home", a = m.away.trim() || "Visitor";
     return `${h} ${T.Hf}, ${a} ${T.Af}${T.final && T.tb ? " (crit. " + T.tb.k + ")" : ""}`;
   }
-  function saveCurrent() {
+  // Save to the saved-meets list (and GitHub) on its own each time another bout is finished.
+  let lastDone = -1, autoT = null;
+  function autoSaveCheck(n, persist) {
+    if (!persist || lastDone < 0) { lastDone = n; return; }
+    if (n > lastDone && canWrite && !meet.sample) { clearTimeout(autoT); autoT = setTimeout(() => saveCurrent(true), 1500); }
+    lastDone = n;
+  }
+  function saveCurrent(quiet) {
     if (!canWrite) return;
     if (!meet.sid) { meet.sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); save(); }
     const T = totals();
@@ -1004,6 +1039,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     keepLocal(); renderSaved();
     if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
     ghSaveMeet(rec);
+    if (quiet === true) return;
     const b = $("saveBtn"); b.textContent = "Saved"; b.classList.add("ok");
     setTimeout(() => { b.textContent = "Save meet"; b.classList.remove("ok"); }, 1600);
   }
@@ -1625,7 +1661,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rWt").textContent = `${WEIGHTS[meet.division][REC.i]} · ${done(b) ? "Done" : PER[t.per]}${REC.file ? " · clip" : ""}`;
     ["h", "a"].forEach((s) => {
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
-      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}</span>` +
+      const ch = !REC.file && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
+      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span>` +
         RPAD.map(([k, l, sub]) => `<button type="button" data-ms="${k}" data-s="${s}"${sub ? ' class="sub"' : ""}>${l}</button>`).join("");
     });
     const ck = b.tm.m, lim = PERLEN[t.per] * 1000, v = tv(ck), clk = $("rClk");
