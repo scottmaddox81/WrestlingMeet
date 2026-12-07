@@ -221,6 +221,11 @@ tr:last-child td { border-bottom: 0; }
 
 /* Spectator (view-only) mode: same layout, controls frozen */
 body.readonly .ded button, body.readonly #recBtn, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
+/* GitHub backup settings */
+.ghf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 10px; }
+.ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ghf .wide { grid-column: 1 / -1; }
+.ghf input { font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--fg); min-width: 0; }
 /* Saved meets list */
 .saved { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
 .saved h2 { font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; margin: 0; padding: 12px 14px 8px; }
@@ -359,6 +364,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <button class="btn" type="button" id="saveBtn">Save meet</button>
     <button class="btn" type="button" id="savedBtn" aria-expanded="false">Saved meets</button>
     <button class="btn" type="button" id="rosterBtn" aria-expanded="false">Roster</button>
+    <button class="btn" type="button" id="ghBtn" aria-expanded="false">GitHub</button>
     <button class="btn" type="button" id="copyBtn">Copy results</button>
     <button class="btn" type="button" id="newBtn">New meet</button>
   </div>
@@ -379,6 +385,21 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="btn" type="button" id="rAdd">Add wrestler</button>
       <button class="btn" type="button" id="rFromLineup">Add current lineup</button>
       <button class="btn" type="button" id="rFill">Fill lineup</button>
+    </div>
+  </div>
+  <div class="saved" id="ghPanel" hidden>
+    <h2>GitHub backup</h2>
+    <p class="hint pad">Each saved meet and the Westfield roster are written as files to a GitHub repo, so they're backed up and you can load them on another phone. Use a <b>private</b> repo, since the files hold wrestlers' names. The token is kept on this phone only.</p>
+    <div class="ghf">
+      <label>Owner<input class="txt" id="ghO" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="your GitHub username"></label>
+      <label>Repo<input class="txt" id="ghR" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="WrestlingMeetData"></label>
+      <label class="wide">Token<input class="txt" id="ghT" type="password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..."></label>
+    </div>
+    <p class="hint pad" id="ghStatus" role="status"></p>
+    <div class="rfoot">
+      <button class="btn" type="button" id="ghSave">Save &amp; sync</button>
+      <button class="btn" type="button" id="ghSyncBtn">Sync now</button>
+      <button class="btn" type="button" id="ghForget">Remove token</button>
     </div>
   </div>
   <div class="notice" id="confirmNew" hidden>
@@ -982,6 +1003,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     saved = [rec].concat(saved.filter((r) => r.id !== rec.id));
     keepLocal(); renderSaved();
     if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
+    ghSaveMeet(rec);
     const b = $("saveBtn"); b.textContent = "Saved"; b.classList.add("ok");
     setTimeout(() => { b.textContent = "Save meet"; b.classList.remove("ok"); }, 1600);
   }
@@ -1032,6 +1054,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (delArm !== id) { delArm = id; renderSaved(); return; }
       delArm = ""; saved = saved.filter((r) => r.id !== id); keepLocal(); renderSaved();
       if (savedCol) savedCol.doc(id).delete().catch(() => {});
+      ghDeleteMeet(id);
       if (meet.sid === id) { meet.sid = ""; save(); }
       return;
     }
@@ -1073,6 +1096,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function persistRoster() {
     try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {}
     if (rosterDoc) { clearTimeout(rosterTimer); rosterTimer = setTimeout(() => { rosterDoc.set({ list: roster }).catch(() => {}); }, 500); }
+    ghRoster();
     fillDatalists();
   }
   function renderRoster() {
@@ -1143,6 +1167,108 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       }, () => {});
     } catch (e) { rosterDoc = null; }
   }
+
+  // ---- GitHub backup: saved meets and the roster are kept as JSON files in a repo the user picks. ----
+  const GH_KEY = "dualMeetScorer.gh";
+  let gh = { o: "", r: "", t: "" };
+  const ghSha = {};
+  try { const g = JSON.parse(localStorage.getItem(GH_KEY) || "{}"); gh = { o: str(g.o), r: str(g.r), t: typeof g.t === "string" ? g.t.slice(0, 300) : "" }; } catch (e) {}
+  function ghOn() { return !!(gh.o && gh.r && gh.t); }
+  function ghStatus(t, bad) { const el = $("ghStatus"); el.textContent = t; el.style.color = bad ? "var(--red)" : ""; }
+  const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
+  const b64d = (s) => decodeURIComponent(escape(atob(String(s).replace(/\s/g, ""))));
+  async function ghReq(path, opt = {}) {
+    const method = opt.method || "GET";
+    const headers = { Authorization: "Bearer " + gh.t, Accept: "application/vnd.github+json" };
+    if (opt.body) headers["Content-Type"] = "application/json";
+    const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(gh.o)}/${encodeURIComponent(gh.r)}/contents/${path}`, { method, cache: "no-store", headers, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    if (res.status === 404 && method === "GET") return null;
+    if (!res.ok) { const e = new Error("GitHub " + res.status); e.status = res.status; throw e; }
+    return res.json().catch(() => ({}));
+  }
+  async function ghPut(path, obj, msg) {
+    const body = { message: msg, content: b64e(JSON.stringify(obj, null, 1)) };
+    for (let n = 0; n < 2; n++) {
+      if (ghSha[path] === undefined) { const cur = await ghReq(path); ghSha[path] = cur && cur.sha ? cur.sha : null; }
+      if (ghSha[path]) body.sha = ghSha[path]; else delete body.sha;
+      try { const r = await ghReq(path, { method: "PUT", body }); ghSha[path] = r && r.content ? r.content.sha : undefined; return; }
+      catch (e) { if (n === 0 && (e.status === 409 || e.status === 422)) { ghSha[path] = undefined; continue; } throw e; }
+    }
+  }
+  function ghErr(e) {
+    const s = e && e.status;
+    return s === 401 ? "GitHub rejected the token. Check that it's pasted fully and hasn't expired."
+      : s === 404 ? "Repo not found, or the token doesn't include this repo."
+      : s === 403 ? "The token can't write to this repo. It needs Contents: Read and write."
+      : "Couldn't reach GitHub. Check your connection and tap Sync now.";
+  }
+  // One write at a time, so two saves of the same file don't collide.
+  let ghQ = Promise.resolve();
+  function ghQueue(fn, okMsg) {
+    if (!ghOn()) return;
+    ghStatus("Saving to GitHub…");
+    ghQ = ghQ.then(fn).then(() => ghStatus(`${okMsg} · ${fmtDate(Date.now())}`)).catch((e) => ghStatus(ghErr(e), true));
+  }
+  function ghSaveMeet(rec) { ghQueue(() => ghPut(`meets/${rec.id}.json`, rec, `Save meet: ${rec.title || rec.id}`), "Meet saved to GitHub"); }
+  function ghDeleteMeet(id) {
+    ghQueue(async () => {
+      const p = `meets/${id}.json`, cur = await ghReq(p);
+      if (cur && cur.sha) await ghReq(p, { method: "DELETE", body: { message: "Delete meet", sha: cur.sha } });
+      delete ghSha[p];
+    }, "Meet deleted from GitHub");
+  }
+  let ghRT = null;
+  function ghRoster() {
+    if (!ghOn()) return;
+    clearTimeout(ghRT);
+    ghRT = setTimeout(() => ghQueue(() => ghPut("roster.json", { list: roster }, "Update roster"), "Roster saved to GitHub"), 2000);
+  }
+  // Pull every saved meet and the roster from GitHub; push up anything newer on this phone.
+  async function ghSync() {
+    if (!ghOn()) return;
+    ghStatus("Loading from GitHub…");
+    try {
+      const dir = await ghReq("meets");
+      const files = Array.isArray(dir) ? dir.filter((f) => f && /\.json$/.test(f.name)) : [];
+      const remote = [];
+      for (const f of files) {
+        const d = await ghReq(f.path); if (!d || !d.content) continue;
+        ghSha[f.path] = d.sha;
+        try { const rec = JSON.parse(b64d(d.content)); if (rec && typeof rec.id === "string" && rec.meet) remote.push(rec); } catch (e) {}
+      }
+      const byId = new Map(); remote.forEach((r) => byId.set(r.id, r));
+      let pushed = 0;
+      saved.forEach((r) => { const x = byId.get(r.id); if (!x || (r.savedAt || 0) > (x.savedAt || 0)) { byId.set(r.id, r); ghSaveMeet(r); pushed++; } });
+      saved = [...byId.values()]; keepLocal(); renderSaved();
+      const rr = await ghReq("roster.json");
+      if (rr && rr.content) {
+        ghSha["roster.json"] = rr.sha;
+        try {
+          const l = cleanRoster(JSON.parse(b64d(rr.content)).list);
+          if (l.length) { roster = l; try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} if (!$("rosterPanel").hidden) renderRoster(); else fillDatalists(); }
+        } catch (e) {}
+      } else if (roster.length) ghRoster();
+      if (!pushed) ghStatus(`Synced ${remote.length} meet${remote.length === 1 ? "" : "s"} from GitHub · ${fmtDate(Date.now())}`);
+    } catch (e) { ghStatus(ghErr(e), true); }
+  }
+  $("ghO").value = gh.o; $("ghR").value = gh.r; $("ghT").value = gh.t;
+  ghStatus(ghOn() ? "Connected. Saved meets and roster changes go to GitHub too." : "Not set up yet.");
+  $("ghBtn").addEventListener("click", () => { const p = $("ghPanel"); p.hidden = !p.hidden; $("ghBtn").setAttribute("aria-expanded", String(!p.hidden)); });
+  $("ghSave").addEventListener("click", () => {
+    const owner = $("ghO").value.trim().replace(/^https?:\/\/github\.com\//i, "").split("/")[0];
+    gh = { o: owner, r: $("ghR").value.trim().replace(/\.git$/, ""), t: $("ghT").value.trim() };
+    $("ghO").value = gh.o; $("ghR").value = gh.r;
+    try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (e) {}
+    Object.keys(ghSha).forEach((k) => delete ghSha[k]);
+    if (ghOn()) ghSync(); else ghStatus("Fill in owner, repo and token.", true);
+  });
+  $("ghSyncBtn").addEventListener("click", () => { if (ghOn()) ghSync(); else ghStatus("Fill in owner, repo and token first.", true); });
+  $("ghForget").addEventListener("click", () => {
+    gh.t = ""; $("ghT").value = "";
+    try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (e) {}
+    ghStatus("Token removed from this phone. Meets save on this phone only.");
+  });
+  if (ghOn()) ghSync();
 
   function resultsText() {
     const wts = WEIGHTS[meet.division];
