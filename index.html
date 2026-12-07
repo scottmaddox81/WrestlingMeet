@@ -597,6 +597,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
 
   <div class="dacts" id="dualActions">
+    <button class="btn" type="button" id="copyIM"><b>Copy for IndianaMat</b></button>
     <button class="btn" type="button" id="dClose">Close meet</button>
     <button class="btn" type="button" id="dNew">New meet</button>
     <button class="btn" type="button" id="dSaved">Saved meets</button>
@@ -1652,6 +1653,32 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const crit = T.final && T.tb ? `, criterion ${T.tb.k}` : "";
     return `${homeN} ${T.Hf}, ${awayN} ${T.Af}${crit}\n\n${lines.join("\n")}${ded}`;
   }
+  // IndianaMat's "Paste from USA Bracketing or MatBoss" box reads MatBoss Dual Meet Summary lines:
+  // "106, Name (School) over Name (School), Win Fall 0:38, 6-0", with the running team score (home first).
+  const MBT = { FALL: "Fall", TF: "TF", MD: "MD", DEC: "Dec", FORF: "Forfeit", DEF: "Inj. Default", DQ: "DQ" };
+  function matbossText() {
+    const wts = WEIGHTS[meet.division], homeN = meet.home.trim() || "Home", awayN = meet.away.trim() || "Visitor";
+    let H = 0, A = 0;
+    const lines = [];
+    order().forEach((i) => {
+      const b = meet.bouts[i];
+      if (!done(b)) return;
+      if (b.w === "dff") { lines.push(`${wts[i]}, Double Forfeit, ${H}-${A}`); return; }
+      const p = pts(b); if (b.w === "h") H += p; else A += p;
+      const [wn, wt, ln, lt] = b.w === "h" ? [b.h, homeN, b.a, awayN] : [b.a, awayN, b.h, homeN];
+      // Falls, defaults and DQs take a time (m:ss); decisions, majors and techs take the score.
+      const d = b.d.trim(), isTime = /^\d{1,2}:\d{2}$/.test(d), isScore = /^\d+-\d+/.test(d);
+      const det = ["FALL", "DEF", "DQ"].includes(b.t) ? (isTime ? " " + d : "") : ["DEC", "MD", "TF"].includes(b.t) && (isScore || isTime) ? " " + d : "";
+      lines.push(`${wts[i]}, ${wn.trim() || "Unknown"} (${wt}) over ${ln.trim() || "Unknown"} (${lt}), Win ${MBT[b.t]}${det}, ${H}-${A}`);
+    });
+    const T = totals();
+    return `${homeN} vs ${awayN}\n${lines.join("\n")}\nFinal Score: ${homeN} ${T.Hf}, ${awayN} ${T.Af}`;
+  }
+  $("copyIM").addEventListener("click", () => {
+    const text = matbossText(), out = $("copyOut"), b = $("copyIM").querySelector("b");
+    const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); b.textContent = "Select and copy below"; };
+    try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; b.textContent = "Copied for IndianaMat"; setTimeout(() => { b.textContent = "Copy for IndianaMat"; }, 1800); }, fallback); } catch (e) { fallback(); }
+  });
   $("copyBtn").addEventListener("click", () => {
     const text = resultsText(); const out = $("copyOut"); const btn = $("copyBtn");
     const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); btn.querySelector("b").textContent = "Select and copy below"; setMenu(false); };
