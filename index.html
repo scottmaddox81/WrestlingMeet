@@ -67,6 +67,11 @@ button, input, select { font: inherit; color: inherit; }
 .setup { margin-bottom: 12px; }
 @media (max-width: 420px) { .brand .bl { display: none; } }
 
+/* Projections */
+.proj { font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 2px 0; }
+.proj.h { color: var(--green); } .proj.a { color: var(--red); }
+.projl { color: var(--board-fg) !important; font-weight: 600; }
+
 /* Opponent rosters */
 .oppin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 #oppText { min-height: 90px; font: 12px ui-monospace, Menlo, monospace; resize: vertical; }
@@ -435,6 +440,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <span class="prog" id="prog">0 of 14 bouts</span>
       <span class="lead" id="lead">Tied</span>
       <span class="prog" id="choiceNow" hidden></span>
+      <span class="prog projl" id="projLine" hidden></span>
     </div>
     <div class="team away">
       <span class="team-tag">Visitor<span class="dot"></span></span>
@@ -486,7 +492,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
   <div class="saved" id="oppPanel" hidden>
     <h2>Opponent rosters</h2>
-    <p class="hint pad">Import a lineup with the IndianaMat <a href="tools.html">Grab lineup</a> button, or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches.</p>
+    <p class="hint pad">Import a lineup with the IndianaMat <a href="tools.html">Grab lineup</a> button, or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches. Save Westfield's side once too: its ratings power the projected results.</p>
     <div class="pad oppin">
       <textarea class="txt" id="oppText" placeholder="Paste a lineup here" aria-label="Lineup text"></textarea>
       <div class="rfoot" style="border-top:0;padding:0">
@@ -728,6 +734,23 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const sheet = $("sheet");
 
   // Choice of position for period 2 alternates by bout number (order wrestled); the disk flip says whether Westfield has odd or even bouts.
+  // Ratings come from saved IndianaMat rosters (Opponent rosters), matched by name, own team first.
+  function ratingOf(n, team) {
+    const k = (n || "").trim().toLowerCase(); if (!k) return null;
+    let all; try { all = opps; } catch (e) { return null; }
+    const t = (team || "").trim().toLowerCase();
+    const pools = all.filter((o) => o.team.toLowerCase() === t).concat(all.filter((o) => o.team.toLowerCase() !== t));
+    for (const o of pools) { const r = o.list.find((x) => x.n.toLowerCase() === k); if (r) { const m = /^(\d{3,4})\b/.exec(r.rt || ""); if (m) return Number(m[1]); } }
+    return null;
+  }
+  // Win chance from the rating gap (the same curve IndianaMat's projections follow); bigger favorites project bonus points.
+  function boutProj(i) {
+    const b = meet.bouts[i]; if (!b || done(b) || !b.h.trim() || !b.a.trim()) return null;
+    const rh = ratingOf(b.h, meet.home), ra = ratingOf(b.a, meet.away); if (rh == null || ra == null) return null;
+    const ph = 1 / (1 + Math.pow(10, (ra - rh) / 400)), w = ph >= 0.5 ? "h" : "a", p = w === "h" ? ph : 1 - ph;
+    const t = p >= 0.95 ? "Fall" : p >= 0.85 ? "TF" : p >= 0.7 ? "MD" : "Dec";
+    return { w, p, t, pts: { Fall: 6, TF: 5, MD: 4, Dec: 3 }[t], rh, ra };
+  }
   function boutNo(i) { return order().indexOf(i) + 1; }
   function choiceSide(i) {
     if (!meet.oe) return "";
@@ -762,6 +785,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
             `<input id="d${i}" data-f="d" value="${esc(b.d)}" aria-label="${wts[i]} score or time">` +
           `</div>` +
           `<button type="button" class="mbtn" aria-expanded="false" aria-controls="ms${i}">Match score</button>` +
+          `<div class="proj" hidden></div>` +
         `</div>` +
         `<input class="name a" id="a${i}" data-f="a" value="${esc(b.a)}" placeholder="Visitor wrestler" aria-label="${wts[i]} visitor wrestler">` +
         `<div class="pts">0</div>` +
@@ -907,6 +931,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       row.classList.toggle("current", cur);
       row.querySelector(".wt small").hidden = !cur;
       const ri = Number(row.dataset.i), cs = choiceSide(ri), n = boutNo(ri);
+      const pj = boutProj(ri), pe = row.querySelector(".proj");
+      pe.hidden = !pj;
+      if (pj) { const bb = meet.bouts[ri], nm = (pj.w === "h" ? bb.h : bb.a).trim(); pe.className = "proj " + pj.w; pe.textContent = `Projected: ${nm} ${Math.round(pj.p * 100)}% · ${pj.t} (+${pj.pts}) · ${pj.rh} vs ${pj.ra}`; }
       row.querySelector(".chc").innerHTML = `Bout ${n} (${n % 2 ? "odd" : "even"})` + (cs ? ` · <b>${esc(teamOf(cs))}</b> choice` : "");
     });
     const { H, A, n: nDone, v, tb, final, Hf, Af } = T;
@@ -920,6 +947,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else cn.hidden = true;
     $("oeChips").querySelectorAll("[data-oe]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.oe === meet.oe)));
     autoSaveCheck(nDone, persist);
+    // Projected final: points already scored plus the likely result of each bout still to go.
+    let pH = H, pA = A, nP = 0, nLeft = 0;
+    meet.bouts.forEach((b, i) => { if (done(b)) return; nLeft++; const pj = boutProj(i); if (!pj) return; nP++; if (pj.w === "h") pH += pj.pts; else pA += pj.pts; });
+    const pl = $("projLine");
+    pl.hidden = !nP;
+    if (nP) pl.textContent = `Projected: ${homeN} ${pH}, ${awayN} ${pA}${nP < nLeft ? ` · ${nLeft - nP} bout${nLeft - nP === 1 ? "" : "s"} without ratings` : ""}`;
     setupSummary();
     $("lead").textContent = H !== A
       ? `${H > A ? homeN : awayN} ${final ? "wins" : "leads"} by ${Math.abs(H - A)}`
@@ -1444,7 +1477,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       }
       const mergedO = new Map(remoteO);
       opps.forEach((o) => { const r = remoteO.get(o.id); if (!r || (o.savedAt || 0) > (r.savedAt || 0)) { mergedO.set(o.id, o); ghSaveOpp(o); } });
-      opps = [...mergedO.values()]; keepOpps(); fillDatalists();
+      opps = [...mergedO.values()]; keepOpps(); fillDatalists(); update(false);
       if (!$("oppPanel").hidden) renderOpps();
       let rosterDirty = false; try { rosterDirty = localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
       const rr = rosterDirty ? null : await ghReq("roster.json");
@@ -2184,7 +2217,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!o || !o.list.length) { $("oppMsg").textContent = "That side has no names."; return; }
     opps = [o].concat(opps.filter((x) => x.id !== o.id)); keepOpps(); ghSaveOpp(o);
     $("oppMsg").textContent = `Saved ${o.list.length} ${o.team} wrestlers.`;
-    renderOpps(); fillDatalists();
+    renderOpps(); fillDatalists(); update(false);
   }
   function useOpp(o) {
     if (!o.list.some((r) => r.w)) { $("oppMsg").textContent = "This roster has no weights to fill in."; return; }
@@ -2222,7 +2255,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (a === "use") useOpp(o);
     else if (a === "del") {
       if (delArm !== "o:" + o.id) { delArm = "o:" + o.id; renderOpps(); return; }
-      delArm = ""; opps = opps.filter((x) => x !== o); keepOpps(); ghDeleteOpp(o.id); renderOpps(); fillDatalists();
+      delArm = ""; opps = opps.filter((x) => x !== o); keepOpps(); ghDeleteOpp(o.id); renderOpps(); fillDatalists(); update(false);
     }
   });
 
