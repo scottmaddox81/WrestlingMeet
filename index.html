@@ -2297,7 +2297,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 1:25 PM";
+  const APP_VERSION = "Dec 7, 1:32 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
@@ -2399,7 +2399,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
     nm = { side: s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
     $("nmOpp").value = "";
-    $("nmOppList").innerHTML = opps.map((x) => `<option value="${esc(x.team)}"></option>`).join("");
+    $("nmOppList").innerHTML = opps.filter((x) => !x.own && !isOurs(x.team)).map((x) => `<option value="${esc(x.team)}"></option>`).join("");
     $("nmNote").textContent = meet.sample ? "The sample meet is cleared. Westfield's lineup starts empty."
       : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. Westfield's lineup carries over.`
       : "Westfield's lineup carries over.";
@@ -2441,7 +2441,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "team";
   function normOpp(x) {
     if (!x || typeof x.team !== "string" || !x.team.trim()) return null;
-    return { id: slug(x.team), team: str(x.team).trim(), division: x.division === "girls" ? "girls" : "boys", savedAt: num(x.savedAt), source: typeof x.source === "string" && /^https:\/\//.test(x.source) ? x.source.slice(0, 300) : "",
+    return { own: x.own ? 1 : 0, id: slug(x.team), team: str(x.team).trim(), division: x.division === "girls" ? "girls" : "boys", savedAt: num(x.savedAt), source: typeof x.source === "string" && /^https:\/\//.test(x.source) ? x.source.slice(0, 300) : "",
       list: (Array.isArray(x.list) ? x.list : []).filter((r) => r && typeof r.n === "string" && r.n.trim()).slice(0, 80).map((r) => ({ w: num(r.w), n: r.n.slice(0, 60).trim(), l: r.l ? 1 : 0, rt: typeof r.rt === "string" ? r.rt.slice(0, 20) : "" })) };
   }
   let opps = [], oppParsed = null;
@@ -2487,23 +2487,46 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("oppPreview").innerHTML = p
       ? `<div class="oppcols"><label>Left team<input class="txt" id="oppTA" value="${esc(p.ta)}" placeholder="Team name"></label><label>Right team<input class="txt" id="oppTB" value="${esc(p.tb)}" placeholder="Team name"></label></div>` +
         `<div class="opptbl">${p.rows.map((r) => `<div><b>${r.w}</b><span>${esc(r.a || "—")}</span><span>${esc(r.b || "—")}</span></div>`).join("")}</div>` +
-        `<div class="rfoot" style="border-top:0"><button class="btn" type="button" data-op="saveA">Save left team</button><button class="btn" type="button" data-op="saveB">Save right team</button><button class="btn" type="button" data-op="clear">Cancel</button></div>`
+        `<div class="rfoot" style="border-top:0"><button class="btn" type="button" data-op="saveA">${esc(sideLabel(p.ta, "a"))}</button><button class="btn" type="button" data-op="saveB">${esc(sideLabel(p.tb, "b"))}</button><button class="btn" type="button" data-op="clear">Cancel</button></div>`
       : "";
-    const rows = opps.slice().sort((a, b) => a.team.localeCompare(b.team));
+    const rows = opps.filter((o) => !o.own && !isOurs(o.team)).sort((a, b) => a.team.localeCompare(b.team));
+    const mine = opps.find((o) => o.own || isOurs(o.team));
     $("oppList").innerHTML = rows.length
       ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.l).length || o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
       : `<p class="empty">No opponent rosters saved yet.</p>`;
+    $("oppList").insertAdjacentHTML("afterbegin", mine ? `<p class="hint pad" style="padding-top:10px">${esc(ourTeam())} ratings saved ${esc(fmtDate(mine.savedAt))} (${mine.list.length} wrestlers). Projections use them.</p>` : `<p class="hint pad" style="padding-top:10px">No ${esc(ourTeam())} ratings yet. Grab a matchup that includes ${esc(ourTeam())} and save its side to turn on projections.</p>`);
   }
   function oppFor(m) { const t = (ourSide(m) === "h" ? m.away : m.home).trim().toLowerCase(); return t ? opps.find((o) => o.team.toLowerCase() === t) || null : null; }
-  function saveOpp(team, side) {
+  // Westfield is whichever team the meets are scored for (falls back to "Westfield").
+  function ourTeam() { return ((ourSide(meet) === "a" ? meet.away : meet.home).trim() || "Westfield"); }
+  const isOurs = (t) => !!t && t.trim().toLowerCase() === ourTeam().toLowerCase();
+  function sideLabel(t, k) { return isOurs(t) ? `Save ${ourTeam()} roster` : `Save ${t.trim() || (k === "a" ? "left team" : "right team")}${t.trim() ? " as opponent" : ""}`; }
+  // Our own side updates the Westfield roster (names and weights) and keeps its ratings for projections.
+  function saveOwn(team, side) {
+    const p = oppParsed, ros = side === "a" ? p.rosA : p.rosB, nat = new Map(ros.map((r) => [r.n.toLowerCase(), r.w]));
+    const people = new Map();
+    p.rows.forEach((r) => { const n = (side === "a" ? r.a : r.b || "").trim(); if (n) people.set(n.toLowerCase(), { n, w: nat.get(n.toLowerCase()) || r.w }); });
+    ros.forEach((r) => { if (r.n && !people.has(r.n.toLowerCase())) people.set(r.n.toLowerCase(), { n: r.n, w: r.w }); });
+    if (!people.size) { $("oppMsg").textContent = "That side has no names."; return; }
+    let added = 0, upd = 0;
+    people.forEach((x, k) => {
+      const cur = roster.find((r) => r.n.trim().toLowerCase() === k);
+      if (cur) { if (x.w && cur.w !== x.w) { cur.w = x.w; upd++; } } else { roster.push({ n: x.n, w: x.w || 0 }); added++; }
+    });
+    renderRoster(); persistRoster();
+    saveOpp(team, side, true);
+    $("oppMsg").textContent = `${ourTeam()} roster updated: ${added} added, ${upd} weight${upd === 1 ? "" : "s"} changed. Ratings saved for projections.`;
+  }
+  function saveOpp(team, side, own) {
     const p = oppParsed; if (!p || !team.trim()) { $("oppMsg").textContent = "Type the team name first."; return; }
+    if (!own && isOurs(team)) { saveOwn(team, side); return; }
     // Lineup names keep their weight; the rest of the roster (from the page's dropdowns) is saved without one.
     const ros = side === "a" ? p.rosA : p.rosB, rt = new Map(ros.map((r) => [r.n.toLowerCase(), r.rt]));
     const list = p.rows.map((r) => { const n = side === "a" ? r.a : r.b; return { w: r.w, n, l: 1, rt: rt.get((n || "").toLowerCase()) || "" }; }).filter((r) => r.n);
     const seen = new Set(list.map((r) => r.n.toLowerCase()));
     ros.forEach((r) => { if (!seen.has(r.n.toLowerCase())) { seen.add(r.n.toLowerCase()); list.push({ w: r.w, n: r.n, l: 0, rt: r.rt }); } });
     (side === "a" ? p.allA : p.allB).forEach((n) => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ w: 0, n, l: 0 }); } });
-    const o = normOpp({ team, division: p.division, source: p.source, savedAt: Date.now(), list });
+    const o = normOpp({ own: own ? 1 : 0, team, division: p.division, source: p.source, savedAt: Date.now(), list });
     if (!o || !o.list.length) { $("oppMsg").textContent = "That side has no names."; return; }
     opps = [o].concat(opps.filter((x) => x.id !== o.id)); keepOpps(); ghSaveOpp(o);
     $("oppMsg").textContent = `Saved ${o.list.length} ${o.team} wrestlers.`;
@@ -2534,6 +2557,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("oppFile").addEventListener("change", () => {
     const f = $("oppFile").files && $("oppFile").files[0]; $("oppFile").value = ""; if (!f) return;
     f.text().then((t) => { $("oppText").value = t.slice(0, 200000); oppImport(t); }).catch(() => { $("oppMsg").textContent = "Couldn't open that file."; });
+  });
+  $("oppPanel").addEventListener("input", (e) => {
+    const id = e.target.id; if (id !== "oppTA" && id !== "oppTB") return;
+    const b = $("oppPanel").querySelector(`[data-op="${id === "oppTA" ? "saveA" : "saveB"}"]`);
+    if (b) b.textContent = sideLabel(e.target.value, id === "oppTA" ? "a" : "b");
   });
   $("oppPanel").addEventListener("click", (e) => {
     const b = e.target.closest("[data-op]"); if (!b || !canWrite) return;
