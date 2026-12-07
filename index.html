@@ -454,7 +454,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 <nav class="appbar" aria-label="App">
   <div class="wrap appbar-in">
     <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
-    <span class="brand"><span class="bl">Westfield </span><b>Wrestling</b></span>
+    <span class="brand"><span class="bl"><span class="myteam">Westfield</span> </span><b>Wrestling</b></span>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
     <button class="abtn" type="button" id="saveBtn">Save meet</button>
     <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
@@ -524,7 +524,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       </div>
     </div>
     <div class="field">
-      <span class="flabel" id="oeLbl">Flip: Westfield choice in</span>
+      <span class="flabel" id="oeLbl">Flip: <span class="myteam">Westfield</span> choice in</span>
       <div class="chips" id="oeChips" role="group" aria-labelledby="oeLbl">
         <button type="button" class="chip" data-oe="odd" aria-pressed="false">Odd</button>
         <button type="button" class="chip" data-oe="even" aria-pressed="false">Even</button>
@@ -547,7 +547,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
   <div class="saved" id="oppPanel" hidden>
     <h2>Opponent rosters</h2>
-    <p class="hint pad">Import a lineup with the IndianaMat <a href="tools.html">Grab lineup</a> button, or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches. Save Westfield's side once too: its ratings power the projected results.</p>
+    <p class="hint pad">Import a lineup with the IndianaMat <a href="tools.html">Grab lineup</a> button, or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches. Save <span class="myteam">Westfield</span>'s side once too: its ratings power the projected results.</p>
     <div class="pad oppin">
       <textarea class="txt" id="oppText" placeholder="Paste a lineup here" aria-label="Lineup text"></textarea>
       <div class="rfoot" style="border-top:0;padding:0">
@@ -561,8 +561,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div id="oppList"></div>
   </div>
   <div class="saved" id="rosterPanel" hidden>
-    <h2>Westfield roster</h2>
-    <p class="hint pad">Roster names pop up as suggestions when you type a Westfield wrestler, closest weight first. Fill lineup puts each wrestler into an empty spot at their weight.</p>
+    <h2><span class="myteam">Westfield</span> roster</h2>
+    <p class="hint pad">Roster names pop up as suggestions when you type a <span class="myteam">Westfield</span> wrestler, closest weight first. Fill lineup puts each wrestler into an empty spot at their weight.</p>
     <div id="rosterList"></div>
     <div class="rfoot">
       <button class="btn" type="button" id="rAdd">Add wrestler</button>
@@ -570,9 +570,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="btn" type="button" id="rFill">Fill lineup</button>
     </div>
   </div>
+  <div class="saved" id="teamPanel">
+    <h2>My team</h2>
+    <p class="hint pad">The team you score for. Its wrestlers are the ones in your roster, season stats and tournaments, and the app keeps them in the lineup from meet to meet.</p>
+    <div class="pad oppin">
+      <input class="txt" id="teamName" autocomplete="off" autocapitalize="words" placeholder="Team name" aria-label="My team name" enterkeyhint="done" style="font-size:16px">
+      <div class="rfoot" style="border-top:0;padding:0"><button class="btn gobtn" type="button" id="teamSave">Save team name</button></div>
+      <p class="hint" id="teamMsg" role="status" style="margin:0"></p>
+    </div>
+  </div>
   <div class="saved" id="ghPanel" hidden>
     <h2>GitHub backup</h2>
-    <p class="hint pad">Each saved meet and the Westfield roster are written as files to a GitHub repo, so they're backed up and you can load them on another phone. Use a <b>private</b> repo, since the files hold wrestlers' names. The token is kept on this phone only.</p>
+    <p class="hint pad">Each saved meet and the <span class="myteam">Westfield</span> roster are written as files to a GitHub repo, so they're backed up and you can load them on another phone. Use a <b>private</b> repo, since the files hold wrestlers' names. The token is kept on this phone only.</p>
     <div class="ghf">
       <label>Owner<input class="txt" id="ghO" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="your GitHub username"></label>
       <label>Repo<input class="txt" id="ghR" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="WrestlingMeetData"></label>
@@ -663,7 +672,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <label class="mf"><span>Opponent</span><input class="txt" id="nmOpp" data-dl="nmOppList" placeholder="Team name" autocomplete="off" enterkeyhint="go"></label>
     <datalist id="nmOppList"></datalist>
     <p class="hint" id="nmFill" style="margin:-4px 0 0"></p>
-    <div class="mf"><span>Westfield is</span><div class="chips" id="nmSide"><button type="button" class="chip" data-v="h">Home</button><button type="button" class="chip" data-v="a">Visitor</button></div></div>
+    <div class="mf"><span><span class="myteam">Westfield</span> is</span><div class="chips" id="nmSide"><button type="button" class="chip" data-v="h">Home</button><button type="button" class="chip" data-v="a">Visitor</button></div></div>
     <div class="mf"><span>Weights</span><div class="chips" id="nmDiv"><button type="button" class="chip" data-v="boys">Boys</button><button type="button" class="chip" data-v="girls">Girls</button></div></div>
     <div class="mact"><button type="button" class="btn" id="nmCancel">Cancel</button><button type="button" class="btn gobtn" id="nmStart">Start meet</button></div>
   </div>
@@ -780,7 +789,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function blankCrit() { const o = {}; INPUTS.forEach((k) => { o[k] = 0; }); return o; }
 
   function blankBouts() { return Array.from({ length: 14 }, () => ({ h: "", a: "", w: "", t: "", d: "", log: [], tm: blankTm() })); }
-  function blankMeet() { return { home: "Westfield", away: "Visitor", division: "boys", start: 0, ded: { h: 0, a: 0 }, crit: { h: blankCrit(), a: blankCrit() }, flip: "", oe: "", bouts: blankBouts(), sample: false, sid: "" }; }
+  // The team this app scores for; set on the Settings page.
+  const TEAM_KEY = "dualMeetScorer.team";
+  function myTeam() { try { return (localStorage.getItem(TEAM_KEY) || "").trim().slice(0, 40) || "Westfield"; } catch (e) { return "Westfield"; } }
+  function blankMeet() { return { home: myTeam(), away: "Visitor", division: "boys", start: 0, ded: { h: 0, a: 0 }, crit: { h: blankCrit(), a: blankCrit() }, flip: "", oe: "", bouts: blankBouts(), sample: false, sid: "" }; }
   const str = (v) => (typeof v === "string" ? v.slice(0, 80) : "");
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
   // Shape any stored or shared meet into a safe, complete object.
@@ -1235,14 +1247,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("startWt").addEventListener("click", (e) => { const x = e.target.closest("[data-start]"); if (!x || !canWrite) return; meet.start = Number(x.dataset.start); touched(); buildRows(); save(); });
 
   // Which side is Westfield (falls back to home).
-  function ourSide(m) { return /westfield/i.test(m.away) && !/westfield/i.test(m.home) ? "a" : "h"; }
+  function ourSide(m) { const t = myTeam().toLowerCase(), h = (m.home || "").toLowerCase(), a = (m.away || "").toLowerCase(); return a.includes(t) && !h.includes(t) ? "a" : "h"; }
   // New meet that keeps Westfield's team name and wrestler names (by weight) and the weight set.
   function carryMeet(prev) {
     const m = blankMeet();
     m.division = prev.division;
     const s = ourSide(prev);
     if (s === "a") { m.home = "Home"; m.away = prev.away; }
-    else { m.home = prev.home.trim() ? prev.home : "Westfield"; m.away = "Visitor"; }
+    else { m.home = prev.home.trim() ? prev.home : myTeam(); m.away = "Visitor"; }
     m.bouts.forEach((b, i) => { b[s] = prev.bouts[i][s]; });
     return m;
   }
@@ -1328,7 +1340,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const S = seasonStats();
     $("statsNote").textContent = S.meets || S.tours
       ? `From ${S.meets} saved dual meet${S.meets === 1 ? "" : "s"} and ${S.tours} tournament${S.tours === 1 ? "" : "s"}. Bonus % is falls, techs and majors out of wins on the mat. TD, Esc, Rev and NF come from bouts scored with Match score.`
-      : "Save meets or add tournaments to build season stats for each Westfield wrestler.";
+      : `Save meets or add tournaments to build season stats for each ${myTeam()} wrestler.`;
     $("statsBody").innerHTML = S.rows.map((p) => {
       const onMat = p.W - p.FF;
       return `<tr><td class="nm">${esc(p.n)}<small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
@@ -1362,7 +1374,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `${cur ? "" : `<button type="button" class="btn" data-act="open">Open</button>`}<button type="button" class="btn danger-o" data-act="del">${delArm === r.id ? "Tap again to delete" : "Delete"}</button></div>`;
     }).join("");
   }
-  $("statsCsv").addEventListener("click", (e) => saveTextFile(`Westfield season stats ${today()}.csv`, statsCSV(), e.currentTarget));
+  $("statsCsv").addEventListener("click", (e) => saveTextFile(`${myTeam()} season stats ${today()}.csv`, statsCSV(), e.currentTarget));
   $("saveBtn").addEventListener("click", () => {
     if (document.body.dataset.view !== "tours") { saveCurrent(); return; }
     if (!tcur) return;
@@ -2098,7 +2110,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
   function normTour(x) {
     if (!x || typeof x.id !== "string") return null;
-    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || "Westfield", division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), wrestlers: [] };
+    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), wrestlers: [] };
     (Array.isArray(x.wrestlers) ? x.wrestlers : []).slice(0, 60).forEach((w) => {
       if (!w || typeof w !== "object") return;
       o.wrestlers.push({
@@ -2212,7 +2224,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function openTourRec(w, m) {
     REC.tour = { m };
-    REC.teams = { h: tcur.team || "Westfield", a: m.ot.trim() || "Opponent" };
+    REC.teams = { h: tcur.team || myTeam(), a: m.ot.trim() || "Opponent" };
     REC.label = `${w.w || ""} ${BR[m.br]}`.trim();
     REC.tmp = { h: w.n, a: m.opp, w: "", t: "", d: "", log: m.log.slice(), tm: normTm(m.tm) };
     openRec(-1);
@@ -2244,7 +2256,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (a === "back") { showTour(false); return; }
     if (a === "list") { tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
     if (a === "new") {
-      tcur = normTour({ id: uid(), date: today(), team: (ourSide(meet) === "a" ? meet.away : meet.home).trim() || "Westfield", division: meet.division, places: 6 });
+      tcur = normTour({ id: uid(), date: today(), team: myTeam(), division: meet.division, places: 6 });
       // Start with the Westfield roster, or one empty wrestler.
       roster.filter((r) => r.n.trim()).forEach((r) => tcur.wrestlers.push({ id: uid(), n: r.n.trim(), w: WEIGHTS[tcur.division].includes(r.w) ? r.w : 0, place: 0, m: [blankMatch()] }));
       tcur.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
@@ -2297,13 +2309,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 1:32 PM";
+  const APP_VERSION = "Dec 7, 1:36 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#savedPanel", "saved"],
-   ["#ghPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -2321,7 +2333,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "stats") renderStats();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
-    else if (v === "settings") $("ghPanel").hidden = false;
+    else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
     window.scrollTo(0, 0);
   }
   function showTour(on) { setView(on ? "tours" : "home"); }
@@ -2339,11 +2351,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet (saves it)</button>` : "") +
       card("new", "+ New dual meet", started ? "Saves this meet, then starts the next" : "Pick the opponent and start", "go") +
       `<div class="hgrid">` +
-      card("tours", "Tournaments", lastT ? `${tours.length} · latest ${lastT.name || "tournament"}` : "Westfield's matches and team score") +
+      card("tours", "Tournaments", lastT ? `${tours.length} · latest ${lastT.name || "tournament"}` : `${myTeam()}'s matches and team score`) +
       card("stats", "Season stats", S.rows.length ? `${S.rows.length} wrestlers · ${S.meets} duals, ${S.tours} tourn.` : "Records from meets and tournaments") +
-      card("rosters", "Rosters", `Westfield ${roster.length} · ${opps.length} opponent${opps.length === 1 ? "" : "s"} saved`) +
+      card("rosters", "Rosters", `${myTeam()} ${roster.length} · ${opps.length} opponent${opps.length === 1 ? "" : "s"} saved`) +
       card("saved", "Saved meets", `${saved.length} saved`) +
-      ($("ghBtn").hidden ? "" : card("settings", "GitHub backup", ghOn() ? "Connected" : "Not set up")) +
+      card("settings", "Settings", `My team: ${myTeam()}${$("ghBtn").hidden ? "" : ` · GitHub ${ghOn() ? "connected" : "not set up"}`}`) +
       `</div>` +
       `<p class="hfoot">Version ${APP_VERSION} · <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
@@ -2356,6 +2368,20 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
+  function paintTeam() { document.querySelectorAll(".myteam").forEach((el) => { el.textContent = myTeam(); }); }
+  function saveTeam() {
+    const old = myTeam(), nu = $("teamName").value.trim().slice(0, 40);
+    if (!nu) { $("teamMsg").textContent = "Type your team's name."; return; }
+    // The meet on screen keeps scoring for your team under its new name.
+    const s = ourSide(meet);
+    if ((s === "a" ? meet.away : meet.home).trim().toLowerCase() === old.toLowerCase()) { if (s === "a") meet.away = nu; else meet.home = nu; $("homeName").value = meet.home; $("awayName").value = meet.away; }
+    try { localStorage.setItem(TEAM_KEY, nu); } catch (e) {}
+    paintTeam(); update(); fillDatalists();
+    $("teamMsg").textContent = `Saved. The app now scores for ${nu}.${old.toLowerCase() !== nu.toLowerCase() && roster.length ? ` Your roster still has ${old}'s wrestlers; change them in Rosters.` : ""}`;
+  }
+  $("teamSave").addEventListener("click", saveTeam);
+  $("teamName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); saveTeam(); } });
+  paintTeam();
   $("dNew").addEventListener("click", () => openNewModal());
   // Close the meet: it saves to Saved meets, the score sheet clears (Westfield's lineup stays), and Home shows it was saved.
   let homeMsg = "";
@@ -2400,9 +2426,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     nm = { side: s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
     $("nmOpp").value = "";
     $("nmOppList").innerHTML = opps.filter((x) => !x.own && !isOurs(x.team)).map((x) => `<option value="${esc(x.team)}"></option>`).join("");
-    $("nmNote").textContent = meet.sample ? "The sample meet is cleared. Westfield's lineup starts empty."
-      : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. Westfield's lineup carries over.`
-      : "Westfield's lineup carries over.";
+    $("nmNote").textContent = meet.sample ? `The sample meet is cleared. ${myTeam()}'s lineup starts empty.`
+      : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. ${myTeam()}'s lineup carries over.`
+      : `${myTeam()}'s lineup carries over.`;
     nmPaint(); $("newModal").hidden = false;
     setTimeout(() => $("nmOpp").focus(), 60);
   }
@@ -2411,7 +2437,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (nm.had) saveCurrent(true);
     const prev = meet, ps = ourSide(prev);
     const m = prev.sample ? blankMeet() : carryMeet(prev);
-    const ours = (ps === "a" ? prev.away : prev.home).trim() || "Westfield";
+    const ours = myTeam();
     const oppName = $("nmOpp").value.trim();
     // Put Westfield on the chosen side.
     if (!prev.sample && nm.side !== ps) m.bouts.forEach((b) => { const t = b.h; b.h = b.a; b.a = t; });
@@ -2498,7 +2524,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function oppFor(m) { const t = (ourSide(m) === "h" ? m.away : m.home).trim().toLowerCase(); return t ? opps.find((o) => o.team.toLowerCase() === t) || null : null; }
   // Westfield is whichever team the meets are scored for (falls back to "Westfield").
-  function ourTeam() { return ((ourSide(meet) === "a" ? meet.away : meet.home).trim() || "Westfield"); }
+  function ourTeam() { return myTeam(); }
   const isOurs = (t) => !!t && t.trim().toLowerCase() === ourTeam().toLowerCase();
   function sideLabel(t, k) { return isOurs(t) ? `Save ${ourTeam()} roster` : `Save ${t.trim() || (k === "a" ? "left team" : "right team")}${t.trim() ? " as opponent" : ""}`; }
   // Our own side updates the Westfield roster (names and weights) and keeps its ratings for projections.
