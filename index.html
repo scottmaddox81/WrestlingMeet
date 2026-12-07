@@ -663,6 +663,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <h2 id="cmTitle">Close this meet?</h2>
     <p class="hint" id="cmNote"></p>
     <button type="button" class="btn gobtn cmb" id="cmSave">Save and close</button>
+    <button type="button" class="btn cmb" id="cmRevert" hidden>Close without saving changes</button>
     <button type="button" class="btn cmb danger-o" id="cmDrop">Close without saving</button>
     <p class="hint" id="cmDropNote" style="margin-top:-4px"></p>
     <button type="button" class="btn cmb" id="cmCancel">Cancel</button>
@@ -1263,6 +1264,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return m;
   }
   function loadMeet(m) {
+    try { localStorage.removeItem(SNAP_KEY); } catch (e) {}
     lastDone = -1; clearTimeout(autoT);
     meet = m; last = { h: null, a: null }; openMS.clear();
     $("homeName").value = meet.home; $("awayName").value = meet.away;
@@ -1277,7 +1279,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("sampleClear").addEventListener("click", () => loadMeet(blankMeet()));
 
   // ---- Saved meets: shared across the scorer's devices when live, else kept on this device. ----
-  const SAVED_KEY = "dualMeetScorer.saved";
+  const SAVED_KEY = "dualMeetScorer.saved", SNAP_KEY = "dualMeetScorer.openSnap";
   let saved = [], savedCol = null, pendingOpen = null, delArm = "";
   try { const r = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); if (Array.isArray(r)) saved = r; } catch (e) {}
   function keepLocal() { try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch (e) {} }
@@ -1410,9 +1412,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function doOpen() {
     if (!pendingOpen) return;
+    const pendingRec = pendingOpen;
     const m = normalize(pendingOpen.meet); const id = pendingOpen.id; pendingOpen = null;
     if (!m) { $("confirmOpen").hidden = true; return; }
+    const snap = JSON.parse(JSON.stringify(pendingRec));
     m.sid = id; loadMeet(m);
+    // Remember the meet as it was when opened, so it can be closed without keeping changes.
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) {}
   }
   $("openYes").addEventListener("click", doOpen);
   $("openSave").addEventListener("click", () => { saveCurrent(); doOpen(); });
@@ -2327,7 +2333,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 4:05 PM";
+  const APP_VERSION = "Dec 7, 6:15 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
@@ -2366,7 +2372,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<button type="button" class="hcard resume" data-go="dual"><span class="hk">${started ? "Resume meet" : meet.sample ? "Sample meet" : "Score sheet"}</span>` +
       `<b>${started ? `${esc(teamOf(s))} vs ${esc(teamOf(o))}` : "No meet in progress"}</b>` +
       `<small>${started ? `${us}–${them} · ${T.n} of 14 bouts${T.final ? " · Final" : ""}` : "Open the bout sheet"}</small></button>` +
-      (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet (saves it)</button>` : "") +
+      (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>` : "") +
       card("new", "+ New dual meet", started ? "Saves this meet, then starts the next" : "Pick the opponent and start", "go") +
       `<div class="hgrid">` +
       card("tours", "Tournaments", lastT ? `${tours.length} · latest ${lastT.name || "tournament"}` : `${myTeam()}'s matches and team score`) +
@@ -2405,19 +2411,34 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   let homeMsg = "";
   function meetHasData() { const T = totals(), o = ourSide(meet) === "h" ? "a" : "h"; return !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())); }
   // Close asks how: save it, or throw it away (also removing the copy auto-saved after each bout).
+  function openSnap() { try { const x = JSON.parse(localStorage.getItem(SNAP_KEY) || "null"); return x && x.id && x.id === meet.sid && x.meet ? x : null; } catch (e) { return null; } }
   function closeMeet() {
     if (!canWrite) return;
     if (!meetHasData()) { finishClose("keep"); return; }
-    const T = totals(), copy = !!(meet.sid && saved.some((r) => r.id === meet.sid));
+    const T = totals(), snap = openSnap();
     $("cmNote").textContent = `${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af} · ${T.n} of 14 bouts.`;
-    $("cmDrop").textContent = copy ? "Discard meet" : "Close without saving";
-    $("cmDropNote").textContent = copy ? "Discard deletes this meet, including the copy that was saved automatically after each bout." : "Close without saving throws this meet away.";
+    // Opened from Saved meets: can go back to the saved version, or be deleted outright.
+    $("cmRevert").hidden = !snap;
+    $("cmDrop").textContent = snap ? "Delete this meet" : "Close without saving";
+    $("cmDropNote").textContent = snap
+      ? `"Close without saving changes" puts the saved meet back the way it was when you opened it. "Delete this meet" removes it from Saved meets.`
+      : "Nothing from this meet is kept, including the copy saved automatically after each bout.";
     $("closeModal").hidden = false;
   }
   function finishClose(how) {
     const T = totals();
     if (how === "save") { saveCurrent(true); homeMsg = `Saved and closed: ${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}${T.final ? "" : ` (${T.n} of 14 bouts)`}. It's in Saved meets.`; }
-    else if (how === "drop") { if (meet.sid) deleteSaved(meet.sid); homeMsg = "Meet closed without saving."; }
+    else if (how === "drop") { const snap = openSnap(); if (meet.sid) deleteSaved(meet.sid); homeMsg = snap ? "Meet deleted." : "Meet closed without saving."; }
+    else if (how === "revert") {
+      const snap = openSnap();
+      if (snap) {
+        const rec = Object.assign({}, snap, { savedAt: Date.now() });
+        saved = [rec].concat(saved.filter((r) => r.id !== rec.id)); keepLocal(); renderSaved();
+        if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
+        ghSaveMeet(rec);
+      }
+      homeMsg = "Closed without saving changes. The saved meet is the way it was when you opened it.";
+    }
     else homeMsg = "Meet closed.";
     $("closeModal").hidden = true;
     loadMeet(meet.sample ? blankMeet() : carryMeet(meet));
@@ -2426,6 +2447,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("dClose").addEventListener("click", closeMeet);
   $("cmSave").addEventListener("click", () => finishClose("save"));
   $("cmDrop").addEventListener("click", () => finishClose("drop"));
+  $("cmRevert").addEventListener("click", () => finishClose("revert"));
   $("cmCancel").addEventListener("click", () => { $("closeModal").hidden = true; });
   $("closeModal").addEventListener("click", (e) => { if (e.target === $("closeModal")) $("closeModal").hidden = true; });
   $("dSaved").addEventListener("click", () => setView("saved"));
