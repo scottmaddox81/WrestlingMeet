@@ -1538,7 +1538,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     for (let n = 0; n < 2; n++) {
       if (ghSha[path] === undefined) { const cur = await ghReq(path); ghSha[path] = cur && cur.sha ? cur.sha : null; }
       if (ghSha[path]) body.sha = ghSha[path]; else delete body.sha;
-      try { const r = await ghReq(path, { method: "PUT", body }); ghSha[path] = r && r.content ? r.content.sha : undefined; return; }
+      try { const r = await ghReq(path, { method: "PUT", body }); ghSha[path] = r && r.content ? r.content.sha : undefined; ghRecent[path] = Date.now(); keepSeen(); return; }
       catch (e) { if (n === 0 && (e.status === 409 || e.status === 422)) { ghSha[path] = undefined; continue; } throw e; }
     }
   }
@@ -1576,64 +1576,76 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     ghRT = setTimeout(() => ghQueue(() => ghPut("roster.json", { list: roster }, "Update roster").then(() => { try { localStorage.removeItem(ROSTER_DIRTY); } catch (e) {} }), "Roster saved to GitHub"), 2000);
   }
   // Pull every saved meet and the roster from GitHub; push up anything newer on this phone.
-  async function ghSync() {
-    if (!ghOn()) return;
-    ghStatus("Loading from GitHub…");
+  // Remember which version of each GitHub file this device already has, so syncs only download changes
+  // and can tell a file deleted on another device from one that is new here.
+  const GH_SEEN = "dualMeetScorer.ghSeen", ghRecent = {};
+  try { const z = JSON.parse(localStorage.getItem(GH_SEEN) || "{}"); if (z && typeof z === "object") Object.keys(z).forEach((k) => { if (typeof z[k] === "string") ghSha[k] = z[k]; }); } catch (e) {}
+  function keepSeen() { try { const z = {}; Object.keys(ghSha).forEach((k) => { if (typeof ghSha[k] === "string") z[k] = ghSha[k]; }); localStorage.setItem(GH_SEEN, JSON.stringify(z)); } catch (e) {} }
+  async function pullDir(dir, localOf, norm) {
+    const lst = await ghReq(dir);
+    const files = Array.isArray(lst) ? lst.filter((f) => f && /\.json$/.test(f.name)) : [];
+    const remote = new Map(); let fetched = 0;
+    for (const f of files) {
+      const id = f.name.replace(/\.json$/, ""), loc = localOf(id);
+      if (loc && ghSha[f.path] === f.sha) { remote.set(id, loc); continue; }
+      const d = await ghReq(f.path); if (!d || !d.content) continue;
+      ghSha[f.path] = d.sha; fetched++;
+      try { const x = norm(JSON.parse(b64d(d.content))); if (x) remote.set(id, x); } catch (e) {}
+    }
+    return { remote, fetched };
+  }
+  // Merge: newest copy of each item wins; items only here go up, unless another device deleted them.
+  function mergeSet(local, res, dir, push) {
+    const out = new Map(res.remote); let pushed = 0, dropped = 0;
+    local.forEach((x) => {
+      const p = `${dir}/${x.id}.json`, r = res.remote.get(x.id);
+      if (!r) { if (ghSha[p] && Date.now() - (ghRecent[p] || 0) > 180000) { delete ghSha[p]; dropped++; return; } out.set(x.id, x); push(x); pushed++; }
+      else if (r !== x && (x.savedAt || 0) > (r.savedAt || 0)) { out.set(x.id, x); push(x); pushed++; }
+    });
+    return { list: [...out.values()], pushed, changed: res.fetched > 0 || dropped > 0 };
+  }
+  let ghSyncing = false, ghLastSync = 0;
+  async function ghSync(quiet) {
+    if (!ghOn() || ghSyncing) return;
+    ghSyncing = true;
+    if (!quiet) ghStatus("Loading from GitHub…");
     try {
-      const dir = await ghReq("meets");
-      const files = Array.isArray(dir) ? dir.filter((f) => f && /\.json$/.test(f.name)) : [];
-      const remote = [];
-      for (const f of files) {
-        const d = await ghReq(f.path); if (!d || !d.content) continue;
-        ghSha[f.path] = d.sha;
-        try { const rec = JSON.parse(b64d(d.content)); if (rec && typeof rec.id === "string" && rec.meet) remote.push(rec); } catch (e) {}
-      }
-      const byId = new Map(); remote.forEach((r) => byId.set(r.id, r));
-      let pushed = 0;
-      saved.forEach((r) => { const x = byId.get(r.id); if (!x || (r.savedAt || 0) > (x.savedAt || 0)) { byId.set(r.id, r); ghSaveMeet(r); pushed++; } });
-      saved = [...byId.values()]; keepLocal(); renderSaved();
-      const tdir = await ghReq("tournaments");
-      const tfiles = Array.isArray(tdir) ? tdir.filter((f) => f && /\.json$/.test(f.name)) : [];
-      const remoteT = new Map();
-      for (const f of tfiles) {
-        const d = await ghReq(f.path); if (!d || !d.content) continue;
-        ghSha[f.path] = d.sha;
-        try { const t = normTour(JSON.parse(b64d(d.content))); if (t) remoteT.set(t.id, t); } catch (e) {}
-      }
-      const mergedT = new Map(remoteT);
-      tours.forEach((t) => { const r = remoteT.get(t.id); if (!r || (t.savedAt || 0) > (r.savedAt || 0)) { mergedT.set(t.id, t); ghSaveTour(t); } });
-      tours = [...mergedT.values()];
+      const M = mergeSet(saved, await pullDir("meets", (id) => saved.find((r) => r.id === id), (x) => x && typeof x.id === "string" && x.meet ? x : null), "meets", ghSaveMeet);
+      saved = M.list; keepLocal();
+      if (M.changed || !quiet) renderSaved();
+      const T = mergeSet(tours, await pullDir("tournaments", (id) => tours.find((t) => t.id === id), normTour), "tournaments", ghSaveTour);
+      tours = T.list;
       if (tcur) tcur = tours.find((t) => t.id === tcur.id) || null;
-      keepTours(); renderStats(); if (document.body.dataset.view === "tours") renderTour();
-      const odir = await ghReq("opponents");
-      const ofiles = Array.isArray(odir) ? odir.filter((f) => f && /\.json$/.test(f.name)) : [];
-      const remoteO = new Map();
-      for (const f of ofiles) {
-        const d = await ghReq(f.path); if (!d || !d.content) continue;
-        ghSha[f.path] = d.sha;
-        try { const o = normOpp(JSON.parse(b64d(d.content))); if (o) remoteO.set(o.id, o); } catch (e) {}
-      }
-      const mergedO = new Map(remoteO);
-      opps.forEach((o) => { const r = remoteO.get(o.id); if (!r || (o.savedAt || 0) > (r.savedAt || 0)) { mergedO.set(o.id, o); ghSaveOpp(o); } });
-      opps = [...mergedO.values()]; keepOpps(); fillDatalists(); update(false);
-      if (!$("oppPanel").hidden) renderOpps();
+      keepTours();
+      if (T.changed || M.changed || !quiet) { renderStats(); if (document.body.dataset.view === "tours") renderTour(); }
+      const O = mergeSet(opps, await pullDir("opponents", (id) => opps.find((o) => o.id === id), normOpp), "opponents", ghSaveOpp);
+      opps = O.list; keepOpps();
+      if (O.changed || !quiet) { fillDatalists(); update(false); if (!$("oppPanel").hidden) renderOpps(); }
       let rosterDirty = false; try { rosterDirty = localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
       const rr = rosterDirty ? null : await ghReq("roster.json");
       if (rosterDirty) ghRoster();
       else if (rr && rr.content) {
-        ghSha["roster.json"] = rr.sha;
-        try {
-          const l = cleanRoster(JSON.parse(b64d(rr.content)).list);
-          if (l.length) { roster = l; try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} if (!$("rosterPanel").hidden) renderRoster(); else fillDatalists(); }
-        } catch (e) {}
+        if (rr.sha !== ghSha["roster.json"] || !quiet) {
+          ghSha["roster.json"] = rr.sha;
+          try {
+            const l = cleanRoster(JSON.parse(b64d(rr.content)).list);
+            if (l.length) { roster = l; try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} if (!$("rosterPanel").hidden && !$("rosterList").contains(document.activeElement)) renderRoster(); else fillDatalists(); }
+          } catch (e) {}
+        }
       } else if (roster.length) ghRoster();
+      keepSeen(); ghLastSync = Date.now();
       try { localStorage.removeItem(GH_DIRTY); } catch (e) {}
-      if (!pushed) ghStatus(`Synced ${remote.length} meet${remote.length === 1 ? "" : "s"} from GitHub · ${fmtDate(Date.now())}`);
+      if (document.body.dataset.view === "home") renderHome();
+      if (!(M.pushed + T.pushed + O.pushed)) ghStatus(`Synced ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
     } catch (e) {
-      if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} ghStatus("No signal. Using what's saved on this phone; it syncs when you're back online."); }
+      if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} if (!quiet) ghStatus("No signal. Using what's saved on this phone; it syncs when you're back online."); }
       else ghStatus(ghErr(e), true);
     }
+    ghSyncing = false;
   }
+  // Auto-sync while the app is open: every minute, and when you come back to it.
+  setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine !== false && !(REC && REC.mr)) ghSync(true); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ghLastSync > 15000) ghSync(true); });
   // Back online: push anything saved while there was no signal.
   window.addEventListener("online", () => { let d = false; try { d = localStorage.getItem(GH_DIRTY) === "1"; } catch (e) {} if (d && ghOn()) ghSync(); });
   $("ghO").value = gh.o; $("ghR").value = gh.r || "WrestlingMeetData"; $("ghT").value = gh.t;
@@ -1644,7 +1656,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     gh = { o: owner, r: $("ghR").value.trim().replace(/\.git$/, ""), t: $("ghT").value.trim() };
     $("ghO").value = gh.o; $("ghR").value = gh.r;
     try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (e) {}
-    Object.keys(ghSha).forEach((k) => delete ghSha[k]);
+    Object.keys(ghSha).forEach((k) => delete ghSha[k]); keepSeen();
     if (ghOn()) ghSync(); else ghStatus("Fill in owner, repo and token.", true);
   });
   // Tapping Go on the keyboard saves too, since the keyboard can cover the buttons.
@@ -2309,7 +2321,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 1:45 PM";
+  const APP_VERSION = "Dec 7, 3:55 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
@@ -2355,7 +2367,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       card("stats", "Season stats", S.rows.length ? `${S.rows.length} wrestlers · ${S.meets} duals, ${S.tours} tourn.` : "Records from meets and tournaments") +
       card("rosters", "Rosters", `${myTeam()} ${roster.length} · ${opps.length} opponent${opps.length === 1 ? "" : "s"} saved`) +
       card("saved", "Saved meets", `${saved.length} saved`) +
-      card("settings", "Settings", `My team: ${myTeam()}${$("ghBtn").hidden ? "" : ` · GitHub ${ghOn() ? "connected" : "not set up"}`}`) +
+      card("settings", "Settings", `My team: ${myTeam()}${$("ghBtn").hidden ? "" : ` · GitHub ${ghOn() ? (ghLastSync ? `synced ${new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "connected") : "not set up"}`}`) +
       `</div>` +
       `<p class="hfoot">Version ${APP_VERSION} · <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
