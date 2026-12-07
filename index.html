@@ -100,6 +100,7 @@ button, input, select { font: inherit; color: inherit; }
 .mf input { font-size: 16px; }
 .mact { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 .mact .btn { min-height: 44px; padding: 0 18px; font-weight: 600; }
+.cmb { min-height: 48px; font-weight: 600; width: 100%; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
 /* Projections */
@@ -635,6 +636,16 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     </div>
   </section>
 </main>
+<div class="modal" id="closeModal" hidden role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+  <div class="mbox">
+    <h2 id="cmTitle">Close this meet?</h2>
+    <p class="hint" id="cmNote"></p>
+    <button type="button" class="btn gobtn cmb" id="cmSave">Save and close</button>
+    <button type="button" class="btn cmb danger-o" id="cmDrop">Close without saving</button>
+    <p class="hint" id="cmDropNote" style="margin-top:-4px"></p>
+    <button type="button" class="btn cmb" id="cmCancel">Cancel</button>
+  </div>
+</div>
 <div class="modal" id="newModal" hidden role="dialog" aria-modal="true" aria-labelledby="nmTitle">
   <div class="mbox">
     <h2 id="nmTitle">New dual meet</h2>
@@ -1357,10 +1368,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const id = b.closest(".srow").dataset.id; const rec = saved.find((r) => r.id === id); if (!rec) return;
     if (b.dataset.act === "del") {
       if (delArm !== id) { delArm = id; renderSaved(); return; }
-      delArm = ""; saved = saved.filter((r) => r.id !== id); keepLocal(); renderSaved();
-      if (savedCol) savedCol.doc(id).delete().catch(() => {});
-      ghDeleteMeet(id);
-      if (meet.sid === id) { meet.sid = ""; save(); }
+      delArm = ""; deleteSaved(id);
       return;
     }
     // The meet on screen saves itself first, then the saved one opens on the score sheet.
@@ -1368,6 +1376,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!meet.sample && (totals().n > 0 || meet.sid)) saveCurrent(true);
     doOpen(); setView("dual");
   });
+  function deleteSaved(id) {
+    saved = saved.filter((r) => r.id !== id); keepLocal(); renderSaved();
+    if (savedCol) savedCol.doc(id).delete().catch(() => {});
+    ghDeleteMeet(id);
+    if (meet.sid === id) { meet.sid = ""; save(); }
+  }
   function doOpen() {
     if (!pendingOpen) return;
     const m = normalize(pendingOpen.meet); const id = pendingOpen.id; pendingOpen = null;
@@ -2307,16 +2321,31 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("dNew").addEventListener("click", () => openNewModal());
   // Close the meet: it saves to Saved meets, the score sheet clears (Westfield's lineup stays), and Home shows it was saved.
   let homeMsg = "";
+  function meetHasData() { const T = totals(), o = ourSide(meet) === "h" ? "a" : "h"; return !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())); }
+  // Close asks how: save it, or throw it away (also removing the copy auto-saved after each bout).
   function closeMeet() {
     if (!canWrite) return;
-    const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
-    const has = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim()));
-    if (has) { saveCurrent(true); homeMsg = `Saved and closed: ${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}${T.final ? "" : ` (${T.n} of 14 bouts)`}. It's in Saved meets.`; }
+    if (!meetHasData()) { finishClose("keep"); return; }
+    const T = totals(), copy = !!(meet.sid && saved.some((r) => r.id === meet.sid));
+    $("cmNote").textContent = `${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af} · ${T.n} of 14 bouts.`;
+    $("cmDrop").textContent = copy ? "Discard meet" : "Close without saving";
+    $("cmDropNote").textContent = copy ? "Discard deletes this meet, including the copy that was saved automatically after each bout." : "Close without saving throws this meet away.";
+    $("closeModal").hidden = false;
+  }
+  function finishClose(how) {
+    const T = totals();
+    if (how === "save") { saveCurrent(true); homeMsg = `Saved and closed: ${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}${T.final ? "" : ` (${T.n} of 14 bouts)`}. It's in Saved meets.`; }
+    else if (how === "drop") { if (meet.sid) deleteSaved(meet.sid); homeMsg = "Meet closed without saving."; }
     else homeMsg = "Meet closed.";
+    $("closeModal").hidden = true;
     loadMeet(meet.sample ? blankMeet() : carryMeet(meet));
     setView("home");
   }
   $("dClose").addEventListener("click", closeMeet);
+  $("cmSave").addEventListener("click", () => finishClose("save"));
+  $("cmDrop").addEventListener("click", () => finishClose("drop"));
+  $("cmCancel").addEventListener("click", () => { $("closeModal").hidden = true; });
+  $("closeModal").addEventListener("click", (e) => { if (e.target === $("closeModal")) $("closeModal").hidden = true; });
   $("dSaved").addEventListener("click", () => setView("saved"));
 
   // ---- New meet: a pop-up that saves the meet on screen, then sets up the next one. ----
@@ -2363,7 +2392,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("nmStart").addEventListener("click", startNewMeet);
   $("nmCancel").addEventListener("click", closeNewModal);
   $("newModal").addEventListener("click", (e) => { if (e.target === $("newModal")) closeNewModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("newModal").hidden) closeNewModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("newModal").hidden) closeNewModal(); $("closeModal").hidden = true; } });
 
 
   if (ghOn()) ghSync();
