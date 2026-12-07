@@ -67,6 +67,17 @@ button, input, select { font: inherit; color: inherit; }
 .setup { margin-bottom: 12px; }
 @media (max-width: 420px) { .brand .bl { display: none; } }
 
+/* Opponent rosters */
+.oppin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+#oppText { min-height: 90px; font: 12px ui-monospace, Menlo, monospace; resize: vertical; }
+.oppcols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 8px; }
+.oppcols label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.oppcols input { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--fg); min-width: 0; }
+.opptbl { margin: 0 14px; border: 1px solid var(--line); border-radius: 6px; max-height: 260px; overflow: auto; font-size: 13px; }
+.opptbl div { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; padding: 5px 8px; border-top: 1px solid var(--line); }
+.opptbl div:first-child { border-top: 0; }
+.opptbl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Tournaments */
 body.tmode .board, body.tmode main > :not(#tour), body.tmode #recBtn { display: none !important; }
 #tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
@@ -395,6 +406,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div class="wrap menu-in">
       <button class="mitem" type="button" id="savedBtn" aria-expanded="false"><b>Saved meets</b><small>Open, delete, season stats</small></button>
       <button class="mitem" type="button" id="rosterBtn" aria-expanded="false"><b>Roster</b><small>Westfield wrestlers</small></button>
+      <button class="mitem" type="button" id="oppBtn" aria-expanded="false"><b>Opponent rosters</b><small>Import from IndianaMat</small></button>
       <button class="mitem" type="button" id="ghBtn" aria-expanded="false"><b>GitHub backup</b><small id="ghMenuSub">Not set up</small></button>
       <button class="mitem" type="button" id="copyBtn"><b>Copy results</b><small>Text for a group chat</small></button>
       <button class="mitem" type="button" id="newBtn"><b>New meet</b><small>Keeps Westfield lineup</small></button>
@@ -471,6 +483,21 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <div class="saved" id="savedPanel" hidden>
     <h2>Saved meets</h2>
     <div id="savedList"></div>
+  </div>
+  <div class="saved" id="oppPanel" hidden>
+    <h2>Opponent rosters</h2>
+    <p class="hint pad">Import a lineup with the IndianaMat <a href="tools.html">Grab lineup</a> button, or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches.</p>
+    <div class="pad oppin">
+      <textarea class="txt" id="oppText" placeholder="Paste a lineup here" aria-label="Lineup text"></textarea>
+      <div class="rfoot" style="border-top:0;padding:0">
+        <button class="btn" type="button" id="oppPasteBtn" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button>
+        <button class="btn" type="button" id="oppParse">Read lineup</button>
+        <label class="btn" style="display:inline-flex;align-items:center">Open file<input type="file" id="oppFile" accept=".json,.txt,application/json,text/plain" hidden></label>
+      </div>
+      <p class="hint" id="oppMsg" role="status" style="margin:0"></p>
+    </div>
+    <div id="oppPreview"></div>
+    <div id="oppList"></div>
   </div>
   <div class="saved" id="rosterPanel" hidden>
     <h2>Westfield roster</h2>
@@ -739,7 +766,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<input class="name a" id="a${i}" data-f="a" value="${esc(b.a)}" placeholder="Visitor wrestler" aria-label="${wts[i]} visitor wrestler">` +
         `<div class="pts">0</div>` +
         `<div class="ms" id="ms${i}" hidden></div>` +
-        `<datalist id="dl${i}"></datalist>`;
+        `<datalist id="dl${i}"></datalist><datalist id="odl${i}"></datalist>`;
       sheet.appendChild(row);
     });
     $("startWt").innerHTML = wts.map((w, i) => `<button type="button" class="chip" data-start="${i}" aria-pressed="${i === meet.start}">${w}</button>`).join("");
@@ -1074,7 +1101,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (b.id === "copyBtn") return;
     if (b.id !== "tourBtn" && b.id !== "reloadBtn" && document.body.classList.contains("tmode")) showTour(false);
     setMenu(false);
-    const panel = { savedBtn: "savedPanel", rosterBtn: "rosterPanel", ghBtn: "ghPanel", newBtn: "confirmNew" }[b.id];
+    const panel = { savedBtn: "savedPanel", rosterBtn: "rosterPanel", oppBtn: "oppPanel", ghBtn: "ghPanel", newBtn: "confirmNew" }[b.id];
     if (panel) setTimeout(() => { const p = $(panel); if (p && !p.hidden) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
   });
   document.addEventListener("click", (e) => { if (!$("menu").hidden && !e.target.closest(".appbar")) setMenu(false); });
@@ -1260,7 +1287,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       dl.innerHTML = names.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n.trim())}">${r.w || ""}</option>`).join("");
       const a = $(s + i), z = $(o + i);
       if (a) a.setAttribute("list", "dl" + i);
-      if (z) z.removeAttribute("list");
+      // Opponent names come from a saved roster whose team name matches the opponent.
+      const op = oppFor(meet), odl = $("odl" + i);
+      if (op && odl) odl.innerHTML = op.list.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n)}">${r.w || ""}</option>`).join("");
+      if (z) { if (op) z.setAttribute("list", "odl" + i); else z.removeAttribute("list"); }
     });
   }
   $("rosterBtn").addEventListener("click", () => {
@@ -1399,6 +1429,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tours = [...mergedT.values()];
       if (tcur) tcur = tours.find((t) => t.id === tcur.id) || null;
       keepTours(); if (document.body.classList.contains("tmode")) renderTour();
+      const odir = await ghReq("opponents");
+      const ofiles = Array.isArray(odir) ? odir.filter((f) => f && /\.json$/.test(f.name)) : [];
+      const remoteO = new Map();
+      for (const f of ofiles) {
+        const d = await ghReq(f.path); if (!d || !d.content) continue;
+        ghSha[f.path] = d.sha;
+        try { const o = normOpp(JSON.parse(b64d(d.content))); if (o) remoteO.set(o.id, o); } catch (e) {}
+      }
+      const mergedO = new Map(remoteO);
+      opps.forEach((o) => { const r = remoteO.get(o.id); if (!r || (o.savedAt || 0) > (r.savedAt || 0)) { mergedO.set(o.id, o); ghSaveOpp(o); } });
+      opps = [...mergedO.values()]; keepOpps(); fillDatalists();
+      if (!$("oppPanel").hidden) renderOpps();
       const rr = await ghReq("roster.json");
       if (rr && rr.content) {
         ghSha["roster.json"] = rr.sha;
@@ -2056,6 +2098,108 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("tourBtn").addEventListener("click", () => showTour(true));
   try { if (localStorage.getItem(MODE_KEY) === "tour") showTour(true); } catch (e) {}
   if (ghOn()) ghSync();
+
+  // ---- Opponent rosters: imported from the IndianaMat lineup tool (or pasted text), kept on the phone and in GitHub. ----
+  const OPP_KEY = "dualMeetScorer.opponents";
+  const ALLW = new Set([...WEIGHTS.boys, ...WEIGHTS.girls]);
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "team";
+  function normOpp(x) {
+    if (!x || typeof x.team !== "string" || !x.team.trim()) return null;
+    return { id: slug(x.team), team: str(x.team).trim(), division: x.division === "girls" ? "girls" : "boys", savedAt: num(x.savedAt), source: typeof x.source === "string" && /^https:\/\//.test(x.source) ? x.source.slice(0, 300) : "",
+      list: (Array.isArray(x.list) ? x.list : []).filter((r) => r && typeof r.n === "string" && r.n.trim()).slice(0, 80).map((r) => ({ w: num(r.w), n: r.n.slice(0, 60).trim() })) };
+  }
+  let opps = [], oppParsed = null;
+  try { const r = JSON.parse(localStorage.getItem(OPP_KEY) || "[]"); if (Array.isArray(r)) opps = r.map(normOpp).filter(Boolean); } catch (e) {}
+  function keepOpps() { try { localStorage.setItem(OPP_KEY, JSON.stringify(opps)); } catch (e) {} }
+  function ghSaveOpp(o) { ghQueue(() => ghPut(`opponents/${o.id}.json`, o, `Save roster: ${o.team}`), "Roster saved to GitHub"); }
+  function ghDeleteOpp(id) {
+    ghQueue(async () => {
+      const p = `opponents/${id}.json`, cur = await ghReq(p);
+      if (cur && cur.sha) await ghReq(p, { method: "DELETE", body: { message: "Delete roster", sha: cur.sha } });
+      delete ghSha[p];
+    }, "Roster deleted from GitHub");
+  }
+  // The wrestler's name from one side of a lineup row: skip rankings, grades and records.
+  function cleanName(s) {
+    const cells = String(s || "").split("|").map((x) => x.replace(/#\d+/g, "").replace(/\(\s*\d{1,2}\s*\)/g, "").replace(/\b\d{1,3}\s*-\s*\d{1,3}\b/g, "").replace(/\s+/g, " ").trim());
+    const c = cells.find((x) => /[A-Za-z]{2}/.test(x) && !/^(fr|so|jr|sr|freshman|sophomore|junior|senior)\.?$/i.test(x));
+    return c ? c.replace(/^[^A-Za-z]+|[^A-Za-z.')]+$/g, "").trim() : "";
+  }
+  // Accepts the lineup tool's file/clipboard JSON, or plain text with one weight per line.
+  function parseLineup(text) {
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    let rows = [];
+    if (data && Array.isArray(data.rows)) rows = data.rows.map((r) => ({ w: num(r && r.w), a: cleanName(r && r.a), b: cleanName(r && r.b) }));
+    else String(text || "").split(/\r?\n/).forEach((l) => {
+      const m = l.match(/(^|[^\d-])(\d{3})(?![\d-])/); if (!m || !ALLW.has(Number(m[2]))) return;
+      const k = m.index + m[1].length;
+      rows.push({ w: Number(m[2]), a: cleanName(l.slice(0, k).replace(/\t/g, "|")), b: cleanName(l.slice(k + 3).replace(/\t/g, "|")) });
+    });
+    rows = rows.filter((r) => ALLW.has(r.w) && (r.a || r.b));
+    if (!rows.length) return null;
+    const heads = data && Array.isArray(data.heads) ? data.heads.filter((h) => typeof h === "string").map((h) => h.trim()).filter((h) => h && h.length < 50 && /[A-Za-z]/.test(h) && !/^(wt|weight|vs\.?)$/i.test(h)) : [];
+    const division = rows.some((r) => [100, 105, 110, 115, 125, 130, 135, 140, 145, 155, 170, 235].includes(r.w)) && !rows.some((r) => [106, 113, 126, 132, 138, 144, 157, 165, 175, 215, 285].includes(r.w)) ? "girls" : "boys";
+    return { rows, division, ta: heads[0] || "", tb: heads[1] || "", source: data && typeof data.source === "string" ? data.source : "" };
+  }
+  function renderOpps() {
+    const p = oppParsed;
+    $("oppPreview").innerHTML = p
+      ? `<div class="oppcols"><label>Left team<input class="txt" id="oppTA" value="${esc(p.ta)}" placeholder="Team name"></label><label>Right team<input class="txt" id="oppTB" value="${esc(p.tb)}" placeholder="Team name"></label></div>` +
+        `<div class="opptbl">${p.rows.map((r) => `<div><b>${r.w}</b><span>${esc(r.a || "—")}</span><span>${esc(r.b || "—")}</span></div>`).join("")}</div>` +
+        `<div class="rfoot" style="border-top:0"><button class="btn" type="button" data-op="saveA">Save left team</button><button class="btn" type="button" data-op="saveB">Save right team</button><button class="btn" type="button" data-op="clear">Cancel</button></div>`
+      : "";
+    const rows = opps.slice().sort((a, b) => a.team.localeCompare(b.team));
+    $("oppList").innerHTML = rows.length
+      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.length} wrestlers · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
+      : `<p class="empty">No opponent rosters saved yet.</p>`;
+  }
+  function oppFor(m) { const t = (ourSide(m) === "h" ? m.away : m.home).trim().toLowerCase(); return t ? opps.find((o) => o.team.toLowerCase() === t) || null : null; }
+  function saveOpp(team, side) {
+    const p = oppParsed; if (!p || !team.trim()) { $("oppMsg").textContent = "Type the team name first."; return; }
+    const o = normOpp({ team, division: p.division, source: p.source, savedAt: Date.now(), list: p.rows.map((r) => ({ w: r.w, n: side === "a" ? r.a : r.b })) });
+    if (!o || !o.list.length) { $("oppMsg").textContent = "That side has no names."; return; }
+    opps = [o].concat(opps.filter((x) => x.id !== o.id)); keepOpps(); ghSaveOpp(o);
+    $("oppMsg").textContent = `Saved ${o.list.length} ${o.team} wrestlers.`;
+    renderOpps(); fillDatalists();
+  }
+  function useOpp(o) {
+    const s = ourSide(meet), z = s === "h" ? "a" : "h", wts = WEIGHTS[meet.division];
+    if (z === "a") meet.away = o.team; else meet.home = o.team;
+    $("homeName").value = meet.home; $("awayName").value = meet.away;
+    let n = 0;
+    meet.bouts.forEach((b, i) => { const r = o.list.find((x) => x.w === wts[i]); if (r) { b[z] = r.n; const el = $(z + i); if (el) el.value = r.n; n++; } });
+    $("oppMsg").textContent = `Filled ${n} ${o.team} wrestlers into this meet.`;
+    touched(); update(); fillDatalists();
+  }
+  async function oppImport(text) {
+    oppParsed = parseLineup(text);
+    $("oppMsg").textContent = oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
+    renderOpps();
+  }
+  $("oppBtn").addEventListener("click", () => { const p = $("oppPanel"); p.hidden = !p.hidden; $("oppBtn").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) renderOpps(); });
+  $("oppParse").addEventListener("click", () => oppImport($("oppText").value));
+  $("oppPasteBtn").addEventListener("click", async () => {
+    try { const t = await navigator.clipboard.readText(); $("oppText").value = t; oppImport(t); }
+    catch (e) { $("oppMsg").textContent = "Couldn't read the clipboard. Tap in the box, paste, then tap Read lineup."; $("oppText").focus(); }
+  });
+  $("oppFile").addEventListener("change", () => {
+    const f = $("oppFile").files && $("oppFile").files[0]; $("oppFile").value = ""; if (!f) return;
+    f.text().then((t) => { $("oppText").value = t.slice(0, 200000); oppImport(t); }).catch(() => { $("oppMsg").textContent = "Couldn't open that file."; });
+  });
+  $("oppPanel").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-op]"); if (!b || !canWrite) return;
+    const a = b.dataset.op;
+    if (a === "saveA") return saveOpp($("oppTA").value, "a");
+    if (a === "saveB") return saveOpp($("oppTB").value, "b");
+    if (a === "clear") { oppParsed = null; $("oppText").value = ""; $("oppMsg").textContent = ""; renderOpps(); return; }
+    const row = b.closest("[data-oid]"), o = row && opps.find((x) => x.id === row.dataset.oid); if (!o) return;
+    if (a === "use") useOpp(o);
+    else if (a === "del") {
+      if (delArm !== "o:" + o.id) { delArm = "o:" + o.id; renderOpps(); return; }
+      delArm = ""; opps = opps.filter((x) => x !== o); keepOpps(); ghDeleteOpp(o.id); renderOpps(); fillDatalists();
+    }
+  });
 
   buildCrit();
   buildRows();
