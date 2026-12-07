@@ -259,6 +259,7 @@ select, .txt { background: var(--surface); border: 1px solid var(--line); border
 .stats { min-width: 680px; }
 .stats td.n, .stats th.n { width: auto; }
 .stats td.nm { font-weight: 600; }
+.stats td.nm small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
 .mscols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mscol { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .mscol button { min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; font-size: 14px; line-height: 1.1; padding: 4px; }
@@ -578,7 +579,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div class="card wide" id="statsCard">
       <h2>Season stats</h2>
       <p class="hint" id="statsNote"></p>
-      <div class="crit-wrap"><table class="stats"><thead><tr><th>Wrestler</th><th class="n">W–L</th><th class="n">Fall</th><th class="n">TF</th><th class="n">MD</th><th class="n">Dec</th><th class="n">FF/Def</th><th class="n">Team pts</th><th class="n">TD</th><th class="n">Esc</th><th class="n">Rev</th><th class="n">NF pts</th></tr></thead><tbody id="statsBody"></tbody></table></div>
+      <div class="tfoot" style="margin-bottom:10px"><button class="btn" type="button" id="statsCsv">Export spreadsheet (CSV)</button></div>
+      <div class="crit-wrap"><table class="stats"><thead><tr><th>Wrestler</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">Fall</th><th class="n">TF</th><th class="n">MD</th><th class="n">Dec</th><th class="n">FF/Def</th><th class="n">Bonus %</th><th class="n">Dual pts</th><th class="n">TD</th><th class="n">Esc</th><th class="n">Rev</th><th class="n">NF pts</th></tr></thead><tbody id="statsBody"></tbody></table></div>
     </div>
   </section>
 </main>
@@ -1209,27 +1211,62 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function fmtDate(t) { try { return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
   // Season stats for Westfield wrestlers, built from every saved meet.
-  function renderStats() {
+  // Season stats for Westfield wrestlers from every saved dual meet and every tournament.
+  function seasonStats() {
     const meets = saved.map((r) => normalize(r && r.meet)).filter(Boolean);
+    let ts = []; try { ts = tours; } catch (e) {}
     const P = new Map();
+    const get = (n) => { const key = n.toLowerCase(); let p = P.get(key); if (!p) { p = { n, W: 0, L: 0, dW: 0, dL: 0, tW: 0, tL: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FF: 0, tp: 0, T: 0, E: 0, R: 0, NF: 0, places: [] }; P.set(key, p); } return p; };
+    const addLog = (p, log, side) => { if (log && log.length) { const c = tally(log).c[side]; p.T += c.T; p.E += c.E; p.R += c.R; p.NF += c.NF; } };
+    const addWin = (p, t) => { p.W++; if (["FALL", "TF", "MD", "DEC"].includes(t)) p[t]++; else p.FF++; };
     meets.forEach((m) => {
       const s = ourSide(m);
       m.bouts.forEach((b) => {
         const n = b[s].trim();
         if (!n || !(b.w === "h" || b.w === "a") || !TYPES[b.t]) return;
-        const key = n.toLowerCase();
-        let p = P.get(key);
-        if (!p) { p = { n, W: 0, L: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FF: 0, tp: 0, T: 0, E: 0, R: 0, NF: 0 }; P.set(key, p); }
-        if (b.w === s) { p.W++; p.tp += TYPES[b.t].pts; if (["FALL", "TF", "MD", "DEC"].includes(b.t)) p[b.t]++; else p.FF++; }
-        else p.L++;
-        if (b.log.length) { const c = tally(b.log).c[s]; p.T += c.T; p.E += c.E; p.R += c.R; p.NF += c.NF; }
+        const p = get(n);
+        if (b.w === s) { addWin(p, b.t); p.dW++; p.tp += TYPES[b.t].pts; } else { p.L++; p.dL++; }
+        addLog(p, b.log, s);
       });
     });
-    const rows = [...P.values()].sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n));
-    $("statsNote").textContent = meets.length
-      ? `From ${meets.length} saved meet${meets.length === 1 ? "" : "s"}. Forfeit, default and DQ wins count in the record. TD, Esc, Rev and NF come from bouts scored with Match score.`
-      : "Save meets to build season stats for each Westfield wrestler.";
-    $("statsBody").innerHTML = rows.map((p) => `<tr><td class="nm">${esc(p.n)}</td><td class="n">${p.W}–${p.L}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`).join("");
+    ts.forEach((t) => t.wrestlers.forEach((w) => {
+      const n = w.n.trim(); if (!n) return;
+      const p = get(n);
+      if (w.place) p.places.push(`${ord(w.place)} ${t.name || "tournament"}`);
+      w.m.forEach((m) => {
+        if (m.t === "BYE" || !m.res) return;
+        if (m.res === "W") { addWin(p, m.t || "DEC"); p.tW++; } else { p.L++; p.tL++; }
+        addLog(p, m.log, "h");
+      });
+    }));
+    return { meets: meets.length, tours: ts.length, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
+  }
+  const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
+  function renderStats() {
+    const S = seasonStats();
+    $("statsNote").textContent = S.meets || S.tours
+      ? `From ${S.meets} saved dual meet${S.meets === 1 ? "" : "s"} and ${S.tours} tournament${S.tours === 1 ? "" : "s"}. Bonus % is falls, techs and majors out of wins on the mat. TD, Esc, Rev and NF come from bouts scored with Match score.`
+      : "Save meets or add tournaments to build season stats for each Westfield wrestler.";
+    $("statsBody").innerHTML = S.rows.map((p) => {
+      const onMat = p.W - p.FF;
+      return `<tr><td class="nm">${esc(p.n)}<small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
+        `<td class="n">${p.W}–${p.L}</td><td class="n">${pct(p.W, p.W + p.L)}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${pct(p.FALL + p.TF + p.MD, onMat)}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`;
+    }).join("");
+  }
+  function statsCSV() {
+    const S = seasonStats(), q = (v) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+    const head = ["Wrestler", "Wins", "Losses", "Win %", "Dual W", "Dual L", "Tourn W", "Tourn L", "Falls", "Tech falls", "Majors", "Decisions", "FF/Def/DQ wins", "Bonus %", "Dual team pts", "Takedowns", "Escapes", "Reversals", "Near-fall pts", "Placements"];
+    const rows = S.rows.map((p) => [p.n, p.W, p.L, pct(p.W, p.W + p.L), p.dW, p.dL, p.tW, p.tL, p.FALL, p.TF, p.MD, p.DEC, p.FF, pct(p.FALL + p.TF + p.MD, p.W - p.FF), p.tp, p.T, p.E, p.R, p.NF, p.places.join("; ")]);
+    return [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n");
+  }
+  async function saveTextFile(name, text, btn) {
+    const done = () => { btn.textContent = "Saved"; setTimeout(() => { btn.textContent = "Export spreadsheet (CSV)"; }, 1600); };
+    let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) {}
+    if (dl) { try { await dl.save({ filename: name, data: text }); done(); } catch (e) {} return; }
+    const file = new File([text], name, { type: "text/csv" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); done(); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); done();
   }
   function renderSaved() {
     renderStats();
@@ -1243,6 +1280,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `${cur ? "" : `<button type="button" class="btn" data-act="open">Open</button>`}<button type="button" class="btn danger-o" data-act="del">${delArm === r.id ? "Tap again to delete" : "Delete"}</button></div>`;
     }).join("");
   }
+  $("statsCsv").addEventListener("click", (e) => saveTextFile(`Westfield season stats ${today()}.csv`, statsCSV(), e.currentTarget));
   $("saveBtn").addEventListener("click", () => {
     if (!document.body.classList.contains("tmode")) { saveCurrent(); return; }
     if (!tcur) return;
@@ -1466,7 +1504,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tours.forEach((t) => { const r = remoteT.get(t.id); if (!r || (t.savedAt || 0) > (r.savedAt || 0)) { mergedT.set(t.id, t); ghSaveTour(t); } });
       tours = [...mergedT.values()];
       if (tcur) tcur = tours.find((t) => t.id === tcur.id) || null;
-      keepTours(); if (document.body.classList.contains("tmode")) renderTour();
+      keepTours(); renderStats(); if (document.body.classList.contains("tmode")) renderTour();
       const odir = await ghReq("opponents");
       const ofiles = Array.isArray(odir) ? odir.filter((f) => f && /\.json$/.test(f.name)) : [];
       const remoteO = new Map();
@@ -1975,7 +2013,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Every change saves on this phone right away and to GitHub a few seconds later.
   function tourChanged() {
     if (!tcur) return;
-    tcur.savedAt = Date.now(); keepTours(); renderTourTotals();
+    tcur.savedAt = Date.now(); keepTours(); renderTourTotals(); renderStats();
     if (ghOn()) { clearTimeout(tourGhT); const t = tcur; tourGhT = setTimeout(() => ghSaveTour(t), 3000); }
   }
   function wrPts(w, places) {
