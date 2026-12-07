@@ -2187,6 +2187,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     tDelArm = ""; tourChanged(); renderTour();
   });
   $("tourBtn").addEventListener("click", () => showTour(true));
+  // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
+  renderStats();
   try { if (localStorage.getItem(MODE_KEY) === "tour") showTour(true); } catch (e) {}
   if (ghOn()) ghSync();
 
