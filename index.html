@@ -2121,7 +2121,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   // The wrestler's name from one side of a lineup row: skip rankings, grades and records.
   function cleanName(s) {
-    const cells = String(s || "").split("|").map((x) => x.replace(/#\d+/g, "").replace(/\(\s*\d{1,2}\s*\)/g, "").replace(/\b\d{1,3}\s*-\s*\d{1,3}\b/g, "").replace(/\s+/g, " ").trim());
+    const cells = String(s || "").split(/[|·•]/).map((x) => x.replace(/#\d+/g, "").replace(/\(\s*\d{1,2}\s*\)/g, "").replace(/\b\d{1,3}\s*-\s*\d{1,3}\b/g, "").replace(/\s+/g, " ").trim());
     const c = cells.find((x) => /[A-Za-z]{2}/.test(x) && !/^(fr|so|jr|sr|freshman|sophomore|junior|senior)\.?$/i.test(x));
     return c ? c.replace(/^[^A-Za-z]+|[^A-Za-z.')]+$/g, "").trim() : "";
   }
@@ -2140,7 +2140,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!rows.length) return null;
     const heads = data && Array.isArray(data.heads) ? data.heads.filter((h) => typeof h === "string").map((h) => h.trim()).filter((h) => h && h.length < 50 && /[A-Za-z]/.test(h) && !/^(wt|weight|vs\.?)$/i.test(h)) : [];
     const division = rows.some((r) => [100, 105, 110, 115, 125, 130, 135, 140, 145, 155, 170, 235].includes(r.w)) && !rows.some((r) => [106, 113, 126, 132, 138, 144, 157, 165, 175, 215, 285].includes(r.w)) ? "girls" : "boys";
-    return { rows, division, ta: heads[0] || "", tb: heads[1] || "", source: data && typeof data.source === "string" ? data.source : "" };
+    const tc = (h) => h === h.toUpperCase() ? h.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : h;
+    return { rows, division, ta: tc(heads[0] || ""), tb: tc(heads[1] || ""), source: data && typeof data.source === "string" ? data.source : "" };
   }
   function renderOpps() {
     const p = oppParsed;
