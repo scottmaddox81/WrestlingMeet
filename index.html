@@ -104,8 +104,8 @@ button, input, select { font: inherit; color: inherit; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
 /* Name suggestions */
-.sugg { position: absolute; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; max-height: 360px; overflow-y: auto; }
-.sugg button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font-size: 15px; touch-action: manipulation; }
+.sugg { position: absolute; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.sugg button { touch-action: pan-y; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font-size: 15px; }
 .sugg button:first-child { border-top: 0; }
 .sugg button:hover, .sugg button:active { background: var(--bg); }
 .sugg small { color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -2554,7 +2554,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const dl = inp.dataset.dl && $(inp.dataset.dl); if (!dl) return [];
     const q = inp.value.trim().toLowerCase();
     return [...dl.options].map((o) => ({ v: o.value, l: o.textContent || "" }))
-      .filter((o) => o.v && (!q || o.v.toLowerCase().includes(q)) && o.v.toLowerCase() !== q).slice(0, 8);
+      .filter((o) => o.v && (!q || o.v.toLowerCase().includes(q)) && o.v.toLowerCase() !== q).slice(0, 60);
   }
   function sgShow(inp) {
     const box = $("sugg"), opts = sgOptions(inp);
@@ -2565,15 +2565,24 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const r = inp.getBoundingClientRect(), w = Math.max(r.width, 240);
     box.style.width = Math.min(w, window.innerWidth - 16) + "px";
     box.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - Math.min(w, window.innerWidth - 16) - 8)) + "px";
-    box.style.top = (r.bottom + window.scrollY + 4) + "px";
+    // Fit the list in the visible area (above the keyboard): below the box if there's room, else above it.
+    const vv = window.visualViewport, vTop = vv ? vv.offsetTop : 0, vH = vv ? vv.height : window.innerHeight;
+    const below = vTop + vH - r.bottom - 8, above = r.top - vTop - 8;
+    const up = below < 180 && above > below;
+    box.style.maxHeight = Math.max(120, Math.min(360, up ? above : below)) + "px";
     box.hidden = false;
+    box.style.top = (up ? r.top + window.scrollY - box.offsetHeight - 4 : r.bottom + window.scrollY + 4) + "px";
   }
-  function sgClose() { $("sugg").hidden = true; sgFor = null; }
-  document.addEventListener("focusin", (e) => { const t = e.target; if (t.matches && t.matches("input[data-dl]") && !t.disabled) { clearTimeout(sgHide); sgShow(t); } });
+  let sgKeep = false;
+  function sgClose() { $("sugg").hidden = true; sgFor = null; sgKeep = false; }
+  document.addEventListener("focusin", (e) => { const t = e.target; if (t.matches && t.matches("input[data-dl]") && !t.disabled) { clearTimeout(sgHide); sgKeep = false; sgShow(t); } });
   document.addEventListener("input", (e) => { if (e.target === sgFor || (e.target.matches && e.target.matches("input[data-dl]") && document.activeElement === e.target)) sgShow(e.target); });
-  document.addEventListener("focusout", (e) => { if (e.target === sgFor) sgHide = setTimeout(sgClose, 150); });
-  // pointerdown keeps the box focused while an option is picked
-  $("sugg").addEventListener("pointerdown", (e) => e.preventDefault());
+  // Touching the list (to scroll or pick) keeps it open; touching anywhere else closes it.
+  document.addEventListener("focusout", (e) => { if (e.target === sgFor) sgHide = setTimeout(() => { if (!sgKeep) sgClose(); }, 200); });
+  const sgHold = () => { sgKeep = true; clearTimeout(sgHide); };
+  $("sugg").addEventListener("pointerdown", sgHold);
+  $("sugg").addEventListener("touchstart", sgHold, { passive: true });
+  document.addEventListener("pointerdown", (e) => { if (sgFor && !e.target.closest("#sugg") && e.target !== sgFor) sgClose(); });
   $("sugg").addEventListener("click", (e) => {
     const b = e.target.closest("[data-k]"); if (!b || !sgFor) return;
     const o = $("sugg")._opts[Number(b.dataset.k)], inp = sgFor;
@@ -2581,6 +2590,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     sgClose(); inp.blur();
   });
   window.addEventListener("resize", () => { if (sgFor) sgShow(sgFor); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (sgFor && !sgKeep) sgShow(sgFor); });
 
   buildCrit();
   buildRows();
