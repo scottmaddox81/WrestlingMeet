@@ -103,6 +103,13 @@ button, input, select { font: inherit; color: inherit; }
 .cmb { min-height: 48px; font-weight: 600; width: 100%; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
+/* Name suggestions */
+.sugg { position: absolute; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; max-height: 360px; overflow-y: auto; }
+.sugg button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font-size: 15px; touch-action: manipulation; }
+.sugg button:first-child { border-top: 0; }
+.sugg button:hover, .sugg button:active { background: var(--bg); }
+.sugg small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
 /* Projections */
 .proj { font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 2px 0; }
 .proj.h { color: var(--green); } .proj.a { color: var(--red); }
@@ -637,6 +644,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     </div>
   </section>
 </main>
+<datalist id="rosterAll"></datalist>
+<div class="sugg" id="sugg" hidden role="listbox"></div>
 <div class="modal" id="closeModal" hidden role="dialog" aria-modal="true" aria-labelledby="cmTitle">
   <div class="mbox">
     <h2 id="cmTitle">Close this meet?</h2>
@@ -651,7 +660,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <div class="mbox">
     <h2 id="nmTitle">New dual meet</h2>
     <p class="hint" id="nmNote"></p>
-    <label class="mf"><span>Opponent</span><input class="txt" id="nmOpp" list="nmOppList" placeholder="Team name" autocomplete="off" enterkeyhint="go"></label>
+    <label class="mf"><span>Opponent</span><input class="txt" id="nmOpp" data-dl="nmOppList" placeholder="Team name" autocomplete="off" enterkeyhint="go"></label>
     <datalist id="nmOppList"></datalist>
     <p class="hint" id="nmFill" style="margin:-4px 0 0"></p>
     <div class="mf"><span>Westfield is</span><div class="chips" id="nmSide"><button type="button" class="chip" data-v="h">Home</button><button type="button" class="chip" data-v="a">Visitor</button></div></div>
@@ -850,7 +859,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const typeBtns = Object.entries(TYPES).map(([k, v]) => `<button type="button" data-t="${k}" aria-pressed="false" title="${v.label} (${v.pts})" aria-label="${v.label}">${v.short}</button>`).join("");
       row.innerHTML =
         `<div class="wt">${wts[i]}<small hidden>On mat</small><span class="chc"></span></div>` +
-        `<input class="name h" id="h${i}" data-f="h" value="${esc(b.h)}" placeholder="Home wrestler" aria-label="${wts[i]} home wrestler">` +
+        `<input class="name h" id="h${i}" data-f="h" autocomplete="off" value="${esc(b.h)}" placeholder="Home wrestler" aria-label="${wts[i]} home wrestler">` +
         `<div class="res">` +
           `<div class="seg" role="group" aria-label="${wts[i]} winner">` +
             `<button type="button" class="h" data-w="h" aria-pressed="false"></button>` +
@@ -864,7 +873,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
           `<button type="button" class="mbtn" aria-expanded="false" aria-controls="ms${i}">Match score</button>` +
           `<div class="proj" hidden></div>` +
         `</div>` +
-        `<input class="name a" id="a${i}" data-f="a" value="${esc(b.a)}" placeholder="Visitor wrestler" aria-label="${wts[i]} visitor wrestler">` +
+        `<input class="name a" id="a${i}" data-f="a" autocomplete="off" value="${esc(b.a)}" placeholder="Visitor wrestler" aria-label="${wts[i]} visitor wrestler">` +
         `<div class="pts">0</div>` +
         `<div class="ms" id="ms${i}" hidden></div>` +
         `<datalist id="dl${i}"></datalist><datalist id="odl${i}"></datalist>`;
@@ -1429,17 +1438,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     fillDatalists();
   }
   function fillDatalists() {
+    const ra = $("rosterAll"); if (ra) ra.innerHTML = roster.filter((r) => r.n.trim()).map((r) => `<option value="${esc(r.n.trim())}">${r.w || ""}</option>`).join("");
     const s = ourSide(meet), o = s === "h" ? "a" : "h", wts = WEIGHTS[meet.division];
     const names = roster.filter((r) => r.n.trim());
     meet.bouts.forEach((b, i) => {
       const dl = $("dl" + i); if (!dl) return;
       dl.innerHTML = names.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n.trim())}">${r.w || ""}</option>`).join("");
       const a = $(s + i), z = $(o + i);
-      if (a) a.setAttribute("list", "dl" + i);
+      if (a) a.dataset.dl = "dl" + i;
       // Opponent names come from a saved roster whose team name matches the opponent.
       const op = oppFor(meet), odl = $("odl" + i);
       if (op && odl) odl.innerHTML = op.list.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n)}">${[r.w || "", r.rt || ""].filter(Boolean).join(" · ")}</option>`).join("");
-      if (z) { if (op) z.setAttribute("list", "odl" + i); else z.removeAttribute("list"); }
+      if (z) { if (op) z.dataset.dl = "odl" + i; else delete z.dataset.dl; }
     });
   }
   $("rosterBtn").addEventListener("click", () => {
@@ -2155,7 +2165,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function wrHTML(t, w, wi) {
     const wts = WEIGHTS[t.division];
     return `<div class="tcard twr" data-wi="${wi}">` +
-      `<div class="twh"><input class="txt" data-wf="n" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
+      `<div class="twh"><input class="txt" data-wf="n" data-dl="rosterAll" autocomplete="off" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
       `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
       `<span class="twp" data-wp></span></div>` +
       `<div class="tpl"><span class="flabel">Place</span><div class="chips">${Array.from({ length: t.places }, (_, k) => `<button type="button" class="chip sm" data-ta="place" data-v="${k + 1}" aria-pressed="${w.place === k + 1}">${ord(k + 1)}</button>`).join("")}</div></div>` +
@@ -2537,6 +2547,40 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       delArm = ""; opps = opps.filter((x) => x !== o); keepOpps(); ghDeleteOpp(o.id); renderOpps(); fillDatalists(); update(false);
     }
   });
+
+  // ---- Name suggestions: a big tap list under the box (iPhone hides the built-in one behind a tiny arrow). ----
+  let sgFor = null, sgHide = null;
+  function sgOptions(inp) {
+    const dl = inp.dataset.dl && $(inp.dataset.dl); if (!dl) return [];
+    const q = inp.value.trim().toLowerCase();
+    return [...dl.options].map((o) => ({ v: o.value, l: o.textContent || "" }))
+      .filter((o) => o.v && (!q || o.v.toLowerCase().includes(q)) && o.v.toLowerCase() !== q).slice(0, 8);
+  }
+  function sgShow(inp) {
+    const box = $("sugg"), opts = sgOptions(inp);
+    if (!opts.length) { box.hidden = true; sgFor = null; return; }
+    sgFor = inp;
+    box.innerHTML = opts.map((o, k) => `<button type="button" role="option" data-k="${k}"><b>${esc(o.v)}</b>${o.l ? `<small>${esc(o.l)}</small>` : ""}</button>`).join("");
+    box._opts = opts;
+    const r = inp.getBoundingClientRect(), w = Math.max(r.width, 240);
+    box.style.width = Math.min(w, window.innerWidth - 16) + "px";
+    box.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - Math.min(w, window.innerWidth - 16) - 8)) + "px";
+    box.style.top = (r.bottom + window.scrollY + 4) + "px";
+    box.hidden = false;
+  }
+  function sgClose() { $("sugg").hidden = true; sgFor = null; }
+  document.addEventListener("focusin", (e) => { const t = e.target; if (t.matches && t.matches("input[data-dl]") && !t.disabled) { clearTimeout(sgHide); sgShow(t); } });
+  document.addEventListener("input", (e) => { if (e.target === sgFor || (e.target.matches && e.target.matches("input[data-dl]") && document.activeElement === e.target)) sgShow(e.target); });
+  document.addEventListener("focusout", (e) => { if (e.target === sgFor) sgHide = setTimeout(sgClose, 150); });
+  // pointerdown keeps the box focused while an option is picked
+  $("sugg").addEventListener("pointerdown", (e) => e.preventDefault());
+  $("sugg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]"); if (!b || !sgFor) return;
+    const o = $("sugg")._opts[Number(b.dataset.k)], inp = sgFor;
+    inp.value = o.v; inp.dispatchEvent(new Event("input", { bubbles: true }));
+    sgClose(); inp.blur();
+  });
+  window.addEventListener("resize", () => { if (sgFor) sgShow(sgFor); });
 
   buildCrit();
   buildRows();
