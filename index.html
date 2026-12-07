@@ -104,7 +104,7 @@ button, input, select { font: inherit; color: inherit; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
 /* Name suggestions */
-.sugg { position: absolute; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.sugg { position: fixed; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
 .sugg button { touch-action: pan-y; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font-size: 15px; }
 .sugg button:first-child { border-top: 0; }
 .sugg button:hover, .sugg button:active { background: var(--bg); }
@@ -2297,6 +2297,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
+  const APP_VERSION = "Dec 7, 1:25 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
@@ -2344,7 +2345,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       card("saved", "Saved meets", `${saved.length} saved`) +
       ($("ghBtn").hidden ? "" : card("settings", "GitHub backup", ghOn() ? "Connected" : "Not set up")) +
       `</div>` +
-      `<p class="hfoot"><a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+      `<p class="hfoot">Version ${APP_VERSION} · <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
   $("home").addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]"); if (!b) return;
@@ -2564,14 +2565,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     box._opts = opts;
     const r = inp.getBoundingClientRect(), w = Math.max(r.width, 240);
     box.style.width = Math.min(w, window.innerWidth - 16) + "px";
-    box.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - Math.min(w, window.innerWidth - 16) - 8)) + "px";
+    box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(w, window.innerWidth - 16) - 8)) + "px";
     // Fit the list in the visible area (above the keyboard): below the box if there's room, else above it.
     const vv = window.visualViewport, vTop = vv ? vv.offsetTop : 0, vH = vv ? vv.height : window.innerHeight;
     const below = vTop + vH - r.bottom - 8, above = r.top - vTop - 8;
     const up = below < 180 && above > below;
     box.style.maxHeight = Math.max(120, Math.min(360, up ? above : below)) + "px";
     box.hidden = false;
-    box.style.top = (up ? r.top + window.scrollY - box.offsetHeight - 4 : r.bottom + window.scrollY + 4) + "px";
+    box.style.top = (up ? r.top - box.offsetHeight - 4 : r.bottom + 4) + "px";
   }
   let sgKeep = false;
   function sgClose() { $("sugg").hidden = true; sgFor = null; sgKeep = false; }
@@ -2590,6 +2591,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     sgClose(); inp.blur();
   });
   window.addEventListener("resize", () => { if (sgFor) sgShow(sgFor); });
+  // The list is pinned to the screen, so it follows the box when the page scrolls.
+  window.addEventListener("scroll", () => { if (sgFor && !sgKeep) sgShow(sgFor); }, { passive: true });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (sgFor && !sgKeep) sgShow(sgFor); });
 
   buildCrit();
