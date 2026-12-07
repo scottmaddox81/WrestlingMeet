@@ -84,6 +84,7 @@ button, input, select { font: inherit; color: inherit; }
 .hclose { align-self: flex-end; font-size: 13px; color: var(--muted); margin: -4px 4px 2px; min-height: 28px; }
 .hfoot { text-align: center; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
 .hfoot a { color: inherit; }
+#grabLink { margin: 4px 0 40px; }
 .linkb { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .vhead { padding-top: 16px; }
 .vhead h2 { margin: 0 0 12px; font-family: var(--display); font-size: 26px; letter-spacing: .04em; text-transform: uppercase; }
@@ -571,6 +572,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="btn" type="button" id="rFill">Fill lineup</button>
     </div>
   </div>
+  <p class="hfoot" id="grabLink"><a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>: the bookmark that copies a Team Comparison lineup for Paste above.</p>
   <div class="saved" id="teamPanel">
     <h2>My team</h2>
     <p class="hint pad">The team you score for. Its wrestlers are the ones in your roster, season stats and tournaments, and the app keeps them in the lineup from meet to meet.</p>
@@ -2322,12 +2324,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 3:58 PM";
+  const APP_VERSION = "Dec 7, 4:01 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
-   ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#savedPanel", "saved"],
+   ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#grabLink", "rosters"], ["#savedPanel", "saved"],
    ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
@@ -2370,7 +2372,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       card("saved", "Saved meets", `${saved.length} saved`) +
       card("settings", "Settings", `My team: ${myTeam()}${$("ghBtn").hidden ? "" : ` · GitHub ${ghOn() ? (ghLastSync ? `synced ${new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "connected") : "not set up"}`}`) +
       `</div>` +
-      `<p class="hfoot">Version ${APP_VERSION} · <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+      `<p class="hfoot">Version ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
   $("home").addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]"); if (!b) return;
