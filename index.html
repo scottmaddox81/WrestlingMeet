@@ -1636,7 +1636,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   // Back online: push anything saved while there was no signal.
   window.addEventListener("online", () => { let d = false; try { d = localStorage.getItem(GH_DIRTY) === "1"; } catch (e) {} if (d && ghOn()) ghSync(); });
-  $("ghO").value = gh.o; $("ghR").value = gh.r; $("ghT").value = gh.t;
+  $("ghO").value = gh.o; $("ghR").value = gh.r || "WrestlingMeetData"; $("ghT").value = gh.t;
   ghStatus(ghOn() ? "Connected. Saved meets and roster changes go to GitHub too." : "Not set up yet.");
   $("ghBtn").addEventListener("click", () => { const p = $("ghPanel"); p.hidden = !p.hidden; $("ghBtn").setAttribute("aria-expanded", String(!p.hidden)); });
   $("ghSave").addEventListener("click", () => {
@@ -2309,7 +2309,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 1:36 PM";
+  const APP_VERSION = "Dec 7, 1:40 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
@@ -2333,7 +2333,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "stats") renderStats();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
-    else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
+    else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
     window.scrollTo(0, 0);
   }
   function showTour(on) { setView(on ? "tours" : "home"); }
