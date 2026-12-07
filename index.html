@@ -1345,7 +1345,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
 
   // ---- GitHub backup: saved meets and the roster are kept as JSON files in a repo the user picks. ----
-  const GH_KEY = "dualMeetScorer.gh";
+  const GH_KEY = "dualMeetScorer.gh", GH_DIRTY = "dualMeetScorer.ghDirty", ROSTER_DIRTY = "dualMeetScorer.rosterDirty";
   let gh = { o: "", r: "", t: "" };
   const ghSha = {};
   try { const g = JSON.parse(localStorage.getItem(GH_KEY) || "{}"); gh = { o: str(g.o), r: str(g.r), t: typeof g.t === "string" ? g.t.slice(0, 300) : "" }; } catch (e) {}
@@ -1383,7 +1383,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function ghQueue(fn, okMsg) {
     if (!ghOn()) return;
     ghStatus("Saving to GitHub…");
-    ghQ = ghQ.then(fn).then(() => ghStatus(`${okMsg} · ${fmtDate(Date.now())}`)).catch((e) => ghStatus(ghErr(e), true));
+    ghQ = ghQ.then(fn).then(() => ghStatus(`${okMsg} · ${fmtDate(Date.now())}`)).catch((e) => {
+      // No connection: remember to push everything once the phone is back online.
+      if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} ghStatus("No signal. Saved on this phone; it goes to GitHub when you're back online."); return; }
+      ghStatus(ghErr(e), true);
+    });
   }
   function ghSaveMeet(rec) { ghQueue(() => ghPut(`meets/${rec.id}.json`, rec, `Save meet: ${rec.title || rec.id}`), "Meet saved to GitHub"); }
   function ghDeleteMeet(id) {
@@ -1397,7 +1401,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function ghRoster() {
     if (!ghOn()) return;
     clearTimeout(ghRT);
-    ghRT = setTimeout(() => ghQueue(() => ghPut("roster.json", { list: roster }, "Update roster"), "Roster saved to GitHub"), 2000);
+    try { localStorage.setItem(ROSTER_DIRTY, "1"); } catch (e) {}
+    ghRT = setTimeout(() => ghQueue(() => ghPut("roster.json", { list: roster }, "Update roster").then(() => { try { localStorage.removeItem(ROSTER_DIRTY); } catch (e) {} }), "Roster saved to GitHub"), 2000);
   }
   // Pull every saved meet and the roster from GitHub; push up anything newer on this phone.
   async function ghSync() {
@@ -1441,17 +1446,25 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       opps.forEach((o) => { const r = remoteO.get(o.id); if (!r || (o.savedAt || 0) > (r.savedAt || 0)) { mergedO.set(o.id, o); ghSaveOpp(o); } });
       opps = [...mergedO.values()]; keepOpps(); fillDatalists();
       if (!$("oppPanel").hidden) renderOpps();
-      const rr = await ghReq("roster.json");
-      if (rr && rr.content) {
+      let rosterDirty = false; try { rosterDirty = localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
+      const rr = rosterDirty ? null : await ghReq("roster.json");
+      if (rosterDirty) ghRoster();
+      else if (rr && rr.content) {
         ghSha["roster.json"] = rr.sha;
         try {
           const l = cleanRoster(JSON.parse(b64d(rr.content)).list);
           if (l.length) { roster = l; try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} if (!$("rosterPanel").hidden) renderRoster(); else fillDatalists(); }
         } catch (e) {}
       } else if (roster.length) ghRoster();
+      try { localStorage.removeItem(GH_DIRTY); } catch (e) {}
       if (!pushed) ghStatus(`Synced ${remote.length} meet${remote.length === 1 ? "" : "s"} from GitHub · ${fmtDate(Date.now())}`);
-    } catch (e) { ghStatus(ghErr(e), true); }
+    } catch (e) {
+      if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} ghStatus("No signal. Using what's saved on this phone; it syncs when you're back online."); }
+      else ghStatus(ghErr(e), true);
+    }
   }
+  // Back online: push anything saved while there was no signal.
+  window.addEventListener("online", () => { let d = false; try { d = localStorage.getItem(GH_DIRTY) === "1"; } catch (e) {} if (d && ghOn()) ghSync(); });
   $("ghO").value = gh.o; $("ghR").value = gh.r; $("ghT").value = gh.t;
   ghStatus(ghOn() ? "Connected. Saved meets and roster changes go to GitHub too." : "Not set up yet.");
   $("ghBtn").addEventListener("click", () => { const p = $("ghPanel"); p.hidden = !p.hidden; $("ghBtn").setAttribute("aria-expanded", String(!p.hidden)); });
@@ -2217,6 +2230,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   buildRows();
   if (totals().n === 0) $("setup").open = true;
   setLive("connecting");
+  // Offline support where the app is hosted on its own site.
+  if ("serviceWorker" in navigator && /^https:$/.test(location.protocol) && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {});
   goLive().catch(() => setLive("local"));
   setInterval(tick, 250);
 })();
