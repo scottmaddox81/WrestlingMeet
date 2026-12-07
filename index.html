@@ -65,7 +65,40 @@ button, input, select { font: inherit; color: inherit; }
 .setup[open] .st-c { transform: rotate(-135deg); margin-top: 4px; }
 .setup .toolbar { padding: 0 14px 14px; }
 .setup { margin-bottom: 12px; }
-@media (max-width: 420px) { .brand .bl { display: none; } }
+
+
+/* Home */
+#home { display: flex; flex-direction: column; gap: 10px; padding-block: 16px 40px; }
+.hcard { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; width: 100%; padding: 16px; min-height: 68px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; touch-action: manipulation; }
+.hcard:hover { border-color: var(--muted); }
+.hcard b { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; line-height: 1.1; }
+.hcard small { font-size: 13px; color: var(--muted); }
+.hcard.resume { background: var(--board); color: var(--board-fg); border-color: var(--board); padding: 18px; }
+.hcard.resume .hk { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--live); }
+.hcard.resume b { font-size: 28px; }
+.hcard.resume small { color: var(--board-muted); font-size: 14px; }
+.hcard.go { background: var(--green); border-color: var(--green); color: #fff; }
+.hcard.go small { color: rgba(255,255,255,.85); }
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.hfoot { text-align: center; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.hfoot a { color: inherit; }
+.linkb { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.vhead { padding-top: 16px; }
+.vhead h2 { margin: 0 0 12px; font-family: var(--display); font-size: 26px; letter-spacing: .04em; text-transform: uppercase; }
+#statsView .card { margin-bottom: 30px; }
+.dacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.dacts .btn { flex: 1 1 140px; min-height: 44px; font-weight: 600; }
+/* New meet pop-up */
+.modal { position: fixed; inset: 0; z-index: 40; background: rgba(8,12,10,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mbox { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); color: var(--fg); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.mbox h2 { margin: 0; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: .04em; }
+.mbox .hint { margin: 0; }
+.mf { display: flex; flex-direction: column; gap: 5px; }
+.mf > span { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mf input { font-size: 16px; }
+.mact { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.mact .btn { min-height: 44px; padding: 0 18px; font-weight: 600; }
+.gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
 /* Projections */
 .proj { font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 2px 0; }
@@ -84,7 +117,13 @@ button, input, select { font: inherit; color: inherit; }
 .opptbl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Tournaments */
-body.tmode .board, body.tmode main > :not(#tour), body.tmode #recBtn { display: none !important; }
+/* Views: each part shows only on its own page */
+body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
+body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
+body[data-view="settings"] [data-views]:not([data-views~="settings"]) { display: none !important; }
+body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
+body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
+body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
 #tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
 .thead { display: flex; align-items: center; gap: 8px; }
 .thead h2 { flex: 1; margin: 0; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: .04em; }
@@ -309,7 +348,7 @@ tr:last-child td { border-bottom: 0; }
 .flip[aria-pressed="true"].a { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* Spectator (view-only) mode: same layout, controls frozen */
-body.readonly .ded button, body.readonly #recBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
+body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly .ded button, body.readonly #recBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
 /* GitHub backup settings */
 .ghf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 10px; }
 .ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -404,7 +443,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 
 <nav class="appbar" aria-label="App">
   <div class="wrap appbar-in">
-    <span class="brand"><span class="bl">Dual Meet </span><b>Scorer</b></span>
+    <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
+    <span class="brand"><span class="bl">Westfield </span><b>Wrestling</b></span>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
     <button class="abtn" type="button" id="saveBtn">Save meet</button>
     <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
@@ -459,6 +499,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 </header>
 
 <main class="wrap">
+  <section id="home" aria-label="Home"></section>
+  <div class="vhead" id="vhead"><h2 id="vTitle"></h2></div>
+  <section id="statsView" aria-label="Season stats"></section>
   <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
@@ -550,6 +593,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div class="head"><span>Wt</span><span>Home wrestler</span><span>Result</span><span class="r">Visitor wrestler</span><span class="r">Pts</span></div>
   </div>
 
+  <div class="dacts" id="dualActions">
+    <button class="btn" type="button" id="dNew">New meet</button>
+    <button class="btn" type="button" id="dSaved">Saved meets</button>
+  </div>
   <section class="summary">
     <div class="card wide">
       <h2>Tiebreaker criteria</h2>
@@ -585,6 +632,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     </div>
   </section>
 </main>
+<div class="modal" id="newModal" hidden role="dialog" aria-modal="true" aria-labelledby="nmTitle">
+  <div class="mbox">
+    <h2 id="nmTitle">New dual meet</h2>
+    <p class="hint" id="nmNote"></p>
+    <label class="mf"><span>Opponent</span><input class="txt" id="nmOpp" list="nmOppList" placeholder="Team name" autocomplete="off" enterkeyhint="go"></label>
+    <datalist id="nmOppList"></datalist>
+    <p class="hint" id="nmFill" style="margin:-4px 0 0"></p>
+    <div class="mf"><span>Westfield is</span><div class="chips" id="nmSide"><button type="button" class="chip" data-v="h">Home</button><button type="button" class="chip" data-v="a">Visitor</button></div></div>
+    <div class="mf"><span>Weights</span><div class="chips" id="nmDiv"><button type="button" class="chip" data-v="boys">Boys</button><button type="button" class="chip" data-v="girls">Girls</button></div></div>
+    <div class="mact"><button type="button" class="btn" id="nmCancel">Cancel</button><button type="button" class="btn gobtn" id="nmStart">Start meet</button></div>
+  </div>
+</div>
 
 <div id="rec" hidden role="dialog" aria-label="Record video">
   <div class="rtop">
@@ -1082,6 +1141,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // View-only: freeze every control except Copy results.
   function applyLock() {
     document.body.classList.toggle("readonly", !canWrite);
+    if (!canWrite && document.body.dataset.view && document.body.dataset.view !== "dual") setView("dual");
     if (canWrite) return;
     document.querySelectorAll("header input, header button, main input, main button").forEach((el) => {
       if (el.id !== "copyBtn") el.disabled = true;
@@ -1135,7 +1195,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("menu").addEventListener("click", (e) => {
     const b = e.target.closest(".mitem"); if (!b) return;
     if (b.id === "copyBtn") return;
-    if (b.id !== "tourBtn" && b.id !== "reloadBtn" && document.body.classList.contains("tmode")) showTour(false);
+
     setMenu(false);
     const panel = { savedBtn: "savedPanel", rosterBtn: "rosterPanel", oppBtn: "oppPanel", ghBtn: "ghPanel", newBtn: "confirmNew" }[b.id];
     if (panel) setTimeout(() => { const p = $(panel); if (p && !p.hidden) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
@@ -1170,10 +1230,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     buildCrit(); buildRows(); save(); renderSaved();
   }
   function resetMeet() { loadMeet(meet.sample ? blankMeet() : carryMeet(meet)); }
-  $("newBtn").addEventListener("click", () => {
-    $("keepNote").textContent = `${(ourSide(meet) === "a" ? meet.away : meet.home).trim() || "Westfield"}'s team name and wrestlers stay in the lineup`;
-    $("confirmOpen").hidden = true; $("confirmNew").hidden = false; $("confirmSaveNew").focus();
-  });
+  $("newBtn").addEventListener("click", () => openNewModal());
   $("confirmNo").addEventListener("click", () => { $("confirmNew").hidden = true; });
   $("confirmYes").addEventListener("click", resetMeet);
   $("confirmSaveNew").addEventListener("click", () => { saveCurrent(); resetMeet(); });
@@ -1283,7 +1340,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   $("statsCsv").addEventListener("click", (e) => saveTextFile(`Westfield season stats ${today()}.csv`, statsCSV(), e.currentTarget));
   $("saveBtn").addEventListener("click", () => {
-    if (!document.body.classList.contains("tmode")) { saveCurrent(); return; }
+    if (document.body.dataset.view !== "tours") { saveCurrent(); return; }
     if (!tcur) return;
     tourChanged(); clearTimeout(tourGhT); if (ghOn()) ghSaveTour(tcur);
     const b = $("saveBtn"); b.textContent = "Saved"; b.classList.add("ok");
@@ -1303,8 +1360,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (meet.sid === id) { meet.sid = ""; save(); }
       return;
     }
-    pendingOpen = rec; $("openName").textContent = rec.title || "this meet";
-    $("confirmNew").hidden = true; $("confirmOpen").hidden = false; $("openYes").focus();
+    // The meet on screen saves itself first, then the saved one opens on the score sheet.
+    pendingOpen = rec;
+    if (!meet.sample && (totals().n > 0 || meet.sid)) saveCurrent(true);
+    doOpen(); setView("dual");
   });
   function doOpen() {
     if (!pendingOpen) return;
@@ -1505,7 +1564,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tours.forEach((t) => { const r = remoteT.get(t.id); if (!r || (t.savedAt || 0) > (r.savedAt || 0)) { mergedT.set(t.id, t); ghSaveTour(t); } });
       tours = [...mergedT.values()];
       if (tcur) tcur = tours.find((t) => t.id === tcur.id) || null;
-      keepTours(); renderStats(); if (document.body.classList.contains("tmode")) renderTour();
+      keepTours(); renderStats(); if (document.body.dataset.view === "tours") renderTour();
       const odir = await ghReq("opponents");
       const ofiles = Array.isArray(odir) ? odir.filter((f) => f && /\.json$/.test(f.name)) : [];
       const remoteO = new Map();
@@ -2063,13 +2122,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const el = $("tour");
     if (!tcur) {
       const rows = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
-      el.innerHTML = `<div class="thead"><h2>Tournaments</h2><button type="button" class="btn" data-ta="back">Dual meet</button></div>` +
+      el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` +
         `<div class="saved">${rows.length ? rows.map((t) => { const p = tourPts(t); return `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
         `<button type="button" class="btn tbig" data-ta="new">New tournament</button>`;
       return;
     }
     const t = tcur;
-    el.innerHTML = `<div class="thead"><button type="button" class="btn" data-ta="list">‹ All tournaments</button><button type="button" class="btn" data-ta="back">Dual meet</button></div>` +
+    el.innerHTML = `<div class="thead"><button type="button" class="btn" data-ta="list">‹ All tournaments</button></div>` +
       `<div class="tcard"><input class="txt tname" data-tf="name" value="${esc(t.name)}" placeholder="Tournament name" aria-label="Tournament name">` +
       `<div class="trow"><input class="txt" type="date" data-tf="date" value="${esc(t.date)}" aria-label="Date">` +
       `<div class="chips">${["boys", "girls"].map((d) => `<button type="button" class="chip" data-ta="div" data-v="${d}" aria-pressed="${t.division === d}">${d === "boys" ? "Boys" : "Girls"}</button>`).join("")}</div>` +
@@ -2096,12 +2155,6 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       return `${w.w || "?"}: ${w.n.trim() || "Wrestler"} ${q.W}-${q.L}${w.place ? ", " + ord(w.place) : ""}${ms.length ? "\n  " + ms.join("\n  ") : ""}`;
     });
     return `${t.name || "Tournament"}${t.date ? " " + t.date : ""}\n${t.team}: ${fpts(p.tot)} team points (est.)\n\n${lines.join("\n")}`;
-  }
-  function showTour(on) {
-    document.body.classList.toggle("tmode", on); $("tour").hidden = !on;
-    $("saveBtn").textContent = on ? "Save" : "Save meet";
-    try { localStorage.setItem(MODE_KEY, on ? "tour" : ""); } catch (e) {}
-    if (on) { renderTour(); window.scrollTo(0, 0); } else update(false);
   }
   function openTourRec(w, m) {
     REC.tour = { m };
@@ -2189,7 +2242,112 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("tourBtn").addEventListener("click", () => showTour(true));
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
-  try { if (localStorage.getItem(MODE_KEY) === "tour") showTour(true); } catch (e) {}
+  // ---- App flow: a home screen with cards; each section is its own page. ----
+  const VIEW_KEY = "dualMeetScorer.view";
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
+  // Which views each part of the page belongs to.
+  [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
+   ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#savedPanel", "saved"],
+   ["#ghPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+    .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
+  $("statsView").appendChild($("statsCard"));
+  $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
+  $("copyBtn").className = "btn"; $("copyBtn").innerHTML = "<b>Copy results</b>";
+  function setView(v) {
+    if (!canWrite) v = "dual";
+    if (!(v in VIEWS)) v = "home";
+    document.body.dataset.view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
+    $("vTitle").textContent = VIEWS[v];
+    $("saveBtn").textContent = v === "tours" ? "Save" : "Save meet";
+    if (v === "home") renderHome();
+    else if (v === "dual") update(false);
+    else if (v === "tours") { $("tour").hidden = false; renderTour(); }
+    else if (v === "stats") renderStats();
+    else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
+    else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
+    else if (v === "settings") $("ghPanel").hidden = false;
+    window.scrollTo(0, 0);
+  }
+  function showTour(on) { setView(on ? "tours" : "home"); }
+  function renderHome() {
+    const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
+    const started = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim()));
+    const us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
+    const S = seasonStats(), lastT = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
+    const card = (go, title, sub, cls = "") => `<button type="button" class="hcard ${cls}" data-go="${go}"><b>${title}</b><small>${esc(sub)}</small></button>`;
+    $("home").innerHTML =
+      `<button type="button" class="hcard resume" data-go="dual"><span class="hk">${started ? "Resume meet" : meet.sample ? "Sample meet" : "Score sheet"}</span>` +
+      `<b>${started ? `${esc(teamOf(s))} vs ${esc(teamOf(o))}` : "No meet in progress"}</b>` +
+      `<small>${started ? `${us}–${them} · ${T.n} of 14 bouts${T.final ? " · Final" : ""}` : "Open the bout sheet"}</small></button>` +
+      card("new", "+ New dual meet", started ? "Saves this meet, then starts the next" : "Pick the opponent and start", "go") +
+      `<div class="hgrid">` +
+      card("tours", "Tournaments", lastT ? `${tours.length} · latest ${lastT.name || "tournament"}` : "Westfield's matches and team score") +
+      card("stats", "Season stats", S.rows.length ? `${S.rows.length} wrestlers · ${S.meets} duals, ${S.tours} tourn.` : "Records from meets and tournaments") +
+      card("rosters", "Rosters", `Westfield ${roster.length} · ${opps.length} opponent${opps.length === 1 ? "" : "s"} saved`) +
+      card("saved", "Saved meets", `${saved.length} saved`) +
+      ($("ghBtn").hidden ? "" : card("settings", "GitHub backup", ghOn() ? "Connected" : "Not set up")) +
+      `</div>` +
+      `<p class="hfoot"><a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html">Lineup grabber for IndianaMat</a>${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+  }
+  $("home").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-go]"); if (!b) return;
+    const g = b.dataset.go;
+    if (g === "new") openNewModal();
+    else if (g === "reload") $("reloadBtn").click();
+    else setView(g);
+  });
+  $("homeBtn").addEventListener("click", () => setView("home"));
+  $("dNew").addEventListener("click", () => openNewModal());
+  $("dSaved").addEventListener("click", () => setView("saved"));
+
+  // ---- New meet: a pop-up that saves the meet on screen, then sets up the next one. ----
+  let nm = { side: "h", div: "boys", had: false };
+  function nmPaint() {
+    $("nmSide").querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === nm.side)));
+    $("nmDiv").querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === nm.div)));
+    const o = opps.find((x) => x.team.toLowerCase() === $("nmOpp").value.trim().toLowerCase());
+    $("nmFill").textContent = o ? `${o.team}'s saved lineup will be filled in.` : opps.length ? "Pick a saved team to fill in their lineup." : "";
+  }
+  function openNewModal() {
+    if (!canWrite) return;
+    const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
+    nm = { side: s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
+    $("nmOpp").value = "";
+    $("nmOppList").innerHTML = opps.map((x) => `<option value="${esc(x.team)}"></option>`).join("");
+    $("nmNote").textContent = meet.sample ? "The sample meet is cleared. Westfield's lineup starts empty."
+      : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. Westfield's lineup carries over.`
+      : "Westfield's lineup carries over.";
+    nmPaint(); $("newModal").hidden = false;
+    setTimeout(() => $("nmOpp").focus(), 60);
+  }
+  function closeNewModal() { $("newModal").hidden = true; }
+  function startNewMeet() {
+    if (nm.had) saveCurrent(true);
+    const prev = meet, ps = ourSide(prev);
+    const m = prev.sample ? blankMeet() : carryMeet(prev);
+    const ours = (ps === "a" ? prev.away : prev.home).trim() || "Westfield";
+    const oppName = $("nmOpp").value.trim();
+    // Put Westfield on the chosen side.
+    if (!prev.sample && nm.side !== ps) m.bouts.forEach((b) => { const t = b.h; b.h = b.a; b.a = t; });
+    if (nm.div !== m.division) m.bouts.forEach((b) => { b.h = ""; b.a = ""; });
+    m.division = nm.div;
+    if (nm.side === "h") { m.home = ours; m.away = oppName || "Visitor"; } else { m.away = ours; m.home = oppName || "Home"; }
+    loadMeet(m);
+    const o = opps.find((x) => x.team.toLowerCase() === oppName.toLowerCase());
+    if (o) useOpp(o);
+    closeNewModal(); setView("dual"); $("setup").open = true;
+  }
+  $("nmSide").addEventListener("click", (e) => { const x = e.target.closest("[data-v]"); if (x) { nm.side = x.dataset.v; nmPaint(); } });
+  $("nmDiv").addEventListener("click", (e) => { const x = e.target.closest("[data-v]"); if (x) { nm.div = x.dataset.v; nmPaint(); } });
+  $("nmOpp").addEventListener("input", nmPaint);
+  $("nmOpp").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); startNewMeet(); } });
+  $("nmStart").addEventListener("click", startNewMeet);
+  $("nmCancel").addEventListener("click", closeNewModal);
+  $("newModal").addEventListener("click", (e) => { if (e.target === $("newModal")) closeNewModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("newModal").hidden) closeNewModal(); });
+
+
   if (ghOn()) ghSync();
 
   // ---- Opponent rosters: imported from the IndianaMat lineup tool (or pasted text), kept on the phone and in GitHub. ----
@@ -2309,6 +2467,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   buildCrit();
   buildRows();
   if (totals().n === 0) $("setup").open = true;
+  let startView = "home";
+  try { startView = localStorage.getItem(VIEW_KEY) || (localStorage.getItem(MODE_KEY) === "tour" ? "tours" : "home"); } catch (e) {}
+  setView(startView);
   setLive("connecting");
   // Offline support where the app is hosted on its own site.
   if ("serviceWorker" in navigator && /^https:$/.test(location.protocol) && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {});
