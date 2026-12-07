@@ -393,14 +393,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div class="ghf">
       <label>Owner<input class="txt" id="ghO" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="your GitHub username"></label>
       <label>Repo<input class="txt" id="ghR" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="WrestlingMeetData"></label>
-      <label class="wide">Token<input class="txt" id="ghT" type="password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..."></label>
+      <label class="wide">Token<input class="txt" id="ghT" type="password" enterkeyhint="go" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..."></label>
     </div>
-    <p class="hint pad" id="ghStatus" role="status"></p>
-    <div class="rfoot">
-      <button class="btn" type="button" id="ghSave">Save &amp; sync</button>
+    <div class="rfoot" style="border-top:0;padding-top:0">
+      <button class="btn" type="button" id="ghSave" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save &amp; sync</button>
       <button class="btn" type="button" id="ghSyncBtn">Sync now</button>
       <button class="btn" type="button" id="ghForget">Remove token</button>
     </div>
+    <p class="hint pad" id="ghStatus" role="status"></p>
   </div>
   <div class="notice" id="confirmNew" hidden>
     <p>Start a new meet? <span id="keepNote">Westfield's team name and wrestlers stay in the lineup</span>; results, opponents and deductions clear. Everyone watching will see the new meet.</p>
@@ -1262,6 +1262,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     Object.keys(ghSha).forEach((k) => delete ghSha[k]);
     if (ghOn()) ghSync(); else ghStatus("Fill in owner, repo and token.", true);
   });
+  // Tapping Go on the keyboard saves too, since the keyboard can cover the buttons.
+  ["ghO", "ghR", "ghT"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); $("ghSave").click(); } }));
   $("ghSyncBtn").addEventListener("click", () => { if (ghOn()) ghSync(); else ghStatus("Fill in owner, repo and token first.", true); });
   $("ghForget").addEventListener("click", () => {
     gh.t = ""; $("ghT").value = "";
