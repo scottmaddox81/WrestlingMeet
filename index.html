@@ -67,6 +67,43 @@ button, input, select { font: inherit; color: inherit; }
 .setup { margin-bottom: 12px; }
 @media (max-width: 420px) { .brand .bl { display: none; } }
 
+/* Tournaments */
+body.tmode .board, body.tmode main > :not(#tour), body.tmode #recBtn { display: none !important; }
+#tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
+.thead { display: flex; align-items: center; gap: 8px; }
+.thead h2 { flex: 1; margin: 0; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: .04em; }
+.thead .btn:first-child:not(:only-child) { margin-right: auto; }
+#tour .saved { margin: 0; }
+.tcard { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tname { font-family: var(--display); font-size: 22px !important; font-weight: 600; }
+.trow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tscore { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 8px; background: var(--board); color: var(--board-fg); }
+.tscore b { font-family: var(--display); font-size: 30px; line-height: 1; color: var(--live); }
+.tscore span { font-size: 12px; color: var(--board-muted); }
+.twh { display: grid; grid-template-columns: minmax(0,1fr) 84px auto; gap: 8px; align-items: center; }
+.twp { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--green); }
+.tpl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tm { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.tmh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tmn { font-weight: 700; font-size: 13px; }
+.chip.sm { min-height: 32px; min-width: 0; font-size: 12px; padding: 0 9px; }
+.tmo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tmf { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+.tmr { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 6px; }
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg2 button { border: 0; background: var(--surface); min-height: 38px; font-weight: 600; cursor: pointer; }
+.seg2 button + button { border-left: 1px solid var(--line); }
+.seg2 .W[aria-pressed="true"] { background: var(--green); color: #fff; }
+.seg2 .L[aria-pressed="true"] { background: var(--red); color: #fff; }
+.types.tt { grid-template-columns: repeat(8, minmax(0,1fr)); background: var(--surface); }
+.types.tt button { min-height: 38px; }
+.tfoot { display: flex; flex-wrap: wrap; gap: 6px; }
+.tbig { min-height: 48px; font-weight: 600; }
+.btn.danger-o { color: var(--red); }
+.tcopy { width: 100%; min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+#tour input.txt, #tour select { font-size: 16px; min-width: 0; }
+@media (max-width: 560px) { .tmr { grid-template-columns: 1fr; } }
+
 /* Scoreboard */
 .board { background: var(--board); color: var(--board-fg); padding-block: 20px 22px; }
 .board-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
@@ -361,6 +398,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="mitem" type="button" id="ghBtn" aria-expanded="false"><b>GitHub backup</b><small id="ghMenuSub">Not set up</small></button>
       <button class="mitem" type="button" id="copyBtn"><b>Copy results</b><small>Text for a group chat</small></button>
       <button class="mitem" type="button" id="newBtn"><b>New meet</b><small>Keeps Westfield lineup</small></button>
+      <button class="mitem" type="button" id="tourBtn"><b>Tournaments</b><small>Westfield matches and team score</small></button>
       <button class="mitem" type="button" id="reloadBtn"><b>Reload app</b><small>Get the latest version</small></button>
     </div>
   </div>
@@ -401,6 +439,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 </header>
 
 <main class="wrap">
+  <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
   <div class="toolbar">
@@ -1033,6 +1072,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("menu").addEventListener("click", (e) => {
     const b = e.target.closest(".mitem"); if (!b) return;
     if (b.id === "copyBtn") return;
+    if (b.id !== "tourBtn" && b.id !== "reloadBtn" && document.body.classList.contains("tmode")) showTour(false);
     setMenu(false);
     const panel = { savedBtn: "savedPanel", rosterBtn: "rosterPanel", ghBtn: "ghPanel", newBtn: "confirmNew" }[b.id];
     if (panel) setTimeout(() => { const p = $(panel); if (p && !p.hidden) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
@@ -1143,7 +1183,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `${cur ? "" : `<button type="button" class="btn" data-act="open">Open</button>`}<button type="button" class="btn danger-o" data-act="del">${delArm === r.id ? "Tap again to delete" : "Delete"}</button></div>`;
     }).join("");
   }
-  $("saveBtn").addEventListener("click", saveCurrent);
+  $("saveBtn").addEventListener("click", () => {
+    if (!document.body.classList.contains("tmode")) { saveCurrent(); return; }
+    if (!tcur) return;
+    tourChanged(); clearTimeout(tourGhT); if (ghOn()) ghSaveTour(tcur);
+    const b = $("saveBtn"); b.textContent = "Saved"; b.classList.add("ok");
+    setTimeout(() => { b.textContent = "Save"; b.classList.remove("ok"); }, 1600);
+  });
   $("savedBtn").addEventListener("click", () => {
     const p = $("savedPanel"); p.hidden = !p.hidden; $("savedBtn").setAttribute("aria-expanded", String(!p.hidden)); delArm = ""; renderSaved();
   });
@@ -1340,6 +1386,19 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       let pushed = 0;
       saved.forEach((r) => { const x = byId.get(r.id); if (!x || (r.savedAt || 0) > (x.savedAt || 0)) { byId.set(r.id, r); ghSaveMeet(r); pushed++; } });
       saved = [...byId.values()]; keepLocal(); renderSaved();
+      const tdir = await ghReq("tournaments");
+      const tfiles = Array.isArray(tdir) ? tdir.filter((f) => f && /\.json$/.test(f.name)) : [];
+      const remoteT = new Map();
+      for (const f of tfiles) {
+        const d = await ghReq(f.path); if (!d || !d.content) continue;
+        ghSha[f.path] = d.sha;
+        try { const t = normTour(JSON.parse(b64d(d.content))); if (t) remoteT.set(t.id, t); } catch (e) {}
+      }
+      const mergedT = new Map(remoteT);
+      tours.forEach((t) => { const r = remoteT.get(t.id); if (!r || (t.savedAt || 0) > (r.savedAt || 0)) { mergedT.set(t.id, t); ghSaveTour(t); } });
+      tours = [...mergedT.values()];
+      if (tcur) tcur = tours.find((t) => t.id === tcur.id) || null;
+      keepTours(); if (document.body.classList.contains("tmode")) renderTour();
       const rr = await ghReq("roster.json");
       if (rr && rr.content) {
         ghSha["roster.json"] = rr.sha;
@@ -1370,7 +1429,6 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (e) {}
     ghStatus("Token removed from this phone. Meets save on this phone only.");
   });
-  if (ghOn()) ghSync();
 
   function resultsText() {
     const wts = WEIGHTS[meet.division];
@@ -1483,14 +1541,16 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
 
   // ---- Video recording: camera frames drawn onto a canvas with a scorebug, and the canvas is recorded. ----
-  const REC = { open: false, i: 0, stream: null, facing: "environment", mr: null, chunks: [], blob: null, ext: "mp4", t0: 0, raf: 0, lock: null, dl: null, closeArm: false, file: false, url: "", tmp: null, ac: null, asrc: null, adest: null };
+  const REC = { open: false, i: 0, stream: null, facing: "environment", mr: null, chunks: [], blob: null, ext: "mp4", t0: 0, raf: 0, lock: null, dl: null, closeArm: false, file: false, url: "", tmp: null, ac: null, asrc: null, adest: null, tour: null, teams: null, label: "" };
   const RPAD = [["T", "TD"], ["E", "Esc"], ["R", "Rev"], ["N2", "NF2"], ["N3", "NF3"], ["N4", "NF4"], ["S", "Stall", 1], ["P", "Pen", 1], ["fall", "Fall", 1]];
-  function recBout() { return REC.file && REC.tmp ? REC.tmp : meet.bouts[REC.i]; }
+  function recBout() { return (REC.file || REC.tour) && REC.tmp ? REC.tmp : meet.bouts[REC.i]; }
+  function recTeam(s) { return REC.tour && REC.teams ? REC.teams[s] : s === "h" ? (meet.home.trim() || "Home") : (meet.away.trim() || "Visitor"); }
+  function recLabel() { return REC.tour ? REC.label : String(WEIGHTS[meet.division][REC.i]); }
   function freshTmp() { const b = meet.bouts[REC.i]; return { h: b.h, a: b.a, w: "", t: "", d: "", log: [], tm: blankTm() }; }
   // Leave video-file mode and clear the loaded clip.
   function leaveFile() {
     const vid = $("recVid");
-    REC.file = false; REC.tmp = null; vid.onended = null;
+    REC.file = false; if (!REC.tour) REC.tmp = null; vid.onended = null;
     try { vid.pause(); } catch (e) {}
     vid.removeAttribute("src"); vid.muted = true;
     try { vid.load(); } catch (e) {}
@@ -1556,13 +1616,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function drawBug(ctx, W, H) {
     const b = recBout(); if (!b) return;
     const t = tally(b.log), TS = totals();
-    const homeT = meet.home.trim() || "Home", awayT = meet.away.trim() || "Visitor";
+    const homeT = recTeam("h"), awayT = recTeam("a");
     const u = Math.min(W, H * 1.2) / 100;
     const F = (w, s) => `${w} ${Math.round(s)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     const pad = u * 2.5, bh = u * 10, y = H - bh - pad, x0 = pad, w = W - pad * 2;
     const sw = u * 12, cw = u * 17, nw = (w - cw - sw * 2) / 2;
     ctx.textBaseline = "middle";
-    if (!REC.file) {
+    if (!REC.file && !REC.tour) {
     ctx.font = F(600, u * 3.6);
     const tag = `${homeT.toUpperCase()} ${TS.Hf}  ·  ${TS.Af} ${awayT.toUpperCase()}`;
     ctx.fillStyle = "rgba(18,23,20,.85)"; ctx.fillRect(x0, y - u * 5.6, Math.min(w, ctx.measureText(tag).width + u * 3), u * 5);
@@ -1585,7 +1645,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     scoreBox(t.h, x, "#4cc274"); x += sw;
     ctx.fillStyle = "#000"; ctx.fillRect(x, y, cw, bh);
     ctx.textAlign = "center"; ctx.fillStyle = "#8f9c94"; ctx.font = F(600, u * 3);
-    ctx.fillText(`${WEIGHTS[meet.division][REC.i]} · ${PER[t.per]}`, x + cw / 2, y + bh * 0.27);
+    ctx.fillText(fitText(ctx, `${recLabel()} · ${PER[t.per]}`, cw - u), x + cw / 2, y + bh * 0.27);
     if (done(b)) {
       const r = b.w === "dff" ? "DFF" : TYPES[b.t].short.toUpperCase() + (b.d.trim() ? " " + b.d.trim() : "");
       ctx.fillStyle = b.w === "h" ? "#4cc274" : b.w === "a" ? "#f0575e" : "#f2f5f2";
@@ -1721,11 +1781,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function recPaintPad() {
     if (!REC.open) return;
-    const b = recBout(), t = tally(b.log), homeT = meet.home.trim() || "Home", awayT = meet.away.trim() || "Visitor";
-    $("rWt").textContent = `${WEIGHTS[meet.division][REC.i]} · ${done(b) ? "Done" : PER[t.per]}${REC.file ? " · clip" : ""}`;
+    const b = recBout(), t = tally(b.log), homeT = recTeam("h"), awayT = recTeam("a");
+    $("rWt").textContent = `${recLabel()} · ${done(b) ? "Done" : PER[t.per]}${REC.file ? " · clip" : ""}`;
     ["h", "a"].forEach((s) => {
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
-      const ch = !REC.file && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
+      const ch = !REC.file && !REC.tour && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
       $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span>` +
         RPAD.map(([k, l, sub]) => `<button type="button" data-ms="${k}" data-s="${s}"${sub ? ' class="sub"' : ""}>${l}</button>`).join("");
     });
@@ -1735,7 +1795,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rUndo").disabled = !b.log.length;
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
     const o = order(), k = o.indexOf(REC.i);
-    $("rPrev").disabled = k <= 0; $("rNext").disabled = k >= 13;
+    $("rPrev").disabled = !!REC.tour || k <= 0; $("rNext").disabled = !!REC.tour || k >= 13;
   }
   function openRec(i) {
     if (!canWrite) return;
@@ -1749,6 +1809,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (REC.mr) return;
     if (REC.blob && !REC.closeArm) { REC.closeArm = true; recUI(); return; }
     REC.open = false; REC.blob = null; REC.closeArm = false;
+    if (REC.tour) tourRecDone();
     cancelAnimationFrame(REC.raf); recStopCam(); if (REC.file) leaveFile(); releaseLock(); recMsg("");
     $("rec").hidden = true; document.body.style.overflow = "";
   }
@@ -1764,7 +1825,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!f) return;
     recStopCam(); recMsg("");
     if (REC.url) URL.revokeObjectURL(REC.url);
-    REC.url = URL.createObjectURL(f); REC.file = true; REC.tmp = freshTmp(); REC.blob = null;
+    REC.url = URL.createObjectURL(f); REC.file = true; if (!REC.tour) REC.tmp = freshTmp(); REC.blob = null;
     const vid = $("recVid"); vid.muted = true; vid.src = REC.url;
     vid.play().then(() => { vid.pause(); try { vid.currentTime = 0; } catch (e) {} }).catch(() => {});
     recPaintPad(); recUI();
@@ -1782,8 +1843,219 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       setTimeout(() => { if (x.isConnected) { x.classList.remove("arm"); x.textContent = "Fall"; } }, 2500);
       return;
     }
-    if (REC.file) recTmpAct(x); else msAction(REC.i, x);
+    if (REC.file || REC.tour) recTmpAct(x); else msAction(REC.i, x);
   });
+
+  // ---- Tournaments: Westfield's matches and an estimated team score (NFHS advancement, bonus and placement points). ----
+  const T_KEY = "dualMeetScorer.tourneys", TCUR_KEY = "dualMeetScorer.curTour", MODE_KEY = "dualMeetScorer.mode";
+  const PLACE_PTS = { 4: [14, 10, 7, 4], 6: [16, 12, 9, 7, 5, 3], 8: [16, 12, 9, 7, 5, 3, 2, 1] };
+  const TTYPES = { FALL: "Fall", TF: "TF", MD: "MD", DEC: "Dec", FORF: "FF", DEF: "Inj", DQ: "DQ", BYE: "Bye" };
+  const BR = { champ: "Champ", cons: "Cons", place: "Final / place" };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ord = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+  const fpts = (x) => String(Math.round(x * 10) / 10);
+  function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
+  function normTour(x) {
+    if (!x || typeof x.id !== "string") return null;
+    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || "Westfield", division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), wrestlers: [] };
+    (Array.isArray(x.wrestlers) ? x.wrestlers : []).slice(0, 60).forEach((w) => {
+      if (!w || typeof w !== "object") return;
+      o.wrestlers.push({
+        id: typeof w.id === "string" ? w.id.slice(0, 40) : uid(), n: str(w.n), w: num(w.w), place: Math.min(8, num(w.place)),
+        m: (Array.isArray(w.m) ? w.m : []).slice(0, 12).filter((m) => m && typeof m === "object").map((m) => ({
+          id: typeof m.id === "string" ? m.id.slice(0, 40) : uid(), br: BR[m.br] ? m.br : "champ", opp: str(m.opp), ot: str(m.ot),
+          res: m.res === "W" || m.res === "L" ? m.res : "", t: TTYPES[m.t] ? m.t : "", d: str(m.d),
+          log: Array.isArray(m.log) ? m.log.filter((e) => typeof e === "string" && LOGRE.test(e)).slice(0, 300) : [], tm: normTm(m.tm)
+        }))
+      });
+    });
+    return o;
+  }
+  let tours = [], tcur = null, tDelArm = "", tourGhT = null;
+  try { const r = JSON.parse(localStorage.getItem(T_KEY) || "[]"); if (Array.isArray(r)) tours = r.map(normTour).filter(Boolean); } catch (e) {}
+  try { const id = localStorage.getItem(TCUR_KEY); tcur = tours.find((t) => t.id === id) || null; } catch (e) {}
+  function keepTours() { try { localStorage.setItem(T_KEY, JSON.stringify(tours)); localStorage.setItem(TCUR_KEY, tcur ? tcur.id : ""); } catch (e) {} }
+  function ghSaveTour(t) { ghQueue(() => ghPut(`tournaments/${t.id}.json`, t, `Save tournament: ${t.name || t.id}`), "Tournament saved to GitHub"); }
+  function ghDeleteTour(id) {
+    ghQueue(async () => {
+      const p = `tournaments/${id}.json`, cur = await ghReq(p);
+      if (cur && cur.sha) await ghReq(p, { method: "DELETE", body: { message: "Delete tournament", sha: cur.sha } });
+      delete ghSha[p];
+    }, "Tournament deleted from GitHub");
+  }
+  // Every change saves on this phone right away and to GitHub a few seconds later.
+  function tourChanged() {
+    if (!tcur) return;
+    tcur.savedAt = Date.now(); keepTours(); renderTourTotals();
+    if (ghOn()) { clearTimeout(tourGhT); const t = tcur; tourGhT = setTimeout(() => ghSaveTour(t), 3000); }
+  }
+  function wrPts(w, places) {
+    let adv = 0, bonus = 0, W = 0, L = 0;
+    w.m.forEach((m, k) => {
+      if (m.res === "L") { L++; return; }
+      if (m.res !== "W") return;
+      // A bye counts as advancement only when the next match is won.
+      if (m.t === "BYE") { const nx = w.m[k + 1]; if (nx && nx.res === "W" && nx.t !== "BYE") adv += m.br === "champ" ? 2 : m.br === "cons" ? 1 : 0; return; }
+      W++;
+      if (m.br === "champ") adv += 2; else if (m.br === "cons") adv += 1;
+      bonus += ["FALL", "FORF", "DEF", "DQ"].includes(m.t) ? 2 : m.t === "TF" ? 1.5 : m.t === "MD" ? 1 : 0;
+    });
+    const pl = w.place ? (PLACE_PTS[places][w.place - 1] || 0) : 0;
+    return { adv, bonus, pl, tot: adv + bonus + pl, W, L };
+  }
+  function tourPts(t) { return t.wrestlers.reduce((a, w) => { const p = wrPts(w, t.places); a.adv += p.adv; a.bonus += p.bonus; a.pl += p.pl; a.tot += p.tot; return a; }, { adv: 0, bonus: 0, pl: 0, tot: 0 }); }
+  function mHTML(m, mi) {
+    const x = m.log.length ? tally(m.log) : null;
+    return `<div class="tm" data-mi="${mi}">` +
+      `<div class="tmh"><span class="tmn">Match ${mi + 1}</span><div class="chips">${Object.entries(BR).map(([k, l]) => `<button type="button" class="chip sm" data-ta="br" data-v="${k}" aria-pressed="${m.br === k}">${l}</button>`).join("")}</div></div>` +
+      `<div class="tmo"><input class="txt" data-mf="opp" value="${esc(m.opp)}" placeholder="Opponent" aria-label="Opponent"><input class="txt" data-mf="ot" value="${esc(m.ot)}" placeholder="School" aria-label="Opponent school"></div>` +
+      `<div class="tmr"><div class="seg2">${["W", "L"].map((r) => `<button type="button" class="${r}" data-ta="res" data-v="${r}" aria-pressed="${m.res === r}">${r === "W" ? "Won" : "Lost"}</button>`).join("")}</div>` +
+      `<div class="types tt">${Object.entries(TTYPES).map(([k, l]) => `<button type="button" data-ta="t" data-v="${k}" aria-pressed="${m.t === k}">${l}</button>`).join("")}</div></div>` +
+      `<div class="tmf"><input class="txt" data-mf="d" value="${esc(m.d)}" placeholder="Score / time" aria-label="Score or time">` +
+      `<button type="button" class="btn" data-ta="recm">${x ? `Score ${x.h}–${x.a}` : "Score / record"}</button>` +
+      `<button type="button" class="btn danger-o" data-ta="delm" aria-label="Delete match">${tDelArm === m.id ? "Delete?" : "✕"}</button></div></div>`;
+  }
+  function wrHTML(t, w, wi) {
+    const wts = WEIGHTS[t.division];
+    return `<div class="tcard twr" data-wi="${wi}">` +
+      `<div class="twh"><input class="txt" data-wf="n" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
+      `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
+      `<span class="twp" data-wp></span></div>` +
+      `<div class="tpl"><span class="flabel">Place</span><div class="chips">${Array.from({ length: t.places }, (_, k) => `<button type="button" class="chip sm" data-ta="place" data-v="${k + 1}" aria-pressed="${w.place === k + 1}">${ord(k + 1)}</button>`).join("")}</div></div>` +
+      w.m.map((m, mi) => mHTML(m, mi)).join("") +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addm">Add match</button><button type="button" class="btn danger-o" data-ta="delw">${tDelArm === w.id ? "Tap again to remove" : "Remove wrestler"}</button></div></div>`;
+  }
+  function renderTour() {
+    const el = $("tour");
+    if (!tcur) {
+      const rows = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
+      el.innerHTML = `<div class="thead"><h2>Tournaments</h2><button type="button" class="btn" data-ta="back">Dual meet</button></div>` +
+        `<div class="saved">${rows.length ? rows.map((t) => { const p = tourPts(t); return `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
+        `<button type="button" class="btn tbig" data-ta="new">New tournament</button>`;
+      return;
+    }
+    const t = tcur;
+    el.innerHTML = `<div class="thead"><button type="button" class="btn" data-ta="list">‹ All tournaments</button><button type="button" class="btn" data-ta="back">Dual meet</button></div>` +
+      `<div class="tcard"><input class="txt tname" data-tf="name" value="${esc(t.name)}" placeholder="Tournament name" aria-label="Tournament name">` +
+      `<div class="trow"><input class="txt" type="date" data-tf="date" value="${esc(t.date)}" aria-label="Date">` +
+      `<div class="chips">${["boys", "girls"].map((d) => `<button type="button" class="chip" data-ta="div" data-v="${d}" aria-pressed="${t.division === d}">${d === "boys" ? "Boys" : "Girls"}</button>`).join("")}</div>` +
+      `<div class="chips">${[4, 6, 8].map((n) => `<button type="button" class="chip" data-ta="places" data-v="${n}" aria-pressed="${t.places === n}">${n} places</button>`).join("")}</div></div>` +
+      `<div class="tscore"><b id="tTot"></b><span id="tBrk"></span></div></div>` +
+      t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button></div>` +
+      `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
+      `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
+    renderTourTotals();
+  }
+  function renderTourTotals() {
+    const tot = $("tTot"); if (!tcur || !tot) return;
+    const p = tourPts(tcur);
+    tot.textContent = `${tcur.team} ${fpts(p.tot)} pts`;
+    $("tBrk").textContent = `Advancement ${fpts(p.adv)} · Bonus ${fpts(p.bonus)} · Placement ${fpts(p.pl)}`;
+    $("tour").querySelectorAll(".twr").forEach((c) => { const w = tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; const q = wrPts(w, tcur.places); c.querySelector("[data-wp]").textContent = `${q.W}–${q.L} · ${fpts(q.tot)} pts`; });
+  }
+  function tourText(t) {
+    const p = tourPts(t);
+    const lines = t.wrestlers.slice().sort((a, b) => (a.w || 999) - (b.w || 999)).map((w) => {
+      const q = wrPts(w, t.places);
+      const ms = w.m.filter((m) => m.res).map((m) => m.t === "BYE" ? "Bye" : `${m.res === "W" ? "W" : "L"} ${TTYPES[m.t] || ""} ${m.d.trim()} ${m.res === "W" ? "over" : "to"} ${m.opp.trim() || "opponent"}${m.ot.trim() ? " (" + m.ot.trim() + ")" : ""}`.replace(/\s+/g, " "));
+      return `${w.w || "?"}: ${w.n.trim() || "Wrestler"} ${q.W}-${q.L}${w.place ? ", " + ord(w.place) : ""}${ms.length ? "\n  " + ms.join("\n  ") : ""}`;
+    });
+    return `${t.name || "Tournament"}${t.date ? " " + t.date : ""}\n${t.team}: ${fpts(p.tot)} team points (est.)\n\n${lines.join("\n")}`;
+  }
+  function showTour(on) {
+    document.body.classList.toggle("tmode", on); $("tour").hidden = !on;
+    $("saveBtn").textContent = on ? "Save" : "Save meet";
+    try { localStorage.setItem(MODE_KEY, on ? "tour" : ""); } catch (e) {}
+    if (on) { renderTour(); window.scrollTo(0, 0); } else update(false);
+  }
+  function openTourRec(w, m) {
+    REC.tour = { m };
+    REC.teams = { h: tcur.team || "Westfield", a: m.ot.trim() || "Opponent" };
+    REC.label = `${w.w || ""} ${BR[m.br]}`.trim();
+    REC.tmp = { h: w.n, a: m.opp, w: "", t: "", d: "", log: m.log.slice(), tm: normTm(m.tm) };
+    openRec(-1);
+  }
+  // Recorder closed on a tournament match: keep its match score, and fill the result from a fall or the score.
+  function tourRecDone() {
+    const m = REC.tour && REC.tour.m, b = REC.tmp;
+    REC.tour = null; REC.teams = null; REC.label = "";
+    if (!m || !b) return;
+    stopT(b.tm.m); m.log = b.log.slice(); m.tm = b.tm;
+    if (b.w === "h" || b.w === "a") { m.res = b.w === "h" ? "W" : "L"; m.t = "FALL"; m.d = b.d; }
+    else if (b.log.length && !m.d.trim()) { const x = tally(b.log); m.d = `${x.h}-${x.a}`; }
+    tourChanged(); renderTour();
+  }
+  $("tour").addEventListener("input", (e) => {
+    if (!tcur) return;
+    const x = e.target;
+    if (x.dataset.tf) { tcur[x.dataset.tf] = x.value.slice(0, 80); tourChanged(); return; }
+    const c = x.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return;
+    if (x.dataset.wf === "n") { w.n = x.value.slice(0, 80); tourChanged(); return; }
+    if (x.dataset.wf === "w") { w.w = num(x.value); tourChanged(); return; }
+    const mEl = x.closest(".tm"), m = mEl && w.m[Number(mEl.dataset.mi)];
+    if (m && x.dataset.mf) { m[x.dataset.mf] = x.value.slice(0, 80); tourChanged(); }
+  });
+  $("tour").addEventListener("change", (e) => { if (e.target.matches("select, [type=date]")) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+  $("tour").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ta]"); if (!b || !canWrite) return;
+    const a = b.dataset.ta, v = b.dataset.v;
+    if (a === "back") { showTour(false); return; }
+    if (a === "list") { tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
+    if (a === "new") {
+      tcur = normTour({ id: uid(), date: today(), team: (ourSide(meet) === "a" ? meet.away : meet.home).trim() || "Westfield", division: meet.division, places: 6 });
+      // Start with the Westfield roster, or one empty wrestler.
+      roster.filter((r) => r.n.trim()).forEach((r) => tcur.wrestlers.push({ id: uid(), n: r.n.trim(), w: WEIGHTS[tcur.division].includes(r.w) ? r.w : 0, place: 0, m: [blankMatch()] }));
+      tcur.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
+      if (!tcur.wrestlers.length) tcur.wrestlers.push({ id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] });
+      tours.unshift(tcur); tourChanged(); renderTour();
+      const n = $("tour").querySelector(".tname"); if (n) n.focus();
+      return;
+    }
+    const row = b.closest("[data-tid]");
+    if (row) {
+      const id = row.dataset.tid;
+      if (a === "open") { tcur = tours.find((t) => t.id === id) || null; tDelArm = ""; keepTours(); renderTour(); window.scrollTo(0, 0); }
+      else if (a === "del") {
+        if (tDelArm !== id) { tDelArm = id; renderTour(); return; }
+        tDelArm = ""; tours = tours.filter((t) => t.id !== id); keepTours(); ghDeleteTour(id); renderTour();
+      }
+      return;
+    }
+    if (!tcur) return;
+    if (a === "copy") {
+      const text = tourText(tcur), out = $("tour").querySelector(".tcopy");
+      const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); b.textContent = "Select and copy below"; };
+      try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy results"; }, 1600); }, fallback); } catch (err) { fallback(); }
+      return;
+    }
+    if (a === "div") { tcur.division = v === "girls" ? "girls" : "boys"; tcur.wrestlers.forEach((w) => { if (!WEIGHTS[tcur.division].includes(w.w)) w.w = 0; }); }
+    else if (a === "places") { tcur.places = Number(v); tcur.wrestlers.forEach((w) => { if (w.place > tcur.places) w.place = 0; }); }
+    else if (a === "addw") tcur.wrestlers.push({ id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] });
+    else if (a === "roster") {
+      const have = new Set(tcur.wrestlers.map((w) => w.n.trim().toLowerCase()));
+      roster.filter((r) => r.n.trim() && !have.has(r.n.trim().toLowerCase())).forEach((r) => tcur.wrestlers.push({ id: uid(), n: r.n.trim(), w: WEIGHTS[tcur.division].includes(r.w) ? r.w : 0, place: 0, m: [blankMatch()] }));
+      tcur.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
+    } else {
+      const c = b.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return;
+      if (a === "place") { const n = Number(v); w.place = w.place === n ? 0 : n; }
+      else if (a === "addm") w.m.push(blankMatch());
+      else if (a === "delw") { if (tDelArm !== w.id) { tDelArm = w.id; renderTour(); return; } tcur.wrestlers = tcur.wrestlers.filter((x) => x !== w); }
+      else {
+        const mEl = b.closest(".tm"), m = mEl && w.m[Number(mEl.dataset.mi)]; if (!m) return;
+        if (a === "br") m.br = BR[v] ? v : "champ";
+        else if (a === "res") m.res = m.res === v ? "" : v;
+        else if (a === "t") { m.t = m.t === v ? "" : v; if (m.t === "BYE") m.res = "W"; }
+        else if (a === "delm") { if (tDelArm !== m.id) { tDelArm = m.id; renderTour(); return; } w.m = w.m.filter((x) => x !== m); }
+        else if (a === "recm") { openTourRec(w, m); return; }
+      }
+    }
+    tDelArm = ""; tourChanged(); renderTour();
+  });
+  $("tourBtn").addEventListener("click", () => showTour(true));
+  try { if (localStorage.getItem(MODE_KEY) === "tour") showTour(true); } catch (e) {}
+  if (ghOn()) ghSync();
 
   buildCrit();
   buildRows();
