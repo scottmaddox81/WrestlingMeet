@@ -1289,7 +1289,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (a) a.setAttribute("list", "dl" + i);
       // Opponent names come from a saved roster whose team name matches the opponent.
       const op = oppFor(meet), odl = $("odl" + i);
-      if (op && odl) odl.innerHTML = op.list.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n)}">${r.w || ""}</option>`).join("");
+      if (op && odl) odl.innerHTML = op.list.slice().sort((x, y) => Math.abs(x.w - wts[i]) - Math.abs(y.w - wts[i])).map((r) => `<option value="${esc(r.n)}">${[r.w || "", r.rt || ""].filter(Boolean).join(" · ")}</option>`).join("");
       if (z) { if (op) z.setAttribute("list", "odl" + i); else z.removeAttribute("list"); }
     });
   }
@@ -2106,7 +2106,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function normOpp(x) {
     if (!x || typeof x.team !== "string" || !x.team.trim()) return null;
     return { id: slug(x.team), team: str(x.team).trim(), division: x.division === "girls" ? "girls" : "boys", savedAt: num(x.savedAt), source: typeof x.source === "string" && /^https:\/\//.test(x.source) ? x.source.slice(0, 300) : "",
-      list: (Array.isArray(x.list) ? x.list : []).filter((r) => r && typeof r.n === "string" && r.n.trim()).slice(0, 80).map((r) => ({ w: num(r.w), n: r.n.slice(0, 60).trim() })) };
+      list: (Array.isArray(x.list) ? x.list : []).filter((r) => r && typeof r.n === "string" && r.n.trim()).slice(0, 80).map((r) => ({ w: num(r.w), n: r.n.slice(0, 60).trim(), l: r.l ? 1 : 0, rt: typeof r.rt === "string" ? r.rt.slice(0, 20) : "" })) };
   }
   let opps = [], oppParsed = null;
   try { const r = JSON.parse(localStorage.getItem(OPP_KEY) || "[]"); if (Array.isArray(r)) opps = r.map(normOpp).filter(Boolean); } catch (e) {}
@@ -2142,7 +2142,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const division = rows.some((r) => [100, 105, 110, 115, 125, 130, 135, 140, 145, 155, 170, 235].includes(r.w)) && !rows.some((r) => [106, 113, 126, 132, 138, 144, 157, 165, 175, 215, 285].includes(r.w)) ? "girls" : "boys";
     const tc = (h) => h === h.toUpperCase() ? h.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : h;
     const allOf = (k) => data && Array.isArray(data[k]) ? data[k].map(cleanName).filter(Boolean) : [];
-    return { rows, division, allA: allOf("allA"), allB: allOf("allB"), ta: tc(heads[0] || ""), tb: tc(heads[1] || ""), source: data && typeof data.source === "string" ? data.source : "" };
+    // v4 files carry each team's full roster with weights, ratings and records.
+    const rosOf = (k) => data && Array.isArray(data[k]) ? data[k].filter((r) => r && typeof r.n === "string").map((r) => ({ w: ALLW.has(num(r.w)) ? num(r.w) : 0, n: cleanName(r.n), rt: [r.rating ? String(Math.round(Number(r.rating) || 0)) : "", typeof r.rec === "string" ? r.rec.slice(0, 9) : ""].filter(Boolean).join(" · ") })).filter((r) => r.n) : [];
+    return { rows, division, allA: allOf("allA"), allB: allOf("allB"), rosA: rosOf("rosA"), rosB: rosOf("rosB"), ta: tc(heads[0] || ""), tb: tc(heads[1] || ""), source: data && typeof data.source === "string" ? data.source : "" };
   }
   function renderOpps() {
     const p = oppParsed;
@@ -2153,16 +2155,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       : "";
     const rows = opps.slice().sort((a, b) => a.team.localeCompare(b.team));
     $("oppList").innerHTML = rows.length
-      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
+      ? rows.map((o) => `<div class="srow" data-oid="${esc(o.id)}"><div class="st"><b>${esc(o.team)}</b><span>${o.list.filter((r) => r.l).length || o.list.filter((r) => r.w).length} in lineup, ${o.list.length} on roster · ${o.division === "girls" ? "Girls" : "Boys"} · ${esc(fmtDate(o.savedAt))}</span></div><button class="btn" type="button" data-op="use">Use in this meet</button><button class="btn danger-o" type="button" data-op="del">${delArm === "o:" + o.id ? "Tap again to delete" : "Delete"}</button></div>`).join("")
       : `<p class="empty">No opponent rosters saved yet.</p>`;
   }
   function oppFor(m) { const t = (ourSide(m) === "h" ? m.away : m.home).trim().toLowerCase(); return t ? opps.find((o) => o.team.toLowerCase() === t) || null : null; }
   function saveOpp(team, side) {
     const p = oppParsed; if (!p || !team.trim()) { $("oppMsg").textContent = "Type the team name first."; return; }
     // Lineup names keep their weight; the rest of the roster (from the page's dropdowns) is saved without one.
-    const list = p.rows.map((r) => ({ w: r.w, n: side === "a" ? r.a : r.b })).filter((r) => r.n);
+    const ros = side === "a" ? p.rosA : p.rosB, rt = new Map(ros.map((r) => [r.n.toLowerCase(), r.rt]));
+    const list = p.rows.map((r) => { const n = side === "a" ? r.a : r.b; return { w: r.w, n, l: 1, rt: rt.get((n || "").toLowerCase()) || "" }; }).filter((r) => r.n);
     const seen = new Set(list.map((r) => r.n.toLowerCase()));
-    (side === "a" ? p.allA : p.allB).forEach((n) => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ w: 0, n }); } });
+    ros.forEach((r) => { if (!seen.has(r.n.toLowerCase())) { seen.add(r.n.toLowerCase()); list.push({ w: r.w, n: r.n, l: 0, rt: r.rt }); } });
+    (side === "a" ? p.allA : p.allB).forEach((n) => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ w: 0, n, l: 0 }); } });
     const o = normOpp({ team, division: p.division, source: p.source, savedAt: Date.now(), list });
     if (!o || !o.list.length) { $("oppMsg").textContent = "That side has no names."; return; }
     opps = [o].concat(opps.filter((x) => x.id !== o.id)); keepOpps(); ghSaveOpp(o);
@@ -2175,13 +2179,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (z === "a") meet.away = o.team; else meet.home = o.team;
     $("homeName").value = meet.home; $("awayName").value = meet.away;
     let n = 0;
-    meet.bouts.forEach((b, i) => { const r = o.list.find((x) => x.w === wts[i]); if (r) { b[z] = r.n; const el = $(z + i); if (el) el.value = r.n; n++; } });
+    meet.bouts.forEach((b, i) => { const r = o.list.find((x) => x.w === wts[i] && x.l) || (o.list.some((x) => x.l) ? null : o.list.find((x) => x.w === wts[i])); if (r) { b[z] = r.n; const el = $(z + i); if (el) el.value = r.n; n++; } });
     $("oppMsg").textContent = `Filled ${n} ${o.team} wrestlers into this meet.`;
     touched(); update(); fillDatalists();
   }
   async function oppImport(text) {
     oppParsed = parseLineup(text);
-    let old = false; try { const d = JSON.parse(text); old = !!(d && Array.isArray(d.rows) && !d.v); } catch (e) {}
+    let old = false; try { const d = JSON.parse(text); old = !!(d && Array.isArray(d.rows) && !(d.v >= 3)); } catch (e) {}
     $("oppMsg").textContent = old ? "This came from the old Grab lineup button. Replace it with the new one from the tools page, then grab again." : oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
     renderOpps();
   }
