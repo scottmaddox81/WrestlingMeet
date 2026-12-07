@@ -102,6 +102,7 @@ body.tmode .board, body.tmode main > :not(#tour), body.tmode #recBtn { display: 
 .tm { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .tmh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .tmn { font-weight: 700; font-size: 13px; }
+.tmp { font-size: 12px; font-weight: 600; color: var(--green); }
 .chip.sm { min-height: 32px; min-width: 0; font-size: 12px; padding: 0 9px; }
 .tmo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tmf { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
@@ -1234,8 +1235,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const p = get(n);
       if (w.place) p.places.push(`${ord(w.place)} ${t.name || "tournament"}`);
       w.m.forEach((m) => {
-        if (m.t === "BYE" || !m.res) return;
-        if (m.res === "W") { addWin(p, m.t || "DEC"); p.tW++; } else { p.L++; p.tL++; }
+        if (m.t === "BYE" || !resOf(m)) return;
+        if (resOf(m) === "W") { addWin(p, m.t || "DEC"); p.tW++; } else { p.L++; p.tL++; }
         addLog(p, m.log, "h");
       });
     }));
@@ -2016,27 +2017,33 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     tcur.savedAt = Date.now(); keepTours(); renderTourTotals(); renderStats();
     if (ghOn()) { clearTimeout(tourGhT); const t = tcur; tourGhT = setTimeout(() => ghSaveTour(t), 3000); }
   }
+  // A match with a result type but no Won/Lost tapped counts as a win.
+  function resOf(m) { return m.res || (m.t ? "W" : ""); }
+  // Points each match earned: advancement (2 champ / 1 cons, none in finals or place bouts) plus bonus.
+  // If no match is marked Final/place, a placer's last match is taken as their final or place bout.
+  function matchPts(w) {
+    const last = w.place && !w.m.some((m) => m.br === "place") ? w.m.map(resOf).reduce((a, r, k) => r ? k : a, -1) : -1;
+    return w.m.map((m, k) => {
+      const r = resOf(m), br = k === last ? "place" : m.br;
+      if (r !== "W") return { r, adv: 0, bonus: 0, br };
+      if (m.t === "BYE") { const nx = w.m[k + 1]; return { r, br, bonus: 0, bye: true, adv: nx && resOf(nx) === "W" && nx.t !== "BYE" ? (br === "champ" ? 2 : br === "cons" ? 1 : 0) : 0 }; }
+      return { r, br, adv: br === "champ" ? 2 : br === "cons" ? 1 : 0, bonus: ["FALL", "FORF", "DEF", "DQ"].includes(m.t) ? 2 : m.t === "TF" ? 1.5 : m.t === "MD" ? 1 : 0 };
+    });
+  }
   function wrPts(w, places) {
     let adv = 0, bonus = 0, W = 0, L = 0;
-    w.m.forEach((m, k) => {
-      if (m.res === "L") { L++; return; }
-      if (m.res !== "W") return;
-      // A bye counts as advancement only when the next match is won.
-      if (m.t === "BYE") { const nx = w.m[k + 1]; if (nx && nx.res === "W" && nx.t !== "BYE") adv += m.br === "champ" ? 2 : m.br === "cons" ? 1 : 0; return; }
-      W++;
-      if (m.br === "champ") adv += 2; else if (m.br === "cons") adv += 1;
-      bonus += ["FALL", "FORF", "DEF", "DQ"].includes(m.t) ? 2 : m.t === "TF" ? 1.5 : m.t === "MD" ? 1 : 0;
-    });
+    matchPts(w).forEach((x) => { if (x.r === "L") L++; else if (x.r === "W") { if (!x.bye) W++; adv += x.adv; bonus += x.bonus; } });
     const pl = w.place ? (PLACE_PTS[places][w.place - 1] || 0) : 0;
     return { adv, bonus, pl, tot: adv + bonus + pl, W, L };
   }
   function tourPts(t) { return t.wrestlers.reduce((a, w) => { const p = wrPts(w, t.places); a.adv += p.adv; a.bonus += p.bonus; a.pl += p.pl; a.tot += p.tot; return a; }, { adv: 0, bonus: 0, pl: 0, tot: 0 }); }
-  function mHTML(m, mi) {
-    const x = m.log.length ? tally(m.log) : null;
+  function mHTML(m, mi, mp) {
+    const x = m.log.length ? tally(m.log) : null, r = resOf(m);
+    const ptxt = mp && mp.r === "W" ? `+${fpts(mp.adv + mp.bonus)} pts${mp.adv || mp.bonus ? ` (${[mp.adv ? fpts(mp.adv) + " adv" : "", mp.bonus ? fpts(mp.bonus) + " bonus" : ""].filter(Boolean).join(" + ")})` : ""}${mp.br === "place" && m.br !== "place" ? " · counted as final/place bout" : ""}` : "";
     return `<div class="tm" data-mi="${mi}">` +
-      `<div class="tmh"><span class="tmn">Match ${mi + 1}</span><div class="chips">${Object.entries(BR).map(([k, l]) => `<button type="button" class="chip sm" data-ta="br" data-v="${k}" aria-pressed="${m.br === k}">${l}</button>`).join("")}</div></div>` +
+      `<div class="tmh"><span class="tmn">Match ${mi + 1}</span>${ptxt ? `<span class="tmp">${ptxt}</span>` : ""}<div class="chips">${Object.entries(BR).map(([k, l]) => `<button type="button" class="chip sm" data-ta="br" data-v="${k}" aria-pressed="${m.br === k}">${l}</button>`).join("")}</div></div>` +
       `<div class="tmo"><input class="txt" data-mf="opp" value="${esc(m.opp)}" placeholder="Opponent" aria-label="Opponent"><input class="txt" data-mf="ot" value="${esc(m.ot)}" placeholder="School" aria-label="Opponent school"></div>` +
-      `<div class="tmr"><div class="seg2">${["W", "L"].map((r) => `<button type="button" class="${r}" data-ta="res" data-v="${r}" aria-pressed="${m.res === r}">${r === "W" ? "Won" : "Lost"}</button>`).join("")}</div>` +
+      `<div class="tmr"><div class="seg2">${["W", "L"].map((rr) => `<button type="button" class="${rr}" data-ta="res" data-v="${rr}" aria-pressed="${r === rr}">${rr === "W" ? "Won" : "Lost"}</button>`).join("")}</div>` +
       `<div class="types tt">${Object.entries(TTYPES).map(([k, l]) => `<button type="button" data-ta="t" data-v="${k}" aria-pressed="${m.t === k}">${l}</button>`).join("")}</div></div>` +
       `<div class="tmf"><input class="txt" data-mf="d" value="${esc(m.d)}" placeholder="Score / time" aria-label="Score or time">` +
       `<button type="button" class="btn" data-ta="recm">${x ? `Score ${x.h}–${x.a}` : "Score / record"}</button>` +
@@ -2049,7 +2056,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
       `<span class="twp" data-wp></span></div>` +
       `<div class="tpl"><span class="flabel">Place</span><div class="chips">${Array.from({ length: t.places }, (_, k) => `<button type="button" class="chip sm" data-ta="place" data-v="${k + 1}" aria-pressed="${w.place === k + 1}">${ord(k + 1)}</button>`).join("")}</div></div>` +
-      w.m.map((m, mi) => mHTML(m, mi)).join("") +
+      ((mp) => w.m.map((m, mi) => mHTML(m, mi, mp[mi])).join(""))(matchPts(w)) +
       `<div class="tfoot"><button type="button" class="btn" data-ta="addm">Add match</button><button type="button" class="btn danger-o" data-ta="delw">${tDelArm === w.id ? "Tap again to remove" : "Remove wrestler"}</button></div></div>`;
   }
   function renderTour() {
@@ -2085,7 +2092,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const p = tourPts(t);
     const lines = t.wrestlers.slice().sort((a, b) => (a.w || 999) - (b.w || 999)).map((w) => {
       const q = wrPts(w, t.places);
-      const ms = w.m.filter((m) => m.res).map((m) => m.t === "BYE" ? "Bye" : `${m.res === "W" ? "W" : "L"} ${TTYPES[m.t] || ""} ${m.d.trim()} ${m.res === "W" ? "over" : "to"} ${m.opp.trim() || "opponent"}${m.ot.trim() ? " (" + m.ot.trim() + ")" : ""}`.replace(/\s+/g, " "));
+      const ms = w.m.filter((m) => resOf(m)).map((m) => m.t === "BYE" ? "Bye" : `${resOf(m)} ${TTYPES[m.t] || ""} ${m.d.trim()} ${resOf(m) === "W" ? "over" : "to"} ${m.opp.trim() || "opponent"}${m.ot.trim() ? " (" + m.ot.trim() + ")" : ""}`.replace(/\s+/g, " "));
       return `${w.w || "?"}: ${w.n.trim() || "Wrestler"} ${q.W}-${q.L}${w.place ? ", " + ord(w.place) : ""}${ms.length ? "\n  " + ms.join("\n  ") : ""}`;
     });
     return `${t.name || "Tournament"}${t.date ? " " + t.date : ""}\n${t.team}: ${fpts(p.tot)} team points (est.)\n\n${lines.join("\n")}`;
@@ -2171,7 +2178,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       else {
         const mEl = b.closest(".tm"), m = mEl && w.m[Number(mEl.dataset.mi)]; if (!m) return;
         if (a === "br") m.br = BR[v] ? v : "champ";
-        else if (a === "res") m.res = m.res === v ? "" : v;
+        else if (a === "res") m.res = resOf(m) === v ? (m.t ? (v === "W" ? "L" : "W") : "") : v;
         else if (a === "t") { m.t = m.t === v ? "" : v; if (m.t === "BYE") m.res = "W"; }
         else if (a === "delm") { if (tDelArm !== m.id) { tDelArm = m.id; renderTour(); return; } w.m = w.m.filter((x) => x !== m); }
         else if (a === "recm") { openTourRec(w, m); return; }
