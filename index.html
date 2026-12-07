@@ -687,6 +687,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <button type="button" class="rbtn" id="rPrev" aria-label="Previous weight">‹</button>
     <span class="rwt" id="rWt"></span>
     <button type="button" class="rbtn" id="rNext" aria-label="Next weight">›</button>
+    <button type="button" class="rbtn" id="rClip" title="Add the score to a video you already recorded">Saved video</button>
     <button type="button" class="rbtn" id="rFlip">Flip</button>
   </div>
   <div class="rbody">
@@ -2040,6 +2041,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rLive").classList.toggle("paused", on && REC.paused);
     r.hidden = !!REC.blob; r.disabled = !REC.stream && !REC.file && !on;
     $("rFlip").textContent = REC.file ? "Camera" : "Flip";
+    $("rClip").disabled = on; $("rClip").hidden = !!REC.file;
     $("rLive").hidden = !on;
     $("rDone").hidden = !REC.blob;
     $("rFlip").disabled = on;
@@ -2087,6 +2089,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("rRetry").addEventListener("click", recCam);
   $("rFlip").addEventListener("click", () => { if (REC.mr) return; if (!REC.file) REC.facing = REC.facing === "environment" ? "user" : "environment"; recCam(); });
   $("rUseFile").addEventListener("click", () => $("rFile").click());
+  $("rClip").addEventListener("click", () => { if (!REC.mr) $("rFile").click(); });
   $("rFile").addEventListener("change", () => {
     const inp = $("rFile"), f = inp.files && inp.files[0]; inp.value = "";
     if (!f) return;
@@ -2324,7 +2327,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 4:01 PM";
+  const APP_VERSION = "Dec 7, 4:05 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
