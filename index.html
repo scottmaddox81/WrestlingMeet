@@ -35,6 +35,38 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* App bar and menu */
+.appbar { position: sticky; top: 0; z-index: 20; background: var(--board); color: var(--board-fg); border-bottom: 1px solid #222a25; padding-top: env(safe-area-inset-top, 0px); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); }
+.appbar-in { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.brand { flex: 1; min-width: 0; font-family: var(--display); font-size: 19px; letter-spacing: .06em; text-transform: uppercase; color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand b { color: var(--board-fg); font-weight: 700; }
+.abtn { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border-radius: 19px; border: 1px solid #333d37; background: #1c231f; color: var(--board-fg); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.abtn:hover { background: #26302a; }
+.abtn.rec .rdot { width: 10px; height: 10px; border-radius: 50%; background: #f0575e; }
+#saveBtn.ok { border-color: var(--live); color: var(--live); }
+.menu-b { width: 40px; padding: 0; flex-direction: column; justify-content: center; gap: 4px; }
+.menu-b span { display: block; width: 16px; height: 2px; border-radius: 1px; background: currentColor; transition: transform .15s, opacity .15s; }
+.menu-b[aria-expanded="true"] span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.menu-b[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.menu-b[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.menu { border-top: 1px solid #222a25; background: #0e1210; }
+.menu-in { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding-block: 12px 14px; }
+.mitem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; min-height: 56px; border-radius: 10px; border: 1px solid #2a332d; background: #171d19; color: var(--board-fg); cursor: pointer; touch-action: manipulation; }
+.mitem:hover { background: #1f2721; }
+.mitem b { font-weight: 600; font-size: 15px; }
+.mitem small { font-size: 12px; color: var(--board-muted); }
+/* Meet setup: folds away once the meet is under way */
+.setup { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.setup summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+.setup summary::-webkit-details-marker { display: none; }
+.st-t { font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; }
+.st-s { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-c { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .15s; }
+.setup[open] .st-c { transform: rotate(-135deg); margin-top: 4px; }
+.setup .toolbar { padding: 0 14px 14px; }
+.setup { margin-bottom: 12px; }
+@media (max-width: 420px) { .brand .bl { display: none; } }
+
 /* Scoreboard */
 .board { background: var(--board); color: var(--board-fg); padding-block: 20px 22px; }
 .board-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
@@ -222,7 +254,7 @@ tr:last-child td { border-bottom: 0; }
 .flip[aria-pressed="true"].a { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* Spectator (view-only) mode: same layout, controls frozen */
-body.readonly .ded button, body.readonly #recBtn, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
+body.readonly .ded button, body.readonly #recBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
 /* GitHub backup settings */
 .ghf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 10px; }
 .ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -315,6 +347,25 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 }
 </style>
 
+<nav class="appbar" aria-label="App">
+  <div class="wrap appbar-in">
+    <span class="brand"><span class="bl">Dual Meet </span><b>Scorer</b></span>
+    <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
+    <button class="abtn" type="button" id="saveBtn">Save meet</button>
+    <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <div class="wrap menu-in">
+      <button class="mitem" type="button" id="savedBtn" aria-expanded="false"><b>Saved meets</b><small>Open, delete, season stats</small></button>
+      <button class="mitem" type="button" id="rosterBtn" aria-expanded="false"><b>Roster</b><small>Westfield wrestlers</small></button>
+      <button class="mitem" type="button" id="ghBtn" aria-expanded="false"><b>GitHub backup</b><small id="ghMenuSub">Not set up</small></button>
+      <button class="mitem" type="button" id="copyBtn"><b>Copy results</b><small>Text for a group chat</small></button>
+      <button class="mitem" type="button" id="newBtn"><b>New meet</b><small>Keeps Westfield lineup</small></button>
+      <button class="mitem" type="button" id="reloadBtn"><b>Reload app</b><small>Get the latest version</small></button>
+    </div>
+  </div>
+</nav>
+
 <header class="board">
   <div class="wrap board-grid">
     <div class="team home">
@@ -350,6 +401,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 </header>
 
 <main class="wrap">
+  <details class="setup" id="setup">
+  <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
   <div class="toolbar">
     <div class="field">
       <span class="flabel" id="divLbl">Weights</span>
@@ -369,15 +422,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <span class="flabel" id="startLbl">Draw: first weight</span>
       <div class="chips" id="startWt" role="group" aria-labelledby="startLbl"></div>
     </div>
-    <span class="spacer"></span>
-    <button class="btn" type="button" id="recBtn">Record video</button>
-    <button class="btn" type="button" id="saveBtn">Save meet</button>
-    <button class="btn" type="button" id="savedBtn" aria-expanded="false">Saved meets</button>
-    <button class="btn" type="button" id="rosterBtn" aria-expanded="false">Roster</button>
-    <button class="btn" type="button" id="ghBtn" aria-expanded="false">GitHub</button>
-    <button class="btn" type="button" id="copyBtn">Copy results</button>
-    <button class="btn" type="button" id="newBtn">New meet</button>
   </div>
+  </details>
 
   <div class="notice" id="sampleNote" hidden>
     <p><b>Sample meet.</b> These names and results are examples so you can see how scoring works.</p>
@@ -808,6 +854,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else cn.hidden = true;
     $("oeChips").querySelectorAll("[data-oe]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.oe === meet.oe)));
     autoSaveCheck(nDone, persist);
+    setupSummary();
     $("lead").textContent = H !== A
       ? `${H > A ? homeN : awayN} ${final ? "wins" : "leads"} by ${Math.abs(H - A)}`
       : final ? (tb ? `${nameOf(tb.w)} wins, criterion ${tb.k}` : "Tied, see criteria") : "Tied";
@@ -980,6 +1027,23 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const k = btn.dataset.ded; meet.ded[k] = Math.max(0, meet.ded[k] + Number(btn.dataset.d)); touched(); update();
   }));
   $("division").addEventListener("click", (e) => { const x = e.target.closest("[data-div]"); if (!x || !canWrite || x.dataset.div === meet.division) return; meet.division = x.dataset.div; touched(); buildRows(); save(); });
+  // App menu: picking an item closes it; panels scroll into view.
+  function setMenu(open) { $("menu").hidden = !open; $("menuBtn").setAttribute("aria-expanded", String(open)); }
+  $("menuBtn").addEventListener("click", () => setMenu($("menu").hidden));
+  $("menu").addEventListener("click", (e) => {
+    const b = e.target.closest(".mitem"); if (!b) return;
+    if (b.id === "copyBtn") return;
+    setMenu(false);
+    const panel = { savedBtn: "savedPanel", rosterBtn: "rosterPanel", ghBtn: "ghPanel", newBtn: "confirmNew" }[b.id];
+    if (panel) setTimeout(() => { const p = $(panel); if (p && !p.hidden) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
+  });
+  document.addEventListener("click", (e) => { if (!$("menu").hidden && !e.target.closest(".appbar")) setMenu(false); });
+  $("reloadBtn").addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("r", Date.now().toString(36)); location.replace(u.toString()); });
+  function setupSummary() {
+    const parts = [meet.division === "girls" ? "Girls" : "Boys", "starts " + WEIGHTS[meet.division][meet.start]];
+    parts.push(meet.oe ? `${teamOf(ourSide(meet))} choice in ${meet.oe}` : "flip not set");
+    $("setupSum").textContent = parts.join(" · ");
+  }
   $("oeChips").addEventListener("click", (e) => { const x = e.target.closest("[data-oe]"); if (!x || !canWrite) return; meet.oe = meet.oe === x.dataset.oe ? "" : x.dataset.oe; touched(); update(); });
   $("startWt").addEventListener("click", (e) => { const x = e.target.closest("[data-start]"); if (!x || !canWrite) return; meet.start = Number(x.dataset.start); touched(); buildRows(); save(); });
 
@@ -1210,7 +1274,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const ghSha = {};
   try { const g = JSON.parse(localStorage.getItem(GH_KEY) || "{}"); gh = { o: str(g.o), r: str(g.r), t: typeof g.t === "string" ? g.t.slice(0, 300) : "" }; } catch (e) {}
   function ghOn() { return !!(gh.o && gh.r && gh.t); }
-  function ghStatus(t, bad) { const el = $("ghStatus"); el.textContent = t; el.style.color = bad ? "var(--red)" : ""; }
+  function ghStatus(t, bad) { const el = $("ghStatus"); el.textContent = t; el.style.color = bad ? "var(--red)" : ""; $("ghMenuSub").textContent = bad ? "Needs attention" : ghOn() ? "Connected" : "Not set up"; }
   const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
   const b64d = (s) => decodeURIComponent(escape(atob(String(s).replace(/\s/g, ""))));
   async function ghReq(path, opt = {}) {
@@ -1329,9 +1393,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   $("copyBtn").addEventListener("click", () => {
     const text = resultsText(); const out = $("copyOut"); const btn = $("copyBtn");
-    const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); btn.textContent = "Select and copy below"; };
+    const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); btn.querySelector("b").textContent = "Select and copy below"; setMenu(false); };
     try {
-      navigator.clipboard.writeText(text).then(() => { out.hidden = true; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy results"; }, 1600); }, fallback);
+      navigator.clipboard.writeText(text).then(() => { out.hidden = true; btn.querySelector("b").textContent = "Copied"; setTimeout(() => { btn.querySelector("b").textContent = "Copy results"; }, 1600); }, fallback);
     } catch (e) { fallback(); }
   });
 
@@ -1723,6 +1787,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 
   buildCrit();
   buildRows();
+  if (totals().n === 0) $("setup").open = true;
   setLive("connecting");
   goLive().catch(() => setLive("local"));
   setInterval(tick, 250);
