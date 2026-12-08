@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Dual Meet Scorer</title>
+<title>MatSide</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Scorer">
+<meta name="apple-mobile-web-app-title" content="MatSide">
 <meta name="theme-color" content="#121714">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
@@ -69,19 +69,38 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Home */
 #home { display: flex; flex-direction: column; gap: 10px; padding-block: 16px 40px; }
-.hhead { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--muted); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
-.hhead b { font-family: var(--display); font-size: 22px; color: var(--fg); letter-spacing: .02em; margin-left: auto; font-variant-numeric: tabular-nums; }
-.hhead b + span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.hhero { position: relative; overflow: hidden; border-radius: 20px; padding: 18px 18px 16px; color: var(--board-fg); background: radial-gradient(120% 140% at 100% 0%, #1f6b3c 0%, rgba(31,107,60,0) 55%), linear-gradient(160deg, #18211b 0%, var(--board) 70%); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.hhero::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 200px; height: 200px; border-radius: 50%; border: 22px solid rgba(255,255,255,.04); pointer-events: none; }
+.hh-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+.hh-app { color: #6fdc94; }
+.hh-season { color: var(--board-muted); }
+.hh-team { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: .95; letter-spacing: .02em; text-transform: uppercase; margin: 14px 0 16px; }
+.hh-team span { display: block; font-size: 20px; font-weight: 600; color: var(--board-muted); letter-spacing: .12em; margin-top: 4px; }
+.hh-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hh-stats div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 9px 10px; }
+.hh-stats b { display: block; font-family: var(--display); font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hh-stats span { font-size: 11px; color: var(--board-muted); text-transform: uppercase; letter-spacing: .06em; }
+.hh-live { display: flex; align-items: center; gap: 10px; width: 100%; background: rgba(76,194,116,.14); border: 1px solid rgba(76,194,116,.4); color: var(--board-fg); border-radius: 12px; padding: 11px 12px; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.hh-live span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hh-live b { color: #6fdc94; }
+.hh-dot { width: 9px; height: 9px; border-radius: 50%; background: #4cc274; box-shadow: 0 0 0 0 rgba(76,194,116,.6); animation: hhp 1.8s infinite; flex: none; }
+@keyframes hhp { 70% { box-shadow: 0 0 0 9px rgba(76,194,116,0); } 100% { box-shadow: 0 0 0 0 rgba(76,194,116,0); } }
+@media (prefers-reduced-motion: reduce) { .hh-dot { animation: none; } }
+.htile { --ac: #1d7a3e; }
+.t-dual { --ac: #1d7a3e; } .t-new { --ac: #c4262e; } .t-tours { --ac: #b8860b; } .t-import { --ac: #2563c9; }
+.t-stats { --ac: #7c3aed; } .t-rosters { --ac: #0e8a8a; } .t-saved { --ac: #a0522d; } .t-settings { --ac: #5d6a62; }
+.ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .htile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; min-height: 124px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; touch-action: manipulation; font: inherit; transition: border-color .15s, transform .1s; }
-.htile:hover { border-color: var(--muted); }
+.htile:hover { border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); }
+.htile { box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 .htile:active { transform: scale(.98); }
-.htile .hico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--green-soft); color: var(--green); margin-bottom: auto; }
+.htile .hico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); margin-bottom: auto; }
 .htile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .htile b { font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; line-height: 1.15; margin-top: 12px; }
 .htile small { font-size: 12.5px; color: var(--muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.htile.hlive .hico { background: var(--green); color: #fff; }
+.htile.hlive .hico { background: var(--ac); color: #fff; }
 .htile.hlive small { color: var(--green); font-weight: 600; }
 .hmsg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); font-weight: 600; font-size: 14px; }
 .hclose { align-self: flex-end; font-size: 13px; color: var(--muted); margin: -4px 4px 2px; min-height: 28px; }
@@ -534,7 +553,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 <nav class="appbar" aria-label="App">
   <div class="wrap appbar-in">
     <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
-    <span class="brand"><span class="bl"><span class="myteam">Westfield</span> </span><b>Wrestling</b></span>
+    <span class="brand"><span class="bl">Mat</span><b>Side</b></span>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
     <button class="abtn" type="button" id="saveBtn">Save meet</button>
     <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
@@ -738,6 +757,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <div class="card wide" id="statsCard">
       <h2 id="statsTitle">Season stats</h2>
       <div id="statsFilt"></div>
+      <div id="statsSum" class="ssum"></div>
       <p class="hint" id="statsNote"></p>
       <div class="tfoot" style="margin-bottom:10px"><button class="btn" type="button" id="statsCsv">Export spreadsheet (CSV)</button></div>
       <div class="crit-wrap"><table class="stats"><thead><tr><th>Wrestler</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">Fall</th><th class="n">TF</th><th class="n">MD</th><th class="n">Dec</th><th class="n">FF/Def</th><th class="n">Bonus %</th><th class="n">Dual pts</th><th class="n">TD</th><th class="n">Esc</th><th class="n">Rev</th><th class="n">NF pts</th></tr></thead><tbody id="statsBody"></tbody></table></div>
@@ -1451,6 +1471,21 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return `<div class="stf" id="${id}"><select class="txt" data-stf="season" aria-label="Season">${ss.map((x) => `<option value="${x}"${x === stF.season ? " selected" : ""}>${x} season</option>`).join("")}<option value=""${stF.season ? "" : " selected"}>Career (all seasons)</option></select>` +
       `<div class="seg" role="group" aria-label="Which matches">${[["all", "All"], ["dual", "Duals"], ["tour", "Tournaments"]].map(([k, l]) => `<button type="button" class="chip" data-stk="${k}" aria-pressed="${stF.kind === k}">${l}</button>`).join("")}</div></div>`;
   }
+  // Team dual-meet record: team points from each saved meet (deductions counted).
+  function dualRecord(f) {
+    f = f || stF; let W = 0, L = 0, Tt = 0;
+    if (f.kind === "tour") return { W, L, T: Tt };
+    saved.forEach((r) => {
+      if (f.season && seasonOf(meetWhen(r)) !== f.season) return;
+      const m = normalize(r && r.meet); if (!m) return;
+      const s = ourSide(m), o = s === "h" ? "a" : "h"; let us = 0, them = 0, n = 0;
+      m.bouts.forEach((b) => { if (done(b)) n++; if (b.w === s) us += pts(b); else if (b.w === o) them += pts(b); });
+      if (!n) return;
+      us -= m.ded[s] + (Number(m.crit[s].b) || 0); them -= m.ded[o] + (Number(m.crit[o].b) || 0);
+      if (us > them) W++; else if (us < them) L++; else Tt++;
+    });
+    return { W, L, T: Tt };
+  }
   function seasonStats(f) {
     f = f || stF;
     const inS = (x) => !f.season || seasonOf(x) === f.season;
@@ -1552,6 +1587,15 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const S = seasonStats();
     $("statsTitle").textContent = stF.season ? `${stF.season} stats` : "Career stats";
     $("statsFilt").innerHTML = stFiltHTML("stfStats");
+    {
+      const R = S.rows, W = R.reduce((a, p) => a + p.W, 0), L = R.reduce((a, p) => a + p.L, 0), D = dualRecord();
+      const bon = { FALL: R.reduce((a, p) => a + p.FALL, 0), TF: R.reduce((a, p) => a + p.TF, 0), MD: R.reduce((a, p) => a + p.MD, 0) };
+      const onMat = R.reduce((a, p) => a + p.W - p.FF + p.L - p.LFF, 0);
+      const t = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
+      $("statsSum").innerHTML = W + L || D.W + D.L + D.T ? `<div class="ptiles">` +
+        (stF.kind !== "tour" ? t(D.W + D.L + D.T ? `${D.W}–${D.L}${D.T ? "–" + D.T : ""}` : "–", "Dual meets") : t(bon.MD, "Majors")) +
+        t(`${W}–${L}`, "Matches") + t(pct(W, W + L), "Win %") + t(bon.FALL, "Falls") + t(bon.TF, "Tech falls") + t(pct(bon.FALL + bon.TF + bon.MD, onMat), "Bonus %") + `</div>` : "";
+    }
     $("statsNote").textContent = S.meets || S.tours
       ? `${seasonLabel(stF.season)}: ${stF.kind === "tour" ? "" : `${S.meets} dual meet${S.meets === 1 ? "" : "s"}`}${stF.kind === "all" ? " and " : ""}${stF.kind === "dual" ? "" : `${S.tours} tournament${S.tours === 1 ? "" : "s"}`}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
       : `No ${stF.kind === "dual" ? "dual meets" : stF.kind === "tour" ? "tournaments" : "meets or tournaments"} ${stF.season ? "in the " + stF.season + " season" : "yet"}. Save meets or add tournaments to build stats for each ${myTeam()} wrestler.`;
@@ -2932,7 +2976,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 51";
+  const APP_VERSION = "Update 52";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
   // Which views each part of the page belongs to.
@@ -2977,11 +3021,15 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       saved: '<path d="M4 6.5h16v3H4z"/><path d="M5.5 9.5V19h13V9.5M10 13h4"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>'
     };
-    const tile = (go, icon, title, sub, cls = "") => `<button type="button" class="htile ${cls}" data-go="${go}"><span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24">${I[icon]}</svg></span><b>${title}</b><small>${esc(sub)}</small></button>`;
+    const tile = (go, icon, title, sub, cls = "") => `<button type="button" class="htile t-${icon} ${cls}" data-go="${go}"><span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24">${I[icon]}</svg></span><b>${title}</b><small>${esc(sub)}</small></button>`;
     const msg = homeMsg; homeMsg = "";
-    const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), sW = SS.rows.reduce((a, p) => a + p.W, 0), sL = SS.rows.reduce((a, p) => a + p.L, 0);
+    const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), DR = dualRecord({ season: cs, kind: "all" }), tCount = tours.filter((t) => seasonOf(t.date || t.savedAt) === cs).length;
     $("home").innerHTML = (msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "") +
-      `<div class="hhead"><span>${esc(cs)} season</span>${sW + sL ? `<b>${sW}–${sL}</b><span>${esc(myTeam())} match record</span>` : ""}</div>` +
+      `<section class="hhero"><div class="hh-top"><span class="hh-app">${esc(cs)} season</span></div>` +
+      `<div class="hh-team">${esc(myTeam())}<span>Wrestling</span></div>` +
+      (started ? `<button type="button" class="hh-live" data-go="dual"><span class="hh-dot"></span><span>Live · ${esc(teamOf(s))} ${us} – ${them} ${esc(teamOf(o))}</span><b>Resume ›</b></button>` :
+        `<div class="hh-stats"><div><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "–"}</b><span>Duals</span></div><div><b>${tCount}</b><span>Tournaments</span></div><div><b>${SS.rows.length}</b><span>Wrestlers</span></div></div>`) +
+      `</section>` +
       `<div class="hgrid">` +
       tile("dual", "dual", started ? "Resume meet" : "Score sheet", started ? `${teamOf(s)} vs ${teamOf(o)} · ${us}–${them}${T.final ? " final" : ""}` : meet.sample ? "Sample meet" : "No meet in progress", started ? "hlive" : "") +
       tile("new", "new", "New meet", started ? "Saves this one first" : "Pick an opponent") +
