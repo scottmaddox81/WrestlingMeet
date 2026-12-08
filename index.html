@@ -570,7 +570,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rb-s.won { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .rb-tags { font-size: clamp(11px, 2cqw, 15px); color: #f0a840; min-height: 1.3em; }
 .rb-c { display: flex; flex-direction: column; align-items: center; background: none; border: 0; color: #fff; padding: 6px 4px; }
-.rb-per { font-family: var(--display); font-size: clamp(16px, 3.4cqw, 30px); letter-spacing: .1em; color: #8f9c94; text-transform: uppercase; }
+.rb-per { font-family: var(--display); font-weight: 800; font-size: clamp(18px, 4.6cqw, 40px); letter-spacing: .08em; color: #121714; background: #f2f5f2; border-radius: 999px; padding: .1em .8em; text-transform: uppercase; line-height: 1.2; }
+.rb-per.fin { background: #4cc274; }
+.rb-chs { font-size: clamp(12px, 2.4cqw, 18px); color: #f0a840; margin: 4px 0 -2px; min-height: 1.2em; }
 .rb-time { font-family: var(--display); font-weight: 800; font-size: clamp(64px, 17cqmin, 220px); line-height: 1; font-variant-numeric: tabular-nums; color: #f0a840; }
 .rb-c.run .rb-time { color: #fff; }
 .rb-hint { font-size: 12px; color: #7f8c84; min-height: 1.2em; }
@@ -964,6 +966,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C)|\|[2-7]|c[ha][TBND])$/;
   // Period markers "|2".."|7": regulation 1–3, then sudden victory, two 30-second tiebreakers, ultimate tiebreaker.
   const PER = ["", "P1", "P2", "P3", "SV", "TB1", "TB2", "UTB"];
+  const PERFULL = ["", "Period 1", "Period 2", "Period 3", "Sudden victory", "Tiebreaker 1", "Tiebreaker 2", "Ultimate TB"];
   const PERNAME = ["", "Period 1", "Period 2", "Period 3", "Sudden victory", "Tiebreaker 1", "Tiebreaker 2", "Ultimate tiebreaker"];
   // Choice at the start of periods 2 and 3, logged as "c" + side + T/B/N/D.
   const CHW = { T: "top", B: "bottom", N: "neutral", D: "defer" };
@@ -2391,7 +2394,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
       return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
-      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per">${done(b) ? "Final" : PER[t.per]}${(() => { const c = [...t.items].reverse().find((x) => x.ch); return !done(b) && t.per > 1 && c ? ` · ${esc((b[c.ch].trim() || recTeam(c.ch)).split(" ").slice(-1)[0])} ${CHW[c.v]}` : ""; })()}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
+      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><span class="rb-chs">${(() => { const c = [...t.items].reverse().find((x) => x.ch); return !done(b) && t.per > 1 && c ? `${esc((b[c.ch].trim() || recTeam(c.ch)).split(" ").slice(-1)[0])} chose ${CHW[c.v]}` : "&nbsp;"; })()}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
@@ -3262,7 +3265,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 66";
+  const APP_VERSION = "Update 67";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
