@@ -157,7 +157,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Views: each part shows only on its own page */
 body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
-body[data-view="settings"] [data-views]:not([data-views~="settings"]) { display: none !important; }
+body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
 body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
@@ -212,7 +212,27 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .tsm { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px 60px; font-size: 12px; }
 .tsm span { padding: 2px 7px; border-radius: 10px; font-weight: 600; }
 .tsm .w { background: var(--green-soft); color: var(--green); } .tsm .l { background: var(--red-soft); color: var(--red); }
-.tclose { align-self: flex-end; margin: -4px 0 -6px; }
+.tcl { display: flex; justify-content: space-between; margin: -4px 0 -6px; font-size: 14px; }
+.pname { font-weight: 700; text-align: left; }
+.phead { gap: 6px; }
+.pname2 { font-family: var(--display); font-size: 28px; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
+.psub { color: var(--muted); font-size: 14px; }
+.prec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.prec b { font-size: 34px; font-variant-numeric: tabular-nums; color: var(--green); }
+.prec span { color: var(--muted); font-size: 14px; }
+.pplaces { display: flex; flex-wrap: wrap; gap: 6px; }
+.pplaces span { background: var(--fg); color: var(--bg); border-radius: 10px; padding: 2px 9px; font-size: 12px; font-weight: 700; }
+.ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
+.ptile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+.ptile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.ptile span { color: var(--muted); font-size: 12px; }
+.ph3 { margin: 18px 0 8px; font-size: 16px; }
+.pm { margin-bottom: 8px; gap: 6px; }
+.pmh { display: flex; gap: 10px; align-items: flex-start; }
+.pres { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--green); font-size: 13px; }
+.pl .pres { background: var(--red); }
+.pmt { display: flex; flex-direction: column; min-width: 0; }
+.pmt span { color: var(--muted); font-size: 13px; }
 .btn.danger-o { color: var(--red); }
 .tcopy { width: 100%; min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 #tour input.txt, #tour select { font-size: 16px; min-width: 0; }
@@ -561,6 +581,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <section id="home" aria-label="Home"></section>
   <div class="vhead" id="vhead"><h2 id="vTitle"></h2></div>
   <section id="statsView" aria-label="Season stats"></section>
+  <section id="profView" aria-label="Wrestler profile"></section>
   <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
@@ -1414,6 +1435,57 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return { meets: meets.length, tours: ts.length, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
   }
   const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
+  // ---- Wrestler profile: every dual and tournament result for one of our wrestlers. ----
+  const PROF_KEY = "dualMeetScorer.prof";
+  let profName = ""; try { profName = localStorage.getItem(PROF_KEY) || ""; } catch (e) {}
+  let profBack = "stats";
+  function profileMatches(name) {
+    const key = name.trim().toLowerCase(), out = [];
+    saved.forEach((r) => {
+      const m = normalize(r && r.meet); if (!m) return;
+      const s = ourSide(m), o = s === "h" ? "a" : "h", wts = WEIGHTS[m.division];
+      m.bouts.forEach((b, i) => {
+        if (b[s].trim().toLowerCase() !== key || !(b.w === "h" || b.w === "a") || !TYPES[b.t]) return;
+        out.push({ when: Number(r.created || r.savedAt) || 0, ev: `Dual vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, sub: `${wts[i] || ""}`, opp: b[o].trim(), ot: (o === "h" ? m.home : m.away).trim(), res: b.w === s ? "W" : "L", t: TYPES[b.t].short, d: b.d, log: b.log, us: s });
+      });
+    });
+    let ts = []; try { ts = tours; } catch (e) {}
+    ts.forEach((t) => t.wrestlers.forEach((w) => {
+      if (w.n.trim().toLowerCase() !== key) return;
+      const when = Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0;
+      w.m.forEach((m, k) => {
+        const r = resOf(m); if (!r) return;
+        out.push({ when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
+      });
+    }));
+    return out.sort((a, b) => b.when - a.when);
+  }
+  function openProfile(name) {
+    profName = name.trim(); if (!profName) return;
+    try { localStorage.setItem(PROF_KEY, profName); } catch (e) {}
+    const v = document.body.dataset.view; if (v && v !== "profile") profBack = v;
+    setView("profile");
+  }
+  function renderProfile() {
+    const el = $("profView"), S = seasonStats(), p = S.rows.find((x) => x.n.toLowerCase() === profName.toLowerCase());
+    const ms = profileMatches(profName), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
+    if (!profName || !p) { el.innerHTML = `<div class="thead">${back}</div><p class="empty">No results yet for ${esc(profName || "this wrestler")}.</p>`; return; }
+    const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
+    const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
+    const onMat = p.W - p.FF;
+    el.innerHTML = `<div class="thead">${back}</div>` +
+      `<div class="tcard phead"><div class="pname2">${esc(p.n)}</div><div class="psub">${esc(myTeam())}${wts.length ? " · " + wts.join(", ") : ""}</div>` +
+      `<div class="prec"><b>${p.W}–${p.L}</b><span>${pct(p.W, p.W + p.L)} wins${p.dW + p.dL ? ` · Duals ${p.dW}–${p.dL}` : ""}${p.tW + p.tL ? ` · Tournaments ${p.tW}–${p.tL}` : ""}</span></div>` +
+      (p.places.length ? `<div class="pplaces">${p.places.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `</div>` +
+      `<div class="ptiles">${tile(p.FALL, "Falls")}${tile(p.TF, "Tech falls")}${tile(p.MD, "Majors")}${tile(p.DEC, "Decisions")}${tile(p.FF, "FF / Def")}${tile(pct(p.FALL + p.TF + p.MD, onMat), "Bonus")}</div>` +
+      (p.T + p.E + p.R + p.NF ? `<div class="ptiles">${tile(p.T, "Takedowns")}${tile(p.E, "Escapes")}${tile(p.R, "Reversals")}${tile(p.NF, "Near-fall pts")}</div><p class="hint">Moves count only matches with scoring (scored live or imported with scoring).</p>` : "") +
+      `<h3 class="ph3">All matches (${ms.filter((m) => !m.bye).length})</h3>` +
+      ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div></div>${logChips(m.log, m.us)}</div>`).join("");
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-prof]"); if (b) { e.preventDefault(); e.stopPropagation(); openProfile(b.dataset.prof); return; }
+    if (e.target.closest("[data-pf=back]")) setView(profBack || "stats");
+  }, true);
   function renderStats() {
     const S = seasonStats();
     $("statsNote").textContent = S.meets || S.tours
@@ -1421,7 +1493,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       : `Save meets or add tournaments to build season stats for each ${myTeam()} wrestler.`;
     $("statsBody").innerHTML = S.rows.map((p) => {
       const onMat = p.W - p.FF;
-      return `<tr><td class="nm">${esc(p.n)}<small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
+      return `<tr><td class="nm"><button type="button" class="linkb pname" data-prof="${esc(p.n)}">${esc(p.n)}</button><small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
         `<td class="n">${p.W}–${p.L}</td><td class="n">${pct(p.W, p.W + p.L)}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${pct(p.FALL + p.TF + p.MD, onMat)}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`;
     }).join("");
   }
@@ -2430,6 +2502,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return { adv, bonus, pl, tot: adv + bonus + pl, W, L };
   }
   function tourPts(t) { return t.wrestlers.reduce((a, w) => { const p = wrPts(w, t.places); a.adv += p.adv; a.bonus += p.bonus; a.pl += p.pl; a.tot += p.tot; return a; }, { adv: 0, bonus: 0, pl: 0, tot: 0 }); }
+  // A match's scoring as chips, period by period, seen from our wrestler's side (green ours, red theirs).
+  function logChips(log, us) {
+    if (!log || !log.length) return "";
+    const x = tally(log); if (!x.items.length) return "";
+    const ours = (s) => s === us;
+    return `<div class="mslog tlog"><em>P1</em>${x.items.map((it) => it.mark ? `<em>${PER[it.mark]}</em>` : it.ch ? `<span class="c">${ours(it.ch) ? "Us" : "Opp"}: ${CHW[it.v]}</span>` : `<span class="${it.p ? (ours(it.to) ? "h" : "a") : "w"}">${!ours(it.s) && !it.p ? "Opp " : ""}${esc(it.lab)}</span>`).join("")}</div>`;
+  }
   function mHTML(m, mi, mp) {
     const x = m.log.length ? tally(m.log) : null, r = resOf(m);
     const ptxt = mp && mp.r === "W" ? `+${fpts(mp.adv + mp.bonus)} pts${mp.adv || mp.bonus ? ` (${[mp.adv ? fpts(mp.adv) + " adv" : "", mp.bonus ? fpts(mp.bonus) + " bonus" : ""].filter(Boolean).join(" + ")})` : ""}${mp.br === "place" && m.br !== "place" ? " · counted as final/place bout" : ""}` : "";
@@ -2438,7 +2517,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<div class="tmo"><input class="txt" data-mf="opp" value="${esc(m.opp)}" placeholder="Opponent" aria-label="Opponent"><input class="txt" data-mf="ot" value="${esc(m.ot)}" placeholder="School" aria-label="Opponent school"></div>` +
       `<div class="tmr"><div class="seg2">${["W", "L"].map((rr) => `<button type="button" class="${rr}" data-ta="res" data-v="${rr}" aria-pressed="${r === rr}">${rr === "W" ? "Won" : "Lost"}</button>`).join("")}</div>` +
       `<div class="types tt">${Object.entries(TTYPES).map(([k, l]) => `<button type="button" data-ta="t" data-v="${k}" aria-pressed="${m.t === k}">${l}</button>`).join("")}</div></div>` +
-      (x && x.items.length ? `<div class="mslog tlog"><em>P1</em>${x.items.map((it) => it.mark ? `<em>${PER[it.mark]}</em>` : it.ch ? `<span class="c">${it.ch === "h" ? "Us" : "Opp"}: ${CHW[it.v]}</span>` : `<span class="${it.p ? it.to : "w"}">${it.s === "a" && !it.p ? "Opp " : ""}${esc(it.lab)}</span>`).join("")}</div>` : "") +
+      logChips(m.log, "h") +
       `<div class="tmf"><input class="txt" data-mf="d" value="${esc(m.d)}" placeholder="Score / time" aria-label="Score or time">` +
       `<button type="button" class="btn" data-ta="recm">${x ? `Score ${x.h}–${x.a}` : "Score / record"}</button>` +
       `<button type="button" class="btn danger-o" data-ta="delm" aria-label="Delete match">${tDelArm === m.id ? "Delete?" : "✕"}</button></div></div>`;
@@ -2451,7 +2530,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<span class="tsw">${w.w || "–"}</span><b>${esc(w.n)}</b>${w.place ? `<span class="tspl">${ord(w.place)}</span>` : ""}<span class="twp" data-wp></span><span class="tsc">›</span></button>` +
         (ms ? `<div class="tsm">${ms}</div>` : "") + `</div>`;
     }
-    return `<div class="tcard twr" data-wi="${wi}">` + (w.n.trim() ? `<button type="button" class="linkb tclose" data-ta="exp" aria-expanded="true">Hide matches ‹</button>` : "") +
+    return `<div class="tcard twr" data-wi="${wi}">` + (w.n.trim() ? `<div class="tcl"><button type="button" class="linkb" data-prof="${esc(w.n.trim())}">Season profile ›</button><button type="button" class="linkb" data-ta="exp" aria-expanded="true">Hide matches ‹</button></div>` : "") +
       `<div class="twh"><input class="txt" data-wf="n" data-dl="rosterAll" autocomplete="off" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
       `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
       `<span class="twp" data-wp></span></div>` +
@@ -2768,13 +2847,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 12:00 PM";
+  const APP_VERSION = "Update 46";
   const VIEW_KEY = "dualMeetScorer.view";
-  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#grabLink", "rosters"], ["#savedPanel", "saved"],
-   ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -2790,6 +2869,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "dual") update(false);
     else if (v === "tours") { $("tour").hidden = false; renderTour(); }
     else if (v === "stats") renderStats();
+    else if (v === "profile") renderProfile();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
