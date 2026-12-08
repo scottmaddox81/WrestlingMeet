@@ -2746,11 +2746,17 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       else if (/penalty|unsportsman|illegal|unnecessary|technical|flagrant/i.test(nm)) k = "P";
       const o = s === "h" ? "a" : "h";
       // Points awarded for the other wrestler's stall, caution or penalty ("+1 Point"): the call that's due that many points.
-      if (!k && (m = nm.match(/^\+?\s*(\d)\s*point/i))) {
+      // Bare point awards ("+1 Point", "+3"): a call already running on the other wrestler gets them first;
+      // otherwise they're the move worth that many points (the table's manual correction).
+      if (!k && (m = nm.match(/^\+\s*(\d)(\s*points?)?$/i) || (m = nm.match(/^(\d)\s*points?$/i)))) {
         const n = Number(m[1]), c = cnt[o];
-        const pick = [c.S ? "S" : "", c.C >= 2 ? "C" : "", c.P ? "P" : "", "S", "P", "C"].find((x) => x && nextPts(x, c[x]) === n);
-        if (!pick) return [];
-        call(o, pick); continue;
+        const pick = [c.S ? "S" : "", c.C >= 2 ? "C" : "", c.P ? "P" : ""].find((x) => x && nextPts(x, c[x]) === n);
+        if (pick) { call(o, pick); continue; }
+        const mv = { 1: "E", 2: "R", 3: "T", 4: "N4" }[n];
+        if (mv) { log.push(s + mv); continue; }
+        const pk = ["S", "P"].find((x) => nextPts(x, c[x]) === n);
+        if (!pk) return [];
+        call(o, pk); continue;
       }
       // Anything else worth no points (blood or injury time, notes) is skipped; unknown points stop the import of this match's scoring.
       if (!k && !(Number(pts) > 0)) continue;
@@ -2923,7 +2929,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 49";
+  const APP_VERSION = "Update 50";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
   // Which views each part of the page belongs to.
