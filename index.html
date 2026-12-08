@@ -202,7 +202,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Views: each part shows only on its own page */
 body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
-body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]) { display: none !important; }
+body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
 body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
@@ -244,6 +244,7 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .tiList span.w { color: var(--green); } .tiList span.l { color: var(--red); }
 .tiTot { margin: 4px 0 0; }
 .tlog { font-size: 13px; }
+#importView { padding-block: 16px 40px; } #importView .thead h2 { margin: 0 0 10px; }
 .tiDual { display: flex; justify-content: center; align-items: baseline; gap: 10px; font-family: var(--display); font-size: 22px; text-transform: uppercase; padding: 8px 0 2px; flex-wrap: wrap; text-align: center; }
 .tfilt { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--bg); padding: 8px 0; }
 .tfilt #tfQ { flex: 1 1 150px; min-width: 0; }
@@ -635,6 +636,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <div class="vhead" id="vhead"><h2 id="vTitle"></h2></div>
   <section id="statsView" aria-label="Season stats"></section>
   <section id="profView" aria-label="Wrestler profile"></section>
+  <section id="importView" aria-label="Import results"></section>
   <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
@@ -2592,7 +2594,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return o;
   }
   let tours = [], tcur = null, tDelArm = "", tourGhT = null;
-  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1 };
+  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1, target: "" };
   // Tournament page filters (name, weight, placers) and which wrestlers' matches are open.
   const tFilt = { q: "", w: 0, pl: false }, tExp = new Set();
   try { const r = JSON.parse(localStorage.getItem(T_KEY) || "[]"); if (Array.isArray(r)) tours = r.map(normTour).filter(Boolean); } catch (e) {}
@@ -2675,8 +2677,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` +
         `<div class="saved">${rows.length ? rows.map((t, i) => { const p = tourPts(t), sx = seasonOf(t.date || t.savedAt), prev = i ? seasonOf(rows[i - 1].date || rows[i - 1].savedAt) : null; return (sx !== prev ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "") + `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
         `<button type="button" class="btn tbig" data-ta="new">New tournament</button>` +
-        `<button type="button" class="btn tbig" data-ta="tiOpen" aria-expanded="${tImp.open}">Import results from USA Bracketing or FloWrestling</button>` +
-        (tImp.open ? impHTML() : "");
+        `<button type="button" class="btn tbig" data-ta="tiOpen">Import results</button>`;
       return;
     }
     const t = tcur;
@@ -2692,8 +2693,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<button type="button" class="linkb" data-ta="tfAll">${t.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)) ? "Collapse all" : "Expand all"}</button></div>`; })() : "") +
       t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
       `<p class="empty" id="tfNone" hidden>No wrestlers match. <button type="button" class="linkb" data-ta="tfClear">Clear filters</button></p>` +
-      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen" aria-expanded="${tImp.open}">Import results</button></div>` +
-      (tImp.open ? impHTML() : "") +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
       `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
     renderTourTotals();
@@ -2906,31 +2906,40 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     let prev = "";
     if (D && D.kind === "dualResults") prev = dualHTML(D);
     else if (D) {
-      const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && (tcur || tours.find((x) => lc(x.name) === lc(t.name)));
+      const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && impOld(t);
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
         `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${(() => { const n = impMineCount(D); return n ? `<option value="${MINE}"${tImp.team === MINE ? " selected" : ""}>${esc(myTeam())} wrestlers, found by name (${n})</option>` : ""; })()}${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
         (t ? (t.wrestlers.length
           ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""} · ${fpts(q.tot)} pts</span></div>`; }).join("")}</div>` +
             `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>` +
-            `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">${tcur ? "Update this tournament" : "Update " + esc(old.name)}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
+            `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Update ${esc(old.name || "tournament")}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
           : `<p class="hint">No ${esc(tImp.team === MINE ? myTeam() : tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it. If the event lists states or clubs instead of schools, save your roster on the Rosters page so your wrestlers can be found by name.` : "No teams found in this grab."}</p>`) +
         (tImp.team === MINE ? `<p class="hint">Matched to names on your roster, duals and tournaments. A wrestler whose name is spelled differently here won't be found.</p>` : "");
     }
-    return `<div class="tcard tiCard"><b>Import results</b>` +
-      `<p class="hint">On a bracket or dual meet page at USA Bracketing (or a FloWrestling bracket), tap the <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#results" target="_blank" rel="noopener">Grab results</a> bookmark. It reads every weight, then Copy (or Save file) and come back here.</p>` +
+    return `<div class="tcard tiCard">` +
+      `<p class="hint">Bring in a tournament or a dual meet. On a bracket or dual meet page at USA Bracketing (or a FloWrestling bracket), tap the <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#results" target="_blank" rel="noopener">Grab results</a> bookmark. It reads every weight, then Copy (or Save file) and come back here.</p>` +
       `<textarea class="txt" id="tiText" placeholder="Paste the grabbed results here" aria-label="Grabbed results">${esc(tImp.text)}</textarea>` +
       `<div class="trow"><button type="button" class="btn" data-ta="tiPaste" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button><button type="button" class="btn" data-ta="tiFile">Open file</button><button type="button" class="btn" data-ta="tiRead">Read</button><input type="file" id="tiFileIn" accept=".json,application/json,text/plain" hidden></div>` +
       (tImp.msg ? `<p class="hint" role="status">${esc(tImp.msg)}</p>` : "") + prev + `</div>`;
+  }
+  // Which saved tournament an import updates: the one it was opened from, or one with the same name.
+  function impOld(t) { return (tImp.target && tours.find((x) => x.id === tImp.target)) || tours.find((x) => lc(x.name) === lc(t.name)) || null; }
+  function impRender() { if (document.body.dataset.view === "import") renderImport(); else renderTour(); }
+  function renderImport() {
+    const tg = tImp.target && tours.find((x) => x.id === tImp.target);
+    $("importView").innerHTML = `<div class="thead"><h2>Import results</h2></div>` +
+      (tg ? `<p class="hint">Updating <b>${esc(tg.name || "tournament")}</b>. <button type="button" class="linkb" data-ta="tiNoTarget">Import something else</button></p>` : "") + impHTML();
   }
   function impLoad(text) {
     tImp.text = text.length > 400000 ? "" : text; tImp.D = impParse(text);
     if (!tImp.D) { tImp.msg = /team-matchup|"heads"/.test(text) ? "That's a lineup grab. Import it on the Rosters page." : "Couldn't read that. Use the Grab results button on a USA Bracketing or FloWrestling bracket page, then Copy."; tImp.team = ""; }
     else if (tImp.D.kind === "dualResults") { tImp.msg = ""; tImp.us = dualUs(tImp.D); }
     else { tImp.msg = ""; tImp.team = impGuessTeam(tImp.D); }
-    renderTour();
+    impRender();
   }
   async function impAction(a, b) {
-    if (/^tiUs[01]$/.test(a)) { tImp.us = Number(a.slice(4)); renderTour(); return; }
+    if (a === "tiNoTarget") { tImp.target = ""; impRender(); return; }
+    if (/^tiUs[01]$/.test(a)) { tImp.us = Number(a.slice(4)); impRender(); return; }
     if (a === "tiDual" && tImp.D && tImp.D.kind === "dualResults" && tImp.us >= 0) {
       const D = tImp.D, m = dualBuild(D, tImp.us), old = saved.find((r) => r.src && r.src === D.source), P = dualPts(m);
       const when = Date.parse((D.date || "") + "T12:00:00") || Date.now(), id = old ? old.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -2941,21 +2950,21 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (savedCol) { const { id: _i, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
       ghSaveMeet(rec);
       tImp.D = null; tImp.text = ""; tImp.msg = `Saved ${rec.title} to Saved meets. It counts in season stats and profiles.`;
-      renderTour(); return;
+      impRender(); return;
     }
-    if (a === "tiOpen") { tImp.open = !tImp.open; renderTour(); if (tImp.open) { const x = $("tiText"); if (x) x.scrollIntoView({ block: "center" }); } return; }
+    if (a === "tiOpen") { tImp.target = tcur ? tcur.id : ""; setView("import"); return; }
     if (a === "tiPaste") {
       try { const t = await navigator.clipboard.readText(); if (t) { impLoad(t); return; } } catch (e) {}
-      tImp.msg = "Couldn't read the clipboard. Tap in the box, paste, then tap Read."; renderTour(); const x = $("tiText"); if (x) x.focus(); return;
+      tImp.msg = "Couldn't read the clipboard. Tap in the box, paste, then tap Read."; impRender(); const x = $("tiText"); if (x) x.focus(); return;
     }
     if (a === "tiRead") { impLoad(($("tiText") || {}).value || tImp.text); return; }
     if (a === "tiFile") {
       const f = $("tiFileIn"); if (!f) return;
-      f.onchange = () => { const file = f.files && f.files[0]; if (!file) return; file.text().then(impLoad, () => { tImp.msg = "Couldn't open that file."; renderTour(); }); };
+      f.onchange = () => { const file = f.files && f.files[0]; if (!file) return; file.text().then(impLoad, () => { tImp.msg = "Couldn't open that file."; impRender(); }); };
       f.click(); return;
     }
     if ((a === "tiNew" || a === "tiUpd") && tImp.D && tImp.team) {
-      const nt = impBuild(tImp.D, tImp.team), old = a === "tiUpd" && (tcur || tours.find((x) => lc(x.name) === lc(nt.name)));
+      const nt = impBuild(tImp.D, tImp.team), old = a === "tiUpd" && impOld(nt);
       if (old) {
         // Keep anything scored by hand: wrestlers not in the grab stay, and a match's recorded score stays with the same opponent.
         nt.wrestlers.forEach((w) => {
@@ -2971,9 +2980,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         tcur = old;
       } else { tours.unshift(nt); tcur = nt; }
       tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = "";
-      tourChanged(); renderTour(); window.scrollTo(0, 0);
+      tImp.target = ""; tourChanged(); setView("tours"); renderTour(); window.scrollTo(0, 0);
     }
   }
+  $("importView").addEventListener("click", (e) => { const b = e.target.closest("[data-ta]"); if (b && b.dataset.ta.startsWith("ti")) impAction(b.dataset.ta, b); });
+  $("importView").addEventListener("input", (e) => { const x = e.target; if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; } else if (x.id === "tiTeam") { tImp.team = x.value; impRender(); } });
   $("tour").addEventListener("input", (e) => {
     if (!tcur) return;
     const x = e.target;
@@ -3054,13 +3065,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 53";
+  const APP_VERSION = "Update 54";
   const VIEW_KEY = "dualMeetScorer.view";
-  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -3077,6 +3088,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "tours") { $("tour").hidden = false; renderTour(); }
     else if (v === "stats") renderStats();
     else if (v === "profile") renderProfile();
+    else if (v === "import") renderImport();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
@@ -3146,7 +3158,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (g === "close") closeMeet();
     else if (g === "reload") $("reloadBtn").click();
     else if (g === "tours" && b.dataset.tid) { tcur = tours.find((t) => t.id === b.dataset.tid) || null; setView("tours"); renderTour(); }
-    else if (g === "import") { tcur = null; tImp.open = true; setView("tours"); renderTour(); const x = $("tiText"); if (x) x.scrollIntoView({ block: "center" }); }
+    else if (g === "import") { tImp.target = ""; setView("import"); }
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
