@@ -197,6 +197,7 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .tiList { display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
 .tiList span, .tiTot span { color: var(--muted); font-size: 13px; }
 .tiTot { margin: 4px 0 0; }
+.tlog { font-size: 13px; }
 .btn.danger-o { color: var(--red); }
 .tcopy { width: 100%; min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 #tour input.txt, #tour select { font-size: 16px; min-width: 0; }
@@ -2420,6 +2421,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<div class="tmo"><input class="txt" data-mf="opp" value="${esc(m.opp)}" placeholder="Opponent" aria-label="Opponent"><input class="txt" data-mf="ot" value="${esc(m.ot)}" placeholder="School" aria-label="Opponent school"></div>` +
       `<div class="tmr"><div class="seg2">${["W", "L"].map((rr) => `<button type="button" class="${rr}" data-ta="res" data-v="${rr}" aria-pressed="${r === rr}">${rr === "W" ? "Won" : "Lost"}</button>`).join("")}</div>` +
       `<div class="types tt">${Object.entries(TTYPES).map(([k, l]) => `<button type="button" data-ta="t" data-v="${k}" aria-pressed="${m.t === k}">${l}</button>`).join("")}</div></div>` +
+      (x && x.items.length ? `<div class="mslog tlog"><em>P1</em>${x.items.map((it) => it.mark ? `<em>${PER[it.mark]}</em>` : it.ch ? `<span class="c">${it.ch === "h" ? "Us" : "Opp"}: ${CHW[it.v]}</span>` : `<span class="${it.p ? it.to : "w"}">${it.s === "a" && !it.p ? "Opp " : ""}${esc(it.lab)}</span>`).join("")}</div>` : "") +
       `<div class="tmf"><input class="txt" data-mf="d" value="${esc(m.d)}" placeholder="Score / time" aria-label="Score or time">` +
       `<button type="button" class="btn" data-ta="recm">${x ? `Score ${x.h}–${x.a}` : "Score / record"}</button>` +
       `<button type="button" class="btn danger-o" data-ta="delm" aria-label="Delete match">${tDelArm === m.id ? "Delete?" : "✕"}</button></div></div>`;
@@ -2703,7 +2705,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:30 AM";
+  const APP_VERSION = "Dec 8, 11:35 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
