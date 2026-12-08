@@ -2056,7 +2056,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Share results in IndianaMat's format: the phone's share sheet (Messages, Mail, IndianaMat's paste box), or copy.
   async function shareText(title, text, label, out) {
     const set = (t) => { if (label) { const o = label.textContent; label.textContent = t; setTimeout(() => { label.textContent = o; }, 1800); } };
-    try { if (navigator.share) { await navigator.share({ title, text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    // Phones get the share sheet (Messages, Mail, Copy). Computers just copy, since their share windows only offer links.
+    const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    if (phone) { try { if (navigator.share) { await navigator.share({ title, text }); return; } } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(text); if (out) out.hidden = true; set("Copied"); return; } catch (e) {}
     if (out) { out.value = text; out.hidden = false; out.focus(); out.select(); set("Select and copy below"); }
   }
@@ -3153,7 +3155,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 56";
+  const APP_VERSION = "Update 57";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
