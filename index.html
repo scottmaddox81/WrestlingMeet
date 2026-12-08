@@ -104,6 +104,20 @@ button, input, select { font: inherit; color: inherit; }
 .cmb { min-height: 48px; font-weight: 600; width: 100%; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
+/* Calls and clock adjust */
+.mscnts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mscnt { display: flex; flex-wrap: wrap; gap: 4px; }
+.mscnt span { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+.mscnt span b { font-weight: 700; color: inherit; }
+.mscnt span.on { color: #fff; border-color: transparent; background: var(--amber); }
+.msadj { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.msadj span { font-size: 12px; color: var(--muted); margin-right: auto; }
+.msadj button { min-height: 36px; min-width: 52px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rcnt { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: #f0a840; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcol.a .rcnt { text-align: right; }
+.radj { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.radj button { min-height: 32px; border-radius: 6px; border: 1px solid #333d37; background: #222a25; color: #f2f5f2; font-size: 12px; font-weight: 600; padding: 0; }
+
 /* Name suggestions */
 .sugg { position: fixed; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
 .sugg button { touch-action: pan-y; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font-size: 15px; }
@@ -398,6 +412,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rstage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .01; pointer-events: none; }
 #recCv { position: relative; z-index: 1; background: #111; display: block; }
 .rlive { position: absolute; z-index: 2; top: 8px; left: 8px; background: #c4262e; color: #fff; font-weight: 700; font-size: 13px; padding: 3px 9px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.rtoast { position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%); width: min(92%, 420px); background: rgba(18,23,20,.92); color: #f2f5f2; border: 1px solid #333d37; border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; }
 .rmsg { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(0,0,0,.85); }
 .rmsg p { margin: 0; max-width: 40ch; color: #c8d0ca; }
 .rdone { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: #121714; }
@@ -688,7 +703,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <button type="button" class="rbtn" id="rPrev" aria-label="Previous weight">‹</button>
     <span class="rwt" id="rWt"></span>
     <button type="button" class="rbtn" id="rNext" aria-label="Next weight">›</button>
-    <button type="button" class="rbtn" id="rClip" title="Add the score to a video you already recorded">Saved video</button>
+    <button type="button" class="rbtn" id="rClip" title="Add the score to a video you already recorded">Clip</button>
+    <button type="button" class="rbtn" id="rFmt" title="Video shape">Auto</button>
     <button type="button" class="rbtn" id="rFlip">Flip</button>
   </div>
   <div class="rbody">
@@ -696,6 +712,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <video id="recVid" playsinline muted autoplay></video>
       <canvas id="recCv" width="1280" height="720"></canvas>
       <span class="rlive" id="rLive" hidden>REC 0:00</span>
+      <span class="rtoast" id="rToast" hidden role="status"></span>
       <div class="rmsg" id="rMsg" hidden><p id="rMsgTxt"></p><button type="button" class="rbtn go" id="rUseFile" style="background:#1d7a3e;border-color:#1d7a3e">Use a saved video instead</button><button type="button" class="rbtn" id="rRetry">Retry</button></div>
       <input type="file" id="rFile" accept="video/*" hidden>
     </div>
@@ -707,6 +724,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
           <button type="button" class="rrec" id="rRec" aria-label="Start recording">Rec</button>
           <button type="button" class="rbtn go" id="rFin" hidden style="background:#1d7a3e;border-color:#1d7a3e">Finish</button>
           <button type="button" class="rbtn" id="rClk" data-ms="clk">Start clock</button>
+          <div class="radj"><button type="button" data-ms="adj" data-d="-1" aria-label="Take 1 second off the clock">−1s</button><button type="button" data-ms="adj" data-d="1" aria-label="Put 1 second back on the clock">+1s</button><button type="button" data-ms="adj" data-d="-10" aria-label="Take 10 seconds off the clock">−10</button><button type="button" data-ms="adj" data-d="10" aria-label="Put 10 seconds back on the clock">+10</button></div>
           <button type="button" class="rbtn" id="rUndo" data-ms="undo">Undo</button>
           <button type="button" class="rbtn" id="rPer" data-ms="per">End P1</button>
         </div>
@@ -733,7 +751,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   };
   const KEY = "dualMeetScorer.v2";
   // Match scoring: each event is a side letter plus a move code, e.g. "hT" = home takedown.
-  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P)|\|[2-7]|c[ha][TBND])$/;
+  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C)|\|[2-7]|c[ha][TBND])$/;
   // Period markers "|2".."|7": regulation 1–3, then sudden victory, two 30-second tiebreakers, ultimate tiebreaker.
   const PER = ["", "P1", "P2", "P3", "SV", "TB1", "TB2", "UTB"];
   const PERNAME = ["", "Period 1", "Period 2", "Period 3", "Sudden victory", "Tiebreaker 1", "Tiebreaker 2", "Ultimate tiebreaker"];
@@ -751,7 +769,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   const EV = { T: ["TD", 3], E: ["Esc", 1], R: ["Rev", 2], N2: ["NF2", 2], N3: ["NF3", 3], N4: ["NF4", 4] };
   // Replay a match log into points, counts and who scored first. Stalling: warning, 1, 1, 2, DQ. Penalties: 1, 1, 2, DQ.
   function tally(log) {
-    const z = () => ({ T: 0, E: 0, R: 0, NF: 0, S: 0, SP: 0, P: 0, PP: 0 });
+    const z = () => ({ T: 0, E: 0, R: 0, NF: 0, S: 0, SP: 0, P: 0, PP: 0, C: 0, CP: 0 });
     const r = { h: 0, a: 0, c: { h: z(), a: z() }, first: "", dq: "", items: [], per: 1, chose: {} };
     (log || []).forEach((e) => {
       if (e[0] === "|") { r.per = Number(e[1]); r.items.push({ mark: r.per }); return; }
@@ -760,6 +778,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       let to = s, p = 0, lab = "";
       if (EV[k]) { p = EV[k][1]; lab = (k[0] === "N" ? "NF" : EV[k][0]) + " +" + p; if (k === "T") c.T++; else if (k === "E") c.E++; else if (k === "R") c.R++; else c.NF += p; }
       else if (k === "S") { c.S++; to = o; p = c.S === 1 ? 0 : c.S <= 3 ? 1 : c.S === 4 ? 2 : 0; if (c.S >= 5) r.dq = s; c.SP += p; lab = c.S === 1 ? "Stall warning" : c.S >= 5 ? "Stall DQ" : "Stall +" + p; }
+      // Caution (false start / incorrect starting position): two cautions, then 1 point to the opponent each time; never a DQ.
+      else if (k === "C") { c.C++; to = o; p = c.C >= 3 ? 1 : 0; c.CP += p; lab = c.C <= 2 ? `Caution ${c.C}` : "Caution +1"; }
       else if (k === "P") { c.P++; to = o; p = c.P <= 2 ? 1 : c.P === 3 ? 2 : 0; if (c.P >= 4) r.dq = s; c.PP += p; lab = c.P >= 4 ? "Penalty DQ" : "Penalty +" + p; }
       r[to] += p;
       if (p && !r.first) r.first = to;
@@ -768,6 +788,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return r;
   }
   function nextStall(n) { return n === 0 ? "warning" : n <= 2 ? "+1 opp" : n === 3 ? "+2 opp" : "DQ"; }
+  // Put time back on (+) or take it off (−) the match clock, running or stopped.
+  function clockAdjust(b, secs) {
+    const x = b.tm.m, lim = PERLEN[tally(b.log).per] * 1000;
+    const used = Math.min(lim, Math.max(0, tv(x) - secs * 1000));
+    x.el = used; if (x.at) x.at = Date.now();
+  }
+  function nextCaut(n) { return n < 2 ? `caution ${n + 1}` : "+1 opp"; }
   function nextPen(n) { return n <= 1 ? "+1 opp" : n === 2 ? "+2 opp" : "DQ"; }
   const LIVE_DOC = "meet/current";
   // NFHS dual-meet tiebreaker criteria, in order. better: which side of the count wins.
@@ -966,7 +993,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (!b.log || !b.log.length) return;
       const t = tally(b.log);
       if (t.first) L.i[t.first === "h" ? 0 : 1]++;
-      ["h", "a"].forEach((s, x) => { const c = t.c[s]; L.j[x] += c.NF; L.k[x] += c.T; L.l[x] += c.R; L.m[x] += c.E; L.n[x] += c.SP; L.o[x] += c.S ? 1 : 0; L.p[x] += c.PP; });
+      ["h", "a"].forEach((s, x) => { const c = t.c[s]; L.j[x] += c.NF; L.k[x] += c.T; L.l[x] += c.R; L.m[x] += c.E; L.n[x] += c.SP; L.o[x] += c.S ? 1 : 0; L.p[x] += c.PP + c.CP; });
     });
     return L;
   }
@@ -980,8 +1007,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const side = (s) => {
       const c = t.c[s];
       const pt = Object.entries(EV).map(([k, v]) => `<button type="button" class="pt" data-ms="${k}" data-s="${s}">${v[0]}<small>+${v[1]}</small></button>`).join("");
-      return `<div class="mscol ${s}">${pt}<button type="button" data-ms="S" data-s="${s}">Stall<small>${nextStall(c.S)}</small></button><button type="button" data-ms="P" data-s="${s}">Penalty<small>${nextPen(c.P)}</small></button><button type="button" class="fall" data-ms="fall" data-s="${s}">Fall</button></div>`;
+      return `<div class="mscol ${s}">${pt}<button type="button" data-ms="S" data-s="${s}">Stall<small>${nextStall(c.S)}</small></button><button type="button" data-ms="P" data-s="${s}">Penalty<small>${nextPen(c.P)}</small></button><button type="button" data-ms="C" data-s="${s}">Caution<small>${nextCaut(c.C)}</small></button><button type="button" class="fall" data-ms="fall" data-s="${s}">Fall</button></div>`;
     };
+    // What each wrestler has been called for so far.
+    const counts = (s) => { const c = t.c[s]; return `<div class="mscnt ${s}">${[["Stall", c.S, c.S === 1 ? "warned" : c.S ? `${c.S} (${c.SP} pt${c.SP === 1 ? "" : "s"} given)` : ""], ["Caution", c.C, c.C ? `${c.C}${c.CP ? ` (${c.CP} pt${c.CP === 1 ? "" : "s"} given)` : ""}` : ""], ["Penalty", c.P, c.P ? `${c.P} (${c.PP} pt${c.PP === 1 ? "" : "s"} given)` : ""]].map(([l, n, txt]) => `<span class="${n ? "on" : ""}">${l} <b>${n ? txt : "0"}</b></span>`).join("")}</div>`; };
     const nm = (s) => esc((s === "h" ? b.h : b.a).trim() || (s === "h" ? homeN : awayN));
     const f = finishOf(t);
     const fin = f ? `Set result: ${esc(f.w === "h" ? homeN : awayN)} ${TYPES[f.t].short}${f.d ? " " + f.d : ""}` : (b.log.length ? "Tied, keep wrestling" : "Set result");
@@ -994,7 +1023,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       : "";
     const tmRow = `<div class="mstime">${["h", "a"].map((s) => `<div>${[["i", "Injury", 90000], ["b", "Blood", 300000]].map(([p, lab, L]) => `<button type="button" data-ms="tm" data-k="${p + s}" aria-pressed="${!!b.tm[p + s].at}">${lab} <span data-clk="${i}:${p + s}"></span><small>of ${fmt(L)}</small></button>`).join("")}</div>`).join("")}</div>`;
     return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
-      clkBtn + chRow +
+      clkBtn + `<div class="msadj"><span>Clock off?</span>${[-10, -1, 1, 10].map((d) => `<button type="button" data-ms="adj" data-d="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)}s</button>`).join("")}</div>` + chRow +
+      `<div class="mscnts">${counts("h")}${counts("a")}</div>` +
       `<div class="mscols">${side("h")}${side("a")}</div>` + tmRow +
       `<div class="mslog">${log}</div>` +
       `<div class="msfoot"><button type="button" class="btn" data-ms="undo"${b.log.length ? "" : " disabled"}>Undo</button>${nextP}<button type="button" class="btn fin" data-ms="fin"${f ? "" : " disabled"}>${fin}</button><button type="button" class="btn" data-ms="rec">Record</button><button type="button" class="btn" data-ms="close">Close</button></div>`;
@@ -1158,6 +1188,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       $("d" + i).value = b.d; openMS.delete(i);
       touched(); update(); return;
     }
+    if (act === "adj") { clockAdjust(b, Number(el.dataset.d)); touched(); update(); return; }
     if (act === "clk") {
       const x = b.tm.m;
       if (x.at) stopT(x);
@@ -1816,7 +1847,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 
   // ---- Video recording: camera frames drawn onto a canvas with a scorebug, and the canvas is recorded. ----
   const REC = { open: false, i: 0, stream: null, facing: "environment", mr: null, chunks: [], blob: null, ext: "mp4", t0: 0, raf: 0, lock: null, dl: null, closeArm: false, file: false, url: "", tmp: null, ac: null, asrc: null, adest: null, tour: null, teams: null, label: "" };
-  const RPAD = [["T", "TD"], ["E", "Esc"], ["R", "Rev"], ["N2", "NF2"], ["N3", "NF3"], ["N4", "NF4"], ["S", "Stall", 1], ["P", "Pen", 1], ["fall", "Fall", 1]];
+  const RPAD = [["T", "TD"], ["E", "Esc"], ["R", "Rev"], ["N2", "NF2"], ["N3", "NF3"], ["N4", "NF4"], ["S", "Stall", 1], ["C", "Caut", 1], ["P", "Pen", 1], ["fall", "Fall", 1]];
   function recBout() { return (REC.file || REC.tour) && REC.tmp ? REC.tmp : meet.bouts[REC.i]; }
   function recTeam(s) { return REC.tour && REC.teams ? REC.teams[s] : s === "h" ? (meet.home.trim() || "Home") : (meet.away.trim() || "Visitor"); }
   function recLabel() { return REC.tour ? REC.label : String(WEIGHTS[meet.division][REC.i]); }
@@ -1846,7 +1877,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Scoring a clip uses a scratch copy of the bout, so the meet sheet isn't counted twice.
   function recTmpAct(el) {
     const b = REC.tmp, act = el.dataset.ms, s = el.dataset.s; if (!b) return;
-    if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
+    if (act === "adj") clockAdjust(b, Number(el.dataset.d));
+    else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
     else if (act === "per") { const t = tally(b.log); if (t.per < 7) { b.log.push("|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else b.log.pop(); }
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
@@ -1854,6 +1886,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     recPaintPad();
   }
   function curBout() { const o = order(); const c = o.find((i) => !done(meet.bouts[i])); return c === undefined ? o[0] : c; }
+  let rToastT = null;
+  function recToast(t, ms) { const el = $("rToast"); el.textContent = t; el.hidden = false; clearTimeout(rToastT); rToastT = setTimeout(() => { el.hidden = true; }, ms || 3500); }
   function recMsg(text) { $("rMsgTxt").textContent = text; $("rMsg").hidden = !text; }
   function recStopCam() {
     if (REC.stream) { REC.stream.getTracks().forEach((t) => t.stop()); REC.stream = null; }
@@ -1893,6 +1927,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const homeT = recTeam("h"), awayT = recTeam("a");
     const u = Math.min(W, H * 1.2) / 100;
     const F = (w, s) => `${w} ${Math.round(s)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    if (H > W) { drawBugTall(ctx, W, H, b, t, TS, homeT, awayT, F); return; }
     const pad = u * 2.5, bh = u * 10, y = H - bh - pad, x0 = pad, w = W - pad * 2;
     const sw = u * 12, cw = u * 17, nw = (w - cw - sw * 2) / 2;
     ctx.textBaseline = "middle";
@@ -1908,7 +1943,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const tx = s === "h" ? bx + u * 1.6 : bx + nw - u * 1.6, mw = nw - u * 3.2;
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
       ctx.font = F(700, u * 4.6); ctx.fillText(fitText(ctx, nm.toUpperCase(), mw), tx, y + bh * 0.38);
-      ctx.globalAlpha = 0.85; ctx.font = F(500, u * 3); ctx.fillText(fitText(ctx, (s === "h" ? homeT : awayT).toUpperCase(), mw), tx, y + bh * 0.76); ctx.globalAlpha = 1;
+      const c = t.c[s], calls = [c.S ? `STALL ${c.S}` : "", c.C ? `CAUT ${c.C}` : "", c.P ? `PEN ${c.P}` : ""].filter(Boolean).join("  ");
+      ctx.globalAlpha = 0.85; ctx.font = F(500, u * 3); ctx.fillText(fitText(ctx, (s === "h" ? homeT : awayT).toUpperCase() + (calls ? "  ·  " + calls : ""), mw), tx, y + bh * 0.76); ctx.globalAlpha = 1;
     };
     const scoreBox = (v, bx, col) => {
       ctx.fillStyle = "#121714"; ctx.fillRect(bx, y, sw, bh);
@@ -1933,14 +1969,52 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     scoreBox(t.a, x, "#f0575e"); x += sw;
     nameBox("a", x);
   }
+  // Portrait video: one row per wrestler, with the clock box on the right.
+  function drawBugTall(ctx, W, H, b, t, TS, homeT, awayT, F) {
+    const u = W / 100, pad = u * 3, rh = u * 11, w = W - pad * 2, y0 = H - pad - rh * 2;
+    const sw = u * 15, cw = u * 22, nw = w - sw - cw;
+    ctx.textBaseline = "middle";
+    if (!REC.file && !REC.tour) {
+      ctx.font = F(600, u * 4.2);
+      const tag = `${homeT.toUpperCase()} ${TS.Hf}  ·  ${TS.Af} ${awayT.toUpperCase()}`;
+      ctx.fillStyle = "rgba(18,23,20,.85)"; ctx.fillRect(pad, y0 - u * 6.6, Math.min(w, ctx.measureText(tag).width + u * 3), u * 6);
+      ctx.fillStyle = "#f2f5f2"; ctx.textAlign = "left"; ctx.fillText(fitText(ctx, tag, w - u * 3), pad + u * 1.5, y0 - u * 3.6);
+    }
+    ["h", "a"].forEach((s, k) => {
+      const y = y0 + rh * k, c = t.c[s];
+      ctx.fillStyle = s === "h" ? "#1d7a3e" : "#c4262e"; ctx.fillRect(pad, y, nw, rh);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+      ctx.font = F(700, u * 5.4); ctx.fillText(fitText(ctx, (b[s].trim() || (s === "h" ? homeT : awayT)).toUpperCase(), nw - u * 3), pad + u * 1.6, y + rh * 0.36);
+      const calls = [c.S ? `STALL ${c.S}` : "", c.C ? `CAUT ${c.C}` : "", c.P ? `PEN ${c.P}` : ""].filter(Boolean).join("  ");
+      ctx.globalAlpha = 0.85; ctx.font = F(500, u * 3.6); ctx.fillText(fitText(ctx, (s === "h" ? homeT : awayT).toUpperCase() + (calls ? "  ·  " + calls : ""), nw - u * 3), pad + u * 1.6, y + rh * 0.76); ctx.globalAlpha = 1;
+      ctx.fillStyle = "#121714"; ctx.fillRect(pad + nw, y, sw, rh);
+      ctx.fillStyle = s === "h" ? "#4cc274" : "#f0575e"; ctx.font = F(700, u * 8.5); ctx.textAlign = "center"; ctx.fillText(String(t[s]), pad + nw + sw / 2, y + rh * 0.55);
+    });
+    const cx = pad + nw + sw;
+    ctx.fillStyle = "#000"; ctx.fillRect(cx, y0, cw, rh * 2);
+    ctx.textAlign = "center"; ctx.fillStyle = "#8f9c94"; ctx.font = F(600, u * 4);
+    ctx.fillText(fitText(ctx, recLabel(), cw - u * 2), cx + cw / 2, y0 + rh * 0.4);
+    ctx.fillText(PER[t.per], cx + cw / 2, y0 + rh * 0.85);
+    if (done(b)) {
+      const r = b.w === "dff" ? "DFF" : TYPES[b.t].short.toUpperCase() + (b.d.trim() ? " " + b.d.trim() : "");
+      ctx.fillStyle = b.w === "h" ? "#4cc274" : b.w === "a" ? "#f0575e" : "#f2f5f2";
+      ctx.font = F(700, u * 5.4); ctx.fillText(fitText(ctx, r, cw - u * 2), cx + cw / 2, y0 + rh * 1.45);
+    } else {
+      const lim = PERLEN[t.per] * 1000;
+      ctx.fillStyle = b.tm.m.at ? "#f2f5f2" : "#f0a840";
+      ctx.font = F(700, u * 8); ctx.fillText(fmt(lim - Math.min(tv(b.tm.m), lim), true), cx + cw / 2, y0 + rh * 1.45);
+    }
+  }
   function recDraw() {
     REC.raf = requestAnimationFrame(recDraw);
     const cv = $("recCv"), ctx = cv.getContext("2d"), vid = $("recVid");
     const vw = vid.videoWidth, vh = vid.videoHeight;
-    if (!REC.mr && vw && vh) {
-      const k = Math.min(1, 1280 / Math.max(vw, vh));
-      const W = Math.round(vw * k / 2) * 2, H = Math.round(vh * k / 2) * 2;
-      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    // Video shape: Auto follows the camera (turn the phone sideways for landscape); Wide/Tall force it.
+    if (!REC.mr) {
+      let W = 0, H = 0;
+      if (REC.fmt === "wide") { W = 1280; H = 720; } else if (REC.fmt === "tall") { W = 720; H = 1280; }
+      else if (vw && vh) { const k = Math.min(1, 1280 / Math.max(vw, vh)); W = Math.round(vw * k / 2) * 2; H = Math.round(vh * k / 2) * 2; }
+      if (W && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; }
     }
     const W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -2087,7 +2161,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (document.visibilityState !== "visible" || !REC.leftApp) return;
     REC.leftApp = false;
     if (REC.mr && REC.mr.state === "inactive") recFinalize(REC.mr);
-    else if (REC.mr) { recUI(); recMsg("Recording paused while you were out of the app. Tap the red button to keep going, or Finish."); setTimeout(() => recMsg(""), 5000); }
+    else if (REC.mr) { recUI(); recToast("Recording paused while you were out of the app. Tap the red button to keep going, or Finish.", 6000); }
   });
   // An unsaved recording from before (app closed, phone locked, crash): offer it back.
   async function recCheckRecover() {
@@ -2142,7 +2216,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rLive").classList.toggle("paused", on && REC.paused);
     r.hidden = !!REC.blob || !!REC.finalizing; r.disabled = !REC.stream && !REC.file && !on;
     $("rFlip").textContent = REC.file ? "Camera" : "Flip";
-    $("rClip").disabled = on; $("rClip").hidden = !!REC.file;
+    $("rClip").disabled = on; $("rClip").hidden = !!REC.file; $("rFmt").disabled = on;
     $("rLive").hidden = !on;
     $("rDone").hidden = !REC.blob && !REC.finalizing;
     $("rSave").hidden = $("rDiscard").hidden = !!REC.finalizing;
@@ -2157,7 +2231,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     ["h", "a"].forEach((s) => {
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
       const ch = !REC.file && !REC.tour && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
-      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span>` +
+      const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
+      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span><span class="rcnt">${tags || "No calls"}</span>` +
         RPAD.map(([k, l, sub]) => `<button type="button" data-ms="${k}" data-s="${s}"${sub ? ' class="sub"' : ""}>${l}</button>`).join("");
     });
     const ck = b.tm.m, lim = PERLEN[t.per] * 1000, v = tv(ck), clk = $("rClk");
@@ -2195,6 +2270,19 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("rFlip").addEventListener("click", () => { if (REC.mr) return; if (!REC.file) REC.facing = REC.facing === "environment" ? "user" : "environment"; recCam(); });
   $("rUseFile").addEventListener("click", () => $("rFile").click());
   $("rClip").addEventListener("click", () => { if (!REC.mr) $("rFile").click(); });
+  const FMT_KEY = "dualMeetScorer.videoShape", FMTS = { auto: "Auto", wide: "Wide", tall: "Tall" };
+  try { const f = localStorage.getItem(FMT_KEY); if (f in FMTS) REC.fmt = f; } catch (e) {}
+  if (!REC.fmt) REC.fmt = "auto";
+  $("rFmt").textContent = FMTS[REC.fmt];
+  $("rFmt").addEventListener("click", () => {
+    if (REC.mr) return;
+    REC.fmt = REC.fmt === "auto" ? "wide" : REC.fmt === "wide" ? "tall" : "auto";
+    $("rFmt").textContent = FMTS[REC.fmt];
+    try { localStorage.setItem(FMT_KEY, REC.fmt); } catch (e) {}
+    recToast(REC.fmt === "auto" ? "Auto: the video takes the camera's shape. Turn the phone sideways before recording for landscape." : REC.fmt === "wide" ? "Wide (landscape 16:9). Hold the phone sideways for the full picture." : "Tall (portrait 9:16).");
+  });
+  // Turning the phone between recordings: get the camera in the new direction.
+  window.addEventListener("orientationchange", () => { if (REC.open && !REC.mr && !REC.file && REC.stream) setTimeout(recCam, 400); });
   $("rFile").addEventListener("change", () => {
     const inp = $("rFile"), f = inp.files && inp.files[0]; inp.value = "";
     if (!f) return;
@@ -2436,7 +2524,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 9:05 PM";
+  const APP_VERSION = "Dec 7, 10:25 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
