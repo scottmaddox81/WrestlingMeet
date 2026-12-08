@@ -2537,6 +2537,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       else if (m = P.match(/(?:TB|tie ?breaker)\s*-?\s*(\d)?/i)) go(m[1] === "2" ? 6 : 5);
       if (!side) continue;
       const s = side === sd ? "h" : "a";
+      // A choice can also show up inside a period ("Bottom (0:00)").
+      if (/^(top|bottom|neutral|defer)\b/i.test(nm) && !(Number(pts) > 0)) { log.push("c" + s + nm.trim()[0].toUpperCase()); continue; }
       want[s] += Number(pts) || 0;
       let k = "";
       if (/take ?down/i.test(nm)) k = "T";
@@ -2554,6 +2556,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         if (!pick) return [];
         call(o, pick); continue;
       }
+      // Anything else worth no points (blood or injury time, notes) is skipped; unknown points stop the import of this match's scoring.
+      if (!k && !(Number(pts) > 0)) continue;
       if (!k || !LOGRE.test(s + k)) return [];
       // A stall, caution or penalty is called on the wrestler; with points the site lists it on the side that gets them.
       if (["S", "C", "P"].includes(k)) call(Number(pts) > 0 ? o : s, k);
@@ -2716,7 +2720,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:45 AM";
+  const APP_VERSION = "Dec 8, 11:50 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
