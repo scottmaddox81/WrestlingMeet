@@ -545,6 +545,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 /* Video recorder: full-screen camera with a live scorebug burned into the recording */
 #rec { position: fixed; inset: 0; z-index: 50; background: #000; color: #f2f5f2; display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 #rec button { touch-action: manipulation; font: inherit; cursor: pointer; }
+.rchoice { padding: 8px 10px 4px; display: flex; flex-direction: column; gap: 6px; background: #1b2a1f; border-top: 1px solid #2c4a35; }
+.rch-l { font-size: 13px; font-weight: 700; color: #f0a840; text-transform: uppercase; letter-spacing: .06em; text-align: center; }
+.rch { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.rch span { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rch.h span { color: #6fdc94; } .rch.a span { color: #ff8a8f; }
+.rch button { min-height: 40px; border-radius: 10px; border: 1px solid #3a4a40; background: #24302a; color: #f2f5f2; font-weight: 600; font-size: 14px; }
+#rClk.next { background: #1d7a3e; border-color: #1d7a3e; color: #fff; }
 #rec.boardmode #recVid, #rec.boardmode #recCv, #rec.boardmode #rRec, #rec.boardmode #rFin, #rec.boardmode #rLive, #rec.boardmode #rMsg, #rec.boardmode .rvid, #rec.boardmode #rDone { display: none !important; }
 .rboard { container-type: size; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding: 10px 12px; background: radial-gradient(120% 90% at 50% 0%, #17301f 0%, #050806 70%); }
 .rb-team { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-family: var(--display); text-transform: uppercase; font-size: clamp(16px, 3.4cqw, 28px); color: #c8d0ca; }
@@ -910,6 +917,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     </div>
     <div>
       <div class="rdone" id="rDone" hidden><span id="rDoneTxt"></span><button type="button" class="rbtn go" id="rSave">Save video</button><button type="button" class="rbtn" id="rDiscard">Discard</button></div>
+      <div class="rchoice" id="rChoice" hidden></div>
       <div class="rpad">
         <div class="rcol h" id="rH"></div>
         <div class="rmid">
@@ -2212,6 +2220,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
     else if (act === "per") { const t = tally(b.log); if (t.per < 7) { b.log.push("|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else b.log.pop(); }
+    else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v]) b.log.push("c" + s + v); }
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
     else if (s === "h" || s === "a") b.log.push(s + act);
     recPaintPad();
@@ -2343,7 +2352,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
       return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
-      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per">${done(b) ? "Final" : PER[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
+      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per">${done(b) ? "Final" : PER[t.per]}${(() => { const c = [...t.items].reverse().find((x) => x.ch); return !done(b) && t.per > 1 && c ? ` · ${esc((b[c.ch].trim() || recTeam(c.ch)).split(" ").slice(-1)[0])} ${CHW[c.v]}` : ""; })()}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
@@ -2581,8 +2590,20 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
     });
     const ck = b.tm.m, lim = PERLEN[t.per] * 1000, v = tv(ck), clk = $("rClk");
-    clk.textContent = ck.at ? "Stop clock" : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
-    clk.disabled = !ck.at && v >= lim; clk.classList.toggle("run", !!ck.at);
+    // When the period's time is up, the clock button moves on to the next period.
+    const over = !ck.at && v >= lim && !done(b) && t.per < 7;
+    clk.dataset.ms = over ? "per" : "clk";
+    clk.textContent = ck.at ? "Stop clock" : over ? `Start ${PER[t.per + 1]}` : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
+    clk.disabled = !ck.at && v >= lim && !over; clk.classList.toggle("run", !!ck.at); clk.classList.toggle("next", over);
+    // Choice of position at the start of periods 2 and 3.
+    const chEl = $("rChoice"), needCh = (t.per === 2 || t.per === 3) && !t.chose[t.per] && !done(b);
+    chEl.hidden = !needCh;
+    if (needCh) {
+      const has = t.per === 2 && !REC.file && !REC.tour ? choiceSide(REC.i) : "";
+      const nm2 = (s) => b[s].trim() || recTeam(s);
+      chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
+        ["h", "a"].map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
+    }
     $("rUndo").disabled = !b.log.length;
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
     const o = order(), k = o.indexOf(REC.i);
@@ -3201,7 +3222,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 63";
+  const APP_VERSION = "Update 64";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
