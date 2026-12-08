@@ -1257,7 +1257,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
-      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${(() => { const hs = choiceHolder(b, t.per, choiceSide(i)); return hs ? ` · ${esc(nm(hs))} has it` : ""; })()}</span>${["h", "a"].map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
+      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${(() => { const hs = choiceHolder(b, t.per, choiceSide(i)); return hs ? ` · ${esc(nm(hs))} has it` : ""; })()}</span>${(choiceHolder(b, t.per, choiceSide(i)) ? [choiceHolder(b, t.per, choiceSide(i))] : ["h", "a"]).map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
       : "";
     const tmRow = `<div class="mstime">${["h", "a"].map((s) => `<div>${[["i", "Injury", 90000], ["b", "Blood", 300000]].map(([p, lab, L]) => `<button type="button" data-ms="tm" data-k="${p + s}" aria-pressed="${!!b.tm[p + s].at}">${lab} <span data-clk="${i}:${p + s}"></span><small>of ${fmt(L)}</small></button>`).join("")}</div>`).join("")}</div>`;
     return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
@@ -2661,7 +2661,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
       const nm2 = (s) => b[s].trim() || recTeam(s);
       chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
-        ["h", "a"].map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
+        (has ? [has] : ["h", "a"]).map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
     }
     $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
@@ -3285,7 +3285,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 70";
+  const APP_VERSION = "Update 71";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
