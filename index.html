@@ -1001,6 +1001,16 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return r;
   }
   // Each scoring entry also keeps the time left on the period clock when it was scored (b.lt, same order as b.log).
+  // Who has the choice: P2 from the disk flip (or the other wrestler once it's deferred);
+  // P3 goes to the wrestler who didn't make the P2 choice.
+  function choiceHolder(b, per, p2side) {
+    let p = 1, p2 = "", def = "";
+    b.log.forEach((e) => { if (e[0] === "|") p = Number(e[1]); else if (e[0] === "c") { if (p === 2 && e[2] !== "D") p2 = e[1]; if (p === per && e[2] === "D") def = e[1]; } });
+    if (def) return def === "h" ? "a" : "h";
+    if (per === 2) return p2side || "";
+    if (per === 3) return p2 ? (p2 === "h" ? "a" : "h") : p2side ? (p2side === "h" ? "a" : "h") : "";
+    return "";
+  }
   function clockLeft(b) { const lim = PERLEN[tally(b.log).per] * 1000; return Math.max(0, Math.ceil((lim - tv(b.tm.m)) / 1000)); }
   function logPush(b, e) {
     const t = e[0] === "|" ? null : clockLeft(b);
@@ -1247,7 +1257,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
-      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${t.per === 2 && choiceSide(i) ? ` · ${esc(nm(choiceSide(i)))} has it` : ""}</span>${["h", "a"].map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
+      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${(() => { const hs = choiceHolder(b, t.per, choiceSide(i)); return hs ? ` · ${esc(nm(hs))} has it` : ""; })()}</span>${["h", "a"].map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
       : "";
     const tmRow = `<div class="mstime">${["h", "a"].map((s) => `<div>${[["i", "Injury", 90000], ["b", "Blood", 300000]].map(([p, lab, L]) => `<button type="button" data-ms="tm" data-k="${p + s}" aria-pressed="${!!b.tm[p + s].at}">${lab} <span data-clk="${i}:${p + s}"></span><small>of ${fmt(L)}</small></button>`).join("")}</div>`).join("")}</div>`;
     return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
@@ -2394,7 +2404,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
       return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
-      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><span class="rb-chs">${(() => { const c = [...t.items].reverse().find((x) => x.ch); return !done(b) && t.per > 1 && c ? `${esc((b[c.ch].trim() || recTeam(c.ch)).split(" ").slice(-1)[0])} chose ${CHW[c.v]}` : "&nbsp;"; })()}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
+      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
@@ -2641,7 +2651,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const chEl = $("rChoice"), needCh = (t.per === 2 || t.per === 3) && !t.chose[t.per] && !done(b);
     chEl.hidden = !needCh;
     if (needCh) {
-      const has = t.per === 2 && !REC.file && !REC.tour ? choiceSide(REC.i) : "";
+      const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
       const nm2 = (s) => b[s].trim() || recTeam(s);
       chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
         ["h", "a"].map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
@@ -3267,7 +3277,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 68";
+  const APP_VERSION = "Update 69";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
