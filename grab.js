@@ -1,0 +1,122 @@
+(async()=>{
+const V=6,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
+const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
+const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
+say("<b>Grab results</b><br>Reading brackets…");
+const RES=s=>{s=C(s);let m;
+if(!s)return null;
+if(/^DFF|^NC\b/i.test(s))return{t:"",d:""};
+if(m=s.match(/^TF\s*(.*)$/i))return{t:"TF",d:C(m[1].replace(/[()]/g," "))};
+if(m=s.match(/^MD\s*(.*)$/i))return{t:"MD",d:C(m[1])};
+if(m=s.match(/^(?:F|Fall|PIN)\b\s*(.*)$/i))return{t:"FALL",d:C(m[1])};
+if(/^M?FF|^FOR/i.test(s))return{t:"FORF",d:""};
+if(m=s.match(/^(?:INJ|DEF|Inj\.?)\b\s*(.*)$/i))return{t:"DEF",d:C(m[1])};
+if(m=s.match(/^DQ\b\s*(.*)$/i))return{t:"DQ",d:C(m[1])};
+if(/^BYE/i.test(s))return{t:"BYE",d:""};
+if(m=s.match(/^(Dec|SV-?\d*|TB-?\d*|UTB|OT)\b\s*(.*)$/i))return{t:"DEC",d:C((/^dec/i.test(m[1])?"":m[1]+" ")+m[2])};
+return{t:"DEC",d:s}};
+const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;const m=s.match(/^(\d+)(ST|ND|RD|TH)$/);return m?+m[1]:0};
+const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
+const getDoc=async u=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw 0;return r.text()};
+let D;
+const isU=/usabracketing\.com$/.test(H)||!!document.querySelector("select[name=weight],table[cellpadding='0']"),isF=!isU&&(/flowrestling|floarena/.test(H)||!!self.__next_f||document.documentElement.dataset.vertical==="flowrestling");
+if(isU){
+/* USA Bracketing: each weight's bracket is a grid table. Names sit on lines, results sit just under the winner's line, bout numbers sit beside each bracket box. */
+const parse=(doc,label)=>{
+const ppl={};
+const parts=td=>{const a=[""];const walk=n=>{n.childNodes.forEach(c=>{if(c.nodeType===3)a[a.length-1]+=c.nodeValue;else if(c.nodeName==="BR")a.push("");else walk(c)})};walk(td);return a.map(C).filter(Boolean)};
+const grids=[...doc.querySelectorAll("table")].filter(t=>t.getAttribute("cellpadding")==="0"&&!t.parentElement.closest("table[cellpadding='0']"));
+const bouts=[];let maxPl=0;
+grids.forEach((g,gi)=>{
+const occ=new Set(),L={},R={},P={},N=[];
+[...g.rows].forEach((tr,r)=>{let c=0;[...tr.cells].forEach(td=>{while(occ.has(r+","+c))c++;const rs=td.rowSpan||1,cs=td.colSpan||1;for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)occ.add((r+i)+","+(c+j));
+let ent="";td.querySelectorAll("table td").forEach(x=>{const al=x.getAttribute("align"),va=x.getAttribute("valign"),p=parts(x);if(!p.length)return;const sp=x.querySelector("span[class^='my-']"),id=sp?sp.className.replace(/^my-/,"").split(" ")[0]:"";const col=c+cs-1;
+if(va!=="center"&&al!=="right"&&!id&&ent&&!/^(bye|_|loser of)/i.test(p[0])&&!plNum(p[0])&&!/^(F|Fall|TF|MD|Dec|SV|TB|UTB|OT|M?FF|DFF|Inj|DEF|DQ|NC)\b/i.test(p[0])&&!/^\d+$/.test(p[0])&&ppl[ent]&&!ppl[ent].t){ppl[ent].t=p[0];return}
+if(va==="bottom"&&al!=="right"){const e={p,id};if(id&&!/,/.test(p[0])){ent=id;let t="",n=p[0].replace(/^\(\d+\)\s*/,"");const tm=n.match(/\s*\(([^()]*[A-Za-z][^()]*)\)\s*$/);if(tm&&!/^\d+-\d+$/.test(tm[1])){t=tm[1];n=n.slice(0,tm.index)}else if(p[1]&&!/^[A-Z0-9 .&'-]{2,6}$/.test(p[1]))t=p[1];
+{const rc=n.search(/\s*\(\d+-\d+\)/);n=rc>=0?n.slice(0,rc):n.replace(/\s+(Fr|So|Jr|Sr)\.$/,"");if(!ppl[id]||!ppl[id].t)ppl[id]={n:C(n),t:C(t)}}}L[col+"|"+(r+rs)]=e}
+else if(va==="top"&&al==="center"){const k=plNum(p[0]);if(k){P[col+"|"+r]=k;maxPl=Math.max(maxPl,k)}else R[col+"|"+r]=p.join(" ")}
+else if(al==="right"&&/^(\d+|_)$/.test(p[0])){const oc=x.querySelector("[onclick*=boutClicked]"),bm=oc&&oc.getAttribute("onclick").match(/boutClicked\('([^']+)'/);N.push({n:p[0],r,c,rs,cs,bid:bm?bm[1]:""})}});c+=cs})});
+N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(!A||!B)return;let W=null,wy=0;for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[(col+1)+"|"+y]){W=L[(col+1)+"|"+y];wy=y;break}
+bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[(col+1)+"|"+wy]||W.p[2]||""):"",pl:W?P[(col+1)+"|"+wy]||0:0})})});
+const who=e=>{if(!e)return{n:"",t:""};if(e.id&&ppl[e.id])return /forfeit/i.test(ppl[e.id].n)?{n:"Forfeit",t:ppl[e.id].t}:ppl[e.id];let s=e.p[0].replace(/^\(\d+\)\s*/,"");const k=s.lastIndexOf(",");if(k>0)s=s.slice(0,k);return{n:/forfeit/i.test(s)?"Forfeit":C(s),t:""}};
+const same=(x,y)=>x&&y&&(x.id&&y.id?x.id===y.id:C(x.p[0]).split(",")[0]===C(y.p[0]).split(",")[0]);
+const isBye=e=>!!e&&/^bye$/i.test(C(e.p[0]));const out=bouts.map(b=>{const a=who(b.A),c=who(b.B);if(isBye(b.A)!==isBye(b.B)&&b.W){const me=isBye(b.A)?b.B:b.A,x=who(me);return{n:"",br:b.g?"cons":"champ",a:x.n,at:x.t,b:"",bt:"",win:"a",t:"BYE",d:"",pl:0,k:0,next:1}}if(isBye(b.A)||isBye(b.B)||b.n==="_")return{win:""};const win=!b.W||/forfeit/i.test(who(b.W).n)?"":same(b.W,b.A)?"a":same(b.W,b.B)?"b":"";const r=RES(b.res)||{t:"",d:""};return{n:b.n,bid:b.bid,br:b.pl?"place":b.g?"cons":"champ",a:a.n,at:a.t,b:c.n,bt:c.t,win,t:r.t,d:r.d,pl:b.pl,k:+b.n}}).filter(b=>b.win);
+out.forEach(b=>{if(b.next){const nx=out.filter(o=>!o.next&&(o.a===b.a||o.b===b.a)&&o.br===b.br).sort((x,y)=>x.k-y.k)[0];b.k=nx?nx.k-.5:0;delete b.next}});
+return{w:label,bouts:out,maxPl}};
+const sel=document.querySelector("select[name=weight]");const opts=sel?[...sel.options].filter(o=>o.value):[];const cur=opts.find(o=>o.selected);const div=cur?C(cur.text).split(" - ")[0]:"";
+const list=opts.filter(o=>!div||C(o.text).split(" - ")[0]===div).map(o=>({u:o.value,label:C(o.text).split(" - ").pop()}));
+if(!list.length)list.push({u:location.href,label:C(document.title).split(" - ").pop()});
+const docs=await pool(list,async x=>x.u===location.href||(cur&&x.u===cur.value)?document:new DOMParser().parseFromString(await getDoc(x.u),"text/html"),4);
+const ws=list.map((x,i)=>docs[i]?parse(docs[i],x.label):null);
+const ev=document.querySelector("h1 a");
+const ALL=ws.filter(Boolean);let team="";try{team=localStorage.getItem("grabResultsTeam")||""}catch(e){}
+team=prompt("Grab results: get the move-by-move scoring for which team's matches? (as the bracket spells it; leave blank to skip)",team||"Westfield");team=C(team);try{localStorage.setItem("grabResultsTeam",team)}catch(e){}
+if(team){const T=team.toLowerCase(),todo=[];ALL.forEach(w=>w.bouts.forEach(b=>{if(b.bid&&b.t!=="FORF"&&(C(b.at).toLowerCase()===T||C(b.bt).toLowerCase()===T))todo.push(b)}));
+const tok=(document.querySelector("meta[name=csrf-token]")||{}).content||"";
+const post=id=>window.jQuery&&jQuery.post?new Promise((ok,no)=>jQuery.post("/api/dashboard/score_summary",{bout_id:id}).done(ok).fail(no)):fetch("/api/dashboard/score_summary",{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded","X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest"},body:"bout_id="+encodeURIComponent(id)}).then(r=>r.json());
+let got=0;await pool(todo,async b=>{const j=await post(b.bid);if(!j||j.status!=="success"||!Array.isArray(j.scores)||!j.bout)return;
+const w1=j.bout.wrestler1||{},ln=C(w1.last_name).toLowerCase(),fn=C(w1.first_name).toLowerCase();const hasA=n=>{n=C(n).toLowerCase();return !!ln&&n.endsWith(ln)&&(!fn||n.startsWith(fn[0]))};
+const s1=hasA(b.a)?"a":hasA(b.b)?"b":"";if(!s1)return;const s2=s1==="a"?"b":"a";
+b.x=j.scores.map(e=>{const q=[C(e.period&&e.period.name),e.clock_seconds==null?null:+e.clock_seconds];const r=[];if(e.score1&&e.score1.id!=null)r.push(q.concat([s1,C(e.score1.name),+e.score1.points||0]));if(e.score2&&e.score2.id!=null)r.push(q.concat([s2,C(e.score2.name),+e.score2.points||0]));if(e.comment!=null)r.push(q.concat(["",C(e.comment),0]));return r}).flat();got++},4,"Getting scoring");
+say("<b>Grab results</b><br>Scoring for "+got+" of "+todo.length+" "+team+" matches.")}
+D={v:V,kind:"bracketResults",site:"USA Bracketing",source:location.href,event:C(ev?ev.textContent:document.title.split(" - ")[0]),date:"",division:div,places:Math.max(0,...ws.filter(Boolean).map(w=>w.maxPl)),weights:ws.filter(Boolean).map(w=>({w:w.w,bouts:w.bouts})),missed:ws.filter(w=>!w).length};
+}else if(isF){
+/* FloWrestling/FloArena: each bracket page carries its bouts as data inside the page. */
+const flight=html=>{const a=[];const re=/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;let m;while(m=re.exec(html)){try{a.push(JSON.parse(m[1]))}catch(e){}}return a.join("")};
+const grab=(t,key)=>{const i=t.indexOf('"'+key+'":');if(i<0)return null;let j=t.indexOf(":",i)+1;const o=t[j];const cl=o==="["?"]":"}";let d=0,s=false;for(let k=j;k<t.length;k++){const ch=t[k];if(s){if(ch==="\\")k++;else if(ch==='"')s=false;continue}if(ch==='"')s=true;else if(ch===o)d++;else if(ch===cl){d--;if(!d){try{return JSON.parse(t.slice(j,k+1))}catch(e){return null}}}}return null};
+/* Flo switches pages without reloading, so the page's own data can still be the first event you opened. Read the current address fresh. */
+let curT="";try{curT=flight(await getDoc(location.href))}catch(e){}
+if(!/"bouts":\[/.test(curT))curT=(self.__next_f||[]).filter(x=>x&&x[0]===1).map(x=>x[1]).join("")||flight(document.documentElement.outerHTML);
+const selId=new URLSearchParams(location.search).get("bracket")||((curT.match(/"selectedBracketId":"([^"]+)"/)||[])[1]);
+const opts=grab(curT,"bracketOptions")||{};let list=[],divName="";
+const divs=grab(curT,"divisions");
+Object.entries(opts).forEach(([dv,arr])=>{if(Array.isArray(arr)&&arr.some(o=>o.bracketId===selId)){list=arr.filter(o=>!o.isDisabled);try{const all=Object.values(divs.divisionContent.divisions).flat();const f=all.find(x=>x.divisionId===dv);divName=f?f.text:""}catch(e){}}});
+if(!list.length&&selId)list=[{bracketId:selId,text:(curT.match(/"bracketName":"([^"]+)"/)||[])[1]||""}];
+const base=location.origin+location.pathname;
+const texts=await pool(list,async o=>o.bracketId===selId?curT:flight(await getDoc(base+"?bracket="+encodeURIComponent(o.bracketId))),4);
+let maxPl=0;
+const ws=list.map((o,i)=>{const t=texts[i];if(!t)return null;const bouts=grab(t,"bouts");if(!Array.isArray(bouts))return null;
+const by={};bouts.forEach(b=>by[b.id]=b);const cons=new Set();bouts.forEach(b=>{if(b.loserTo)cons.add(b.loserTo)});let ch=true;while(ch){ch=false;bouts.forEach(b=>{if(cons.has(b.id)&&b.winnerTo&&!cons.has(b.winnerTo)){cons.add(b.winnerTo);ch=true}})}
+/* Bout numbers jump around between days, so order a wrestler's matches by round: a bout comes after every bout that feeds it. */const feed={};bouts.forEach(b=>[b.winnerTo,b.loserTo].forEach(t=>{if(t)(feed[t]=feed[t]||[]).push(b.id)}));const dm={};const dep=b=>{if(dm[b.id]!=null)return dm[b.id];dm[b.id]=0;let d=0;(feed[b.id]||[]).forEach(i=>{if(by[i])d=Math.max(d,dep(by[i])+1)});return dm[b.id]=d};
+const out=[];bouts.forEach(b=>{const T=b.top,B=b.bottom;if(!T&&!B)return;const pl=parseInt(b.placementLabel)||0;if(pl)maxPl=Math.max(maxPl,pl);
+const br=pl?"place":cons.has(b.id)?"cons":"champ";const k=dep(b)*1e5+(+b.matchNumber||0);
+if(!T||!B){const x=T||B;if(b.state==="bye"||/BYE/i.test(b.winType||""))out.push({n:"",br,a:C(x.name||x.displayName),at:C(x.team),b:"",bt:"",win:"a",t:"BYE",d:"",pl:0,k});return}
+if(!(T.winner||B.winner))return;const W=T.winner?T:B,Lz=T.winner?B:T;const wt=String(b.winType||"").toUpperCase();
+const r=RES(wt==="F"?"F":wt)||{t:"DEC",d:""};const ck=b.clock||{};let d="";
+if(["DEC","MD","TF"].includes(r.t)&&(W.score||Lz.score))d=W.score+"-"+Lz.score;
+if((r.t==="FALL"||r.t==="TF")&&ck.time)d=C(d+" "+ck.time);
+if(r.t==="DEC"&&/^(SV|TB|UTB|OT)/i.test(ck.period||""))d=C(d+" "+ck.period);
+if(!r.t)return;out.push({id:b.id,n:C(b.matchNumber),br,a:C(T.name||T.displayName),at:C(T.team),b:C(B.name||B.displayName),bt:C(B.team),win:T.winner?"a":"b",t:r.t,d,pl,k})});
+return{w:C(o.text),bouts:out}});
+/* Move-by-move scoring: Flo loads it when a match is opened. Watch for that once (you tap a match), then ask the same way for each of your matches. */
+let who="";try{who=localStorage.getItem("grabResultsWho")||""}catch(e){}
+who=C(prompt("Grab results: also get the move-by-move scoring? Type your team as this bracket spells it, or wrestlers' names separated by commas. Leave blank to skip.",who||"Westfield"));try{localStorage.setItem("grabResultsWho",who)}catch(e){}
+if(who){const keys=who.toLowerCase().split(/\s*,\s*/).filter(Boolean),todo=[];ws.forEach(w=>w&&w.bouts.forEach(b=>{if(b.id&&b.t!=="BYE"&&b.t!=="FORF"&&[b.a,b.at,b.b,b.bt].some(v=>keys.includes(C(v).toLowerCase())))todo.push(b)}));
+const rsc=t=>{for(const line of String(t).split("\n")){const i=line.indexOf(":");if(i<0)continue;try{const j=JSON.parse(line.slice(i+1));if(j&&j.bout&&Array.isArray(j.transcript))return j}catch(e){}}return null};
+if(todo.length){const of=window.fetch;let done;const got=new Promise(r=>done=r);
+window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(h["next-action"]&&typeof o.body==="string")pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)done({url:typeof u==="string"?u:u.url,h,body:o.body,j})},()=>{}),()=>{})}catch(e){}return pr};
+say("<b>Grab results</b><br>Found "+todo.length+" matches for "+who+". <b>Now tap any finished match on the bracket</b> so its scoring opens, and the rest will follow.<br><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grS'>Skip scoring</button>");box.style.top="auto";box.style.bottom="10px";
+const cap=await Promise.race([got,new Promise(r=>box.querySelector("#grS").onclick=()=>r(null))]);window.fetch=of;box.style.top="10px";box.style.bottom="auto";
+if(cap){const cid=cap.j.bout.id,cnum=String(cap.j.bout.boutNumber||"");let ok=0;
+await pool(todo,async b=>{let body=cap.body;if(cid&&body.includes(cid))body=body.split(cid).join(b.id);else if(cnum&&body.includes('"'+cnum+'"'))body=body.split('"'+cnum+'"').join('"'+b.n+'"');else return;
+const r=await of(cap.url,{method:"POST",credentials:"include",headers:cap.h,body});const j=rsc(await r.text());if(!j||!j.bout||(j.bout.id&&j.bout.id!==b.id))return;
+const tn=C(((j.topAthlete||{}).firstName||"")+" "+((j.topAthlete||{}).lastName||"")).toLowerCase(),top=tn&&tn===C(b.b).toLowerCase()?"b":"a",bot=top==="a"?"b":"a";
+const x=[];j.transcript.forEach(e=>{[[e.topEventParticipantEntry,top],[e.bottomEventParticipantEntry,bot]].forEach(([en,sd])=>{if(!en||en.isNotice)return;const id=String(en.entryTypeId||"");let nm=C(en.entryTypeName);const nf=id.match(/near-?fall-(\d)/i);if(nf)nm="Nearfall "+nf[1];
+const pm=String(e.periodType||"").match(/^period-(\d)$/);x.push([en.isChoice&&pm?"Choice "+pm[1]:C(e.periodName),e.clock==null?null:+e.clock,sd,nm,+en.points||0])})});
+b.x=x;ok++},4,"Getting scoring");
+say("<b>Grab results</b><br>Scoring for "+ok+" of "+todo.length+" matches.")}}}
+const ev=curT.match(/"eventName":"((?:[^"\\]|\\.)*)"/),dt=curT.match(/"eventStartDate":"(\d{4}-\d\d-\d\d)/);
+D={v:V,kind:"bracketResults",site:"FloWrestling",source:location.href,event:ev?C(JSON.parse('"'+ev[1]+'"')):C(document.title.split(" - ")[0]),date:dt?dt[1]:"",division:divName,places:maxPl,weights:ws.filter(Boolean),missed:ws.filter(w=>!w).length};
+}else{say("<b>Grab results</b><br>Open a bracket page on USA Bracketing or FloWrestling first.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
+const nb=D.weights.reduce((a,w)=>a+w.bouts.length,0);
+if(!nb){say("<b>Grab results</b><br>No finished matches found on this page. Open one weight's bracket (not the event home page) and try again.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
+D.saved=new Date().toISOString();
+const T=JSON.stringify(D);
+const name="results-"+(D.event.replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event")+".json";
+say("<b>Grab results v"+V+"</b><br>"+D.event+(D.division?" · "+D.division:"")+"<br>"+D.weights.length+" weights, "+nb+" matches"+(D.missed?" ("+D.missed+" weights couldn't be read)":"")+".<br><span style='font-size:14px;color:#5d6a62'>In the scorer: Tournaments → Import results → Paste.</span><br><button style='"+btn+"' id='grC'>Copy</button><button style='"+btn+"' id='grF'>Save file</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grX'>Close</button><div id='grM' style='font-size:14px;margin-top:6px'></div>");
+const msg=t=>box.querySelector("#grM").textContent=t;
+box.querySelector("#grC").onclick=()=>{const ok=()=>msg("Copied. Now paste it in the scorer.");const fb=()=>{const ta=document.createElement("textarea");ta.value=T;ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(e){msg("Couldn't copy. Use Save file.")}ta.remove()};navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(T).then(ok,fb):fb()};
+box.querySelector("#grF").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([T],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg("Saved "+name+". In the scorer use Open file.")};
+box.querySelector("#grX").onclick=()=>box.remove();
+})()
