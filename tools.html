@@ -49,7 +49,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <p class="muted">Use it for your own team's scouting only, and keep IndianaMat's terms in mind. If it says no lineup was found, send a copy of the page text to whoever set this up so the reader can be adjusted.</p>
 </div>
 
-<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v3 · USA Bracketing, FloWrestling</span></h2>
+<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v4 · USA Bracketing, FloWrestling</span></h2>
 <p class="muted">Reads every weight's bracket for a tournament (the division you have open) and copies the results for the scorer's Tournaments page, which builds your team's matches, places and team score from them.</p>
 
 <div class="card">
@@ -84,7 +84,7 @@ const code = "javascript:" + encodeURIComponent(src);
 document.getElementById("bm").href = code;
 document.getElementById("code").value = code;
 const src2 = String.raw`(async()=>{
-const V=3,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=4,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -150,7 +150,9 @@ D={v:V,kind:"bracketResults",site:"USA Bracketing",source:location.href,event:C(
 /* FloWrestling/FloArena: each bracket page carries its bouts as data inside the page. */
 const flight=html=>{const a=[];const re=/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;let m;while(m=re.exec(html)){try{a.push(JSON.parse(m[1]))}catch(e){}}return a.join("")};
 const grab=(t,key)=>{const i=t.indexOf('"'+key+'":');if(i<0)return null;let j=t.indexOf(":",i)+1;const o=t[j];const cl=o==="["?"]":"}";let d=0,s=false;for(let k=j;k<t.length;k++){const ch=t[k];if(s){if(ch==="\\")k++;else if(ch==='"')s=false;continue}if(ch==='"')s=true;else if(ch===o)d++;else if(ch===cl){d--;if(!d){try{return JSON.parse(t.slice(j,k+1))}catch(e){return null}}}}return null};
-const curT=(self.__next_f||[]).filter(x=>x&&x[0]===1).map(x=>x[1]).join("")||flight(document.documentElement.outerHTML);
+/* Flo switches pages without reloading, so the page's own data can still be the first event you opened. Read the current address fresh. */
+let curT="";try{curT=flight(await getDoc(location.href))}catch(e){}
+if(!/"bouts":\[/.test(curT))curT=(self.__next_f||[]).filter(x=>x&&x[0]===1).map(x=>x[1]).join("")||flight(document.documentElement.outerHTML);
 const selId=new URLSearchParams(location.search).get("bracket")||((curT.match(/"selectedBracketId":"([^"]+)"/)||[])[1]);
 const opts=grab(curT,"bracketOptions")||{};let list=[],divName="";
 const divs=grab(curT,"divisions");
