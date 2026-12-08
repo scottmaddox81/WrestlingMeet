@@ -2690,10 +2690,25 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     })));
     return [...c.entries()].map(([t, s]) => ({ t, n: s.size })).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t));
   }
+  // Some events list a state or club instead of the school (Super 32 says "IN"), so our wrestlers can also be found by name:
+  // anyone on our roster, in a saved dual for us, or in one of our tournaments.
+  const MINE = "*mine*";
+  function knownMine() {
+    const k = new Set();
+    roster.forEach((r) => r.n.trim() && k.add(lc(r.n)));
+    tours.forEach((t) => t.wrestlers.forEach((w) => w.n.trim() && k.add(lc(w.n))));
+    saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const sd = ourSide(m); m.bouts.forEach((b) => b[sd].trim() && k.add(lc(b[sd]))); });
+    return k;
+  }
+  function impMineCount(D) {
+    const k = knownMine(), f = new Set();
+    D.weights.forEach((w) => (w.bouts || []).forEach((b) => [b.a, b.b].forEach((n) => { if (n && k.has(lc(n))) f.add(lc(n) + "|" + w.w); })));
+    return f.size;
+  }
   function impGuessTeam(D) {
     const me = lc(myTeam()), ts = impTeams(D);
     const hit = ts.find((x) => lc(x.t) === me) || ts.find((x) => lc(x.t).startsWith(me + " ") || me.startsWith(lc(x.t) + " "));
-    return hit ? hit.t : "";
+    return hit ? hit.t : impMineCount(D) ? MINE : "";
   }
   // USA Bracketing's score summary → the scorer's match log, our wrestler as "h". Kept only if it adds up to the site's own totals.
   function impLog(x, sd) {
@@ -2749,14 +2764,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   // One tournament for the chosen team: each wrestler's matches in bout order, with places from the placement bouts.
   function impBuild(D, team) {
-    const T = lc(team), places = D.places > 6 ? 8 : D.places > 4 ? 6 : D.places > 0 ? 4 : 6;
+    const T = lc(team), mine = team === MINE ? knownMine() : null, places = D.places > 6 ? 8 : D.places > 4 ? 6 : D.places > 0 ? 4 : 6;
     const byKey = new Map();
     D.weights.forEach((wt) => {
       const wn = num(String(wt.w).replace(/^\D*/, "").match(/^\d+/));
       (wt.bouts || []).slice().sort((x, y) => (Number(x.k) || 0) - (Number(y.k) || 0)).forEach((b) => {
         ["a", "b"].forEach((sd) => {
           const n = String(b[sd] || "").trim(), t = b[sd + "t"];
-          if (!n || lc(t) !== T) return;
+          if (!n || (mine ? !mine.has(lc(n)) : lc(t) !== T)) return;
           const o = sd === "a" ? "b" : "a", key = lc(n) + "|" + wt.w;
           if (!byKey.has(key)) byKey.set(key, { id: uid(), n, w: wn, place: 0, m: [] });
           const w = byKey.get(key), won = b.win === sd;
@@ -2768,7 +2783,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       });
     });
     const wrestlers = [...byKey.values()].sort((a, b) => (a.w || 999) - (b.w || 999) || a.n.localeCompare(b.n));
-    return normTour({ id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
+    return normTour({ id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team: mine ? myTeam() : team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
   }
   function impHTML() {
     const D = tImp.D, ts = D ? impTeams(D) : [];
@@ -2776,12 +2791,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (D) {
       const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && (tcur || tours.find((x) => lc(x.name) === lc(t.name)));
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
-        `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
+        `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${(() => { const n = impMineCount(D); return n ? `<option value="${MINE}"${tImp.team === MINE ? " selected" : ""}>${esc(myTeam())} wrestlers, found by name (${n})</option>` : ""; })()}${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
         (t ? (t.wrestlers.length
           ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""} · ${fpts(q.tot)} pts</span></div>`; }).join("")}</div>` +
             `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>` +
             `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">${tcur ? "Update this tournament" : "Update " + esc(old.name)}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
-          : `<p class="hint">No ${esc(tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it.` : "No teams found in this grab."}</p>`);
+          : `<p class="hint">No ${esc(tImp.team === MINE ? myTeam() : tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it. If the event lists states or clubs instead of schools, save your roster on the Rosters page so your wrestlers can be found by name.` : "No teams found in this grab."}</p>`) +
+        (tImp.team === MINE ? `<p class="hint">Matched to names on your roster, duals and tournaments. A wrestler whose name is spelled differently here won't be found.</p>` : "");
     }
     return `<div class="tcard tiCard"><b>Import results</b>` +
       `<p class="hint">On a bracket page at USA Bracketing or FloWrestling, tap the <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#results" target="_blank" rel="noopener">Grab results</a> bookmark. It reads every weight, then Copy (or Save file) and come back here.</p>` +
@@ -2907,7 +2923,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 48";
+  const APP_VERSION = "Update 49";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
   // Which views each part of the page belongs to.
