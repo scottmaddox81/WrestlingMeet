@@ -77,6 +77,18 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 </ol>
 <p class="muted">Grab again after the last round and tap <b>Update</b> to refresh a tournament. Pool or round-robin brackets aren't read yet. If it finds nothing, save the bracket page's source and send it to whoever set this up.</p>
 </div>
+
+<h2 id="finder" style="margin-top:36px">Match finder <span class="muted">troubleshooting</span></h2>
+<p class="muted">A one-time helper for adding a new site's match scoring. It watches what the page loads when you open a match, then copies it so it can be sent for setup.</p>
+<div class="card">
+<ol>
+<li>Tap <b>Copy bookmark code</b>, bookmark this page, name it <b>Match finder</b>, then edit the bookmark and paste the code as its address.</li>
+<li>Open the bracket page, tap the <b>Match finder</b> bookmark, then tap a finished match so its scoring shows.</li>
+<li>Tap <b>Copy</b> in the green box and paste it into the chat.</li>
+</ol>
+<p><button type="button" id="copy3">Copy bookmark code</button> <span id="ok3" class="muted"></span></p>
+<textarea id="code3" readonly aria-label="Match finder bookmark code"></textarea>
+</div>
 </main>
 <script>
 const src = String.raw`(async()=>{const W=new Set([100,105,106,110,113,115,120,125,126,130,132,135,138,140,144,145,150,155,157,165,170,175,190,215,235,285]);const C=s=>String(s||"").replace(/\s+/g," ").trim();const out=(D)=>{const T=JSON.stringify(D,null,1);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([T],{type:"application/json"}));a.download="lineup-"+(D.heads.join("-vs-").replace(/[^A-Za-z0-9-]+/g,"")||"page")+".json";document.body.appendChild(a);a.click();const done=()=>alert("Grab lineup v4: "+D.rows.length+" weights ("+D.heads.join(" vs ")+"), "+D.rosA.length+" + "+D.rosB.length+" on rosters. Saved a file and copied it. In the scorer: Menu, Opponent rosters, Paste.");navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(T).then(done,done):done()};const p=new URLSearchParams(location.search),div=p.get("division")||"boys",ta=p.get("a"),tb=p.get("b");const root=document.getElementById("ts-team-matchup");const base=(root&&root.dataset.api)||"/teamschedule-api";if(ta&&tb){try{const r=await fetch(base+"/team-matchup.php?view=rosters&division="+encodeURIComponent(div)+"&a="+encodeURIComponent(ta)+"&b="+encodeURIComponent(tb),{credentials:"same-origin"});const j=await r.json();if(j&&j.a&&j.b&&j.a.weights){const pick={};document.querySelectorAll("table select[aria-label]").forEach(s=>{const m=s.getAttribute("aria-label").match(/^(.*) at (\d+)/);if(m)pick[C(m[1]).toLowerCase()+"|"+m[2]]=s.value});const side=(x)=>{const ros=new Map(),lu={};Object.entries(x.weights).forEach(([w,list])=>(list||[]).forEach(r=>{const n=C(r.name);if(!n)return;if(!r.moved_up&&!ros.has(n))ros.set(n,{n,w:+w,rating:r.rated?r.rating:null,rec:(r.wins||0)+"-"+(r.losses||0)});const k=C(x.team).toLowerCase()+"|"+w;const chosen=k in pick?String(pick[k])===String(r.id):!!r.default;if(chosen)lu[w]=n}));return{ros:[...ros.values()],lu}};const A=side(j.a),B=side(j.b);const ws=(j.weights||Object.keys(j.a.weights)).map(Number).filter(w=>W.has(w));out({v:4,source:location.href,division:div,heads:[C(j.a.team),C(j.b.team)],rows:ws.map(w=>({w,a:A.lu[w]||"",b:B.lu[w]||""})),allA:A.ros.map(r=>r.n),allB:B.ros.map(r=>r.n),rosA:A.ros,rosB:B.ros,saved:new Date().toISOString()});return}}catch(e){}}const R=[];document.querySelectorAll("table tr").forEach(tr=>{const td=tr.querySelector("td.w");if(!td||!W.has(+C(td.textContent)))return;const g=s=>{const e=tr.querySelector('td[data-s="'+s+'"] select');return e&&e.value&&e.selectedOptions[0]?C(e.selectedOptions[0].text):""};R.push({w:+C(td.textContent),a:g("a"),b:g("b")})});const H=[...document.querySelectorAll('select[aria-label="First school"],select[aria-label="Second school"]')].map(s=>C(s.selectedOptions[0]?s.selectedOptions[0].text:"").replace(/\s*\(\d+\)$/,""));if(!R.length){alert("No lineup found on this page. Open a Team Comparison page with two schools picked.");return}out({v:4,source:location.href,division:div,heads:H,rows:R,allA:[],allB:[],rosA:[],rosB:[],saved:new Date().toISOString()})})()`;
@@ -193,6 +205,24 @@ document.getElementById("code2").value = code2;
 document.getElementById("copy2").addEventListener("click", () => {
   const t = document.getElementById("code2");
   const done = () => { document.getElementById("ok2").textContent = "Copied"; };
+  navigator.clipboard ? navigator.clipboard.writeText(t.value).then(done, () => { t.select(); }) : t.select();
+});
+const code3 = "javascript:" + encodeURIComponent(String.raw`(()=>{if(window.__spyBox){window.__spyBox.style.display="block";return}
+const log=[];const keep=(url,method,t)=>{if(/\.(js|css|png|jpe?g|svg|gif|webp|woff2?)(\?|$)/i.test(url))return;log.push({url:String(url),method:method||"GET",t:String(t||"").slice(0,20000)})};
+const of=window.fetch;window.fetch=function(u,o){const p=of.apply(this,arguments);p.then(r=>{try{const url=typeof u==="string"?u:(u&&u.url)||String(u);r.clone().text().then(t=>keep(url,(o&&o.method)||(u&&u.method),t),()=>{})}catch(e){}},()=>{});return p};
+const ox=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){this.addEventListener("load",()=>{try{keep(u,m,this.responseText)}catch(e){}});return ox.apply(this,arguments)};
+const b=document.createElement("div");window.__spyBox=b;b.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;bottom:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:12px;font:15px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
+const bs="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:9px 13px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
+b.innerHTML="<b>Match finder</b><br>Now tap a finished match so its scoring opens. Then tap Copy.<br><button style='"+bs+"' id='spC'>Copy</button><button style='"+bs.replace("#1d7a3e","#5d6a62")+"' id='spX'>Hide</button><div id='spM' style='font-size:13px;margin-top:6px'></div>";
+document.body.appendChild(b);
+const tick=()=>{const n=log.length,h=log.filter(x=>/takedown|escape|nearfall|near fall/i.test(x.t)).length;b.querySelector("#spM").textContent=n+" requests seen"+(h?", "+h+" with scoring":"")};setInterval(tick,700);
+b.querySelector("#spX").onclick=()=>{b.style.display="none"};
+b.querySelector("#spC").onclick=()=>{const hit=log.filter(x=>/takedown|escape|nearfall|near fall/i.test(x.t));const out=JSON.stringify({page:location.href,hits:hit,other:(hit.length?[]:log.slice(-15))});const ta=document.createElement("textarea");ta.value=out;ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}ta.remove();const m=b.querySelector("#spM");if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(out).then(()=>m.textContent="Copied. Paste it to Claude.",()=>m.textContent=ok?"Copied. Paste it to Claude.":"Couldn't copy.");else m.textContent=ok?"Copied. Paste it to Claude.":"Couldn't copy."};
+})()`);
+document.getElementById("code3").value = code3;
+document.getElementById("copy3").addEventListener("click", () => {
+  const t = document.getElementById("code3");
+  const done = () => { document.getElementById("ok3").textContent = "Copied"; };
   navigator.clipboard ? navigator.clipboard.writeText(t.value).then(done, () => { t.select(); }) : t.select();
 });
 document.getElementById("copy").addEventListener("click", () => {
