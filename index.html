@@ -198,6 +198,21 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .tiList span, .tiTot span { color: var(--muted); font-size: 13px; }
 .tiTot { margin: 4px 0 0; }
 .tlog { font-size: 13px; }
+.tfilt { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--bg); padding: 8px 0; }
+.tfilt #tfQ { flex: 1 1 150px; min-width: 0; }
+.tfilt #tfW { width: 96px; }
+.tfn { color: var(--muted); font-size: 13px; }
+.tfilt .linkb { margin-left: auto; }
+.tsum { padding: 0; gap: 0; }
+.tsb { display: grid; grid-template-columns: 40px minmax(0,1fr) auto auto 14px; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 12px; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.tsb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsw { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tspl { background: var(--fg); color: var(--bg); border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+.tsc { color: var(--muted); font-size: 20px; line-height: 1; }
+.tsm { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px 60px; font-size: 12px; }
+.tsm span { padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+.tsm .w { background: var(--green-soft); color: var(--green); } .tsm .l { background: var(--red-soft); color: var(--red); }
+.tclose { align-self: flex-end; margin: -4px 0 -6px; }
 .btn.danger-o { color: var(--red); }
 .tcopy { width: 100%; min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 #tour input.txt, #tour select { font-size: 16px; min-width: 0; }
@@ -2376,6 +2391,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   let tours = [], tcur = null, tDelArm = "", tourGhT = null;
   const tImp = { open: false, text: "", D: null, team: "", msg: "" };
+  // Tournament page filters (name, weight, placers) and which wrestlers' matches are open.
+  const tFilt = { q: "", w: 0, pl: false }, tExp = new Set();
   try { const r = JSON.parse(localStorage.getItem(T_KEY) || "[]"); if (Array.isArray(r)) tours = r.map(normTour).filter(Boolean); } catch (e) {}
   try { const id = localStorage.getItem(TCUR_KEY); tcur = tours.find((t) => t.id === id) || null; } catch (e) {}
   function keepTours() { try { localStorage.setItem(T_KEY, JSON.stringify(tours)); localStorage.setItem(TCUR_KEY, tcur ? tcur.id : ""); } catch (e) {} }
@@ -2428,7 +2445,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   function wrHTML(t, w, wi) {
     const wts = WEIGHTS[t.division];
-    return `<div class="tcard twr" data-wi="${wi}">` +
+    if (w.n.trim() && !tExp.has(w.id)) {
+      const ms = w.m.filter((m) => resOf(m)).map((m) => `<span class="${resOf(m) === "W" ? "w" : "l"}">${m.t === "BYE" ? "Bye" : `${resOf(m)} ${TTYPES[m.t] || ""}${m.opp.trim() ? " " + esc(m.opp.trim().split(/\s+/).slice(-1)[0]) : ""}`}</span>`).join("");
+      return `<div class="tcard twr tsum" data-wi="${wi}"><button type="button" class="tsb" data-ta="exp" aria-expanded="false">` +
+        `<span class="tsw">${w.w || "–"}</span><b>${esc(w.n)}</b>${w.place ? `<span class="tspl">${ord(w.place)}</span>` : ""}<span class="twp" data-wp></span><span class="tsc">›</span></button>` +
+        (ms ? `<div class="tsm">${ms}</div>` : "") + `</div>`;
+    }
+    return `<div class="tcard twr" data-wi="${wi}">` + (w.n.trim() ? `<button type="button" class="linkb tclose" data-ta="exp" aria-expanded="true">Hide matches ‹</button>` : "") +
       `<div class="twh"><input class="txt" data-wf="n" data-dl="rosterAll" autocomplete="off" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
       `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
       `<span class="twp" data-wp></span></div>` +
@@ -2454,12 +2477,31 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<div class="chips">${["boys", "girls"].map((d) => `<button type="button" class="chip" data-ta="div" data-v="${d}" aria-pressed="${t.division === d}">${d === "boys" ? "Boys" : "Girls"}</button>`).join("")}</div>` +
       `<div class="chips">${[4, 6, 8].map((n) => `<button type="button" class="chip" data-ta="places" data-v="${n}" aria-pressed="${t.places === n}">${n} places</button>`).join("")}</div></div>` +
       `<div class="tscore"><b id="tTot"></b><span id="tBrk"></span></div></div>` +
+      (t.wrestlers.length > 4 ? (() => { const ws = [...new Set(t.wrestlers.map((w) => w.w).filter(Boolean))].sort((a, b) => a - b); return `<div class="tfilt"><input class="txt" type="search" id="tfQ" value="${esc(tFilt.q)}" placeholder="Find a wrestler" aria-label="Find a wrestler" autocomplete="off">` +
+        `<select class="txt" id="tfW" aria-label="Weight"><option value="0">All wts</option>${ws.map((x) => `<option value="${x}"${tFilt.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
+        `<button type="button" class="chip" data-ta="tfPl" aria-pressed="${tFilt.pl}">Placers</button><span class="tfn" id="tfN"></span>` +
+        `<button type="button" class="linkb" data-ta="tfAll">${t.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)) ? "Collapse all" : "Expand all"}</button></div>`; })() : "") +
       t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
+      `<p class="empty" id="tfNone" hidden>No wrestlers match. <button type="button" class="linkb" data-ta="tfClear">Clear filters</button></p>` +
       `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen" aria-expanded="${tImp.open}">Import results</button></div>` +
       (tImp.open ? impHTML() : "") +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
       `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
     renderTourTotals();
+    applyTourFilter();
+  }
+  // Show only the wrestlers that match the filters (without redrawing, so typing keeps the keyboard up).
+  function applyTourFilter() {
+    if (!tcur) return;
+    const q = tFilt.q.trim().toLowerCase(); let n = 0, all = 0;
+    $("tour").querySelectorAll(".twr").forEach((c) => {
+      const w = tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; all++;
+      const ok = (!q || w.n.toLowerCase().includes(q) || String(w.w) === q) && (!tFilt.w || w.w === tFilt.w) && (!tFilt.pl || w.place > 0);
+      c.hidden = !ok; if (ok) n++;
+    });
+    const f = q || tFilt.w || tFilt.pl, tn = $("tfN"), none = $("tfNone");
+    if (tn) tn.textContent = f ? `${n} of ${all}` : "";
+    if (none) none.hidden = !(f && !n);
   }
   function renderTourTotals() {
     const tot = $("tTot"); if (!tcur || !tot) return;
@@ -2650,6 +2692,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!tcur) return;
     const x = e.target;
     if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; return; }
+    if (x.id === "tfQ") { tFilt.q = x.value.slice(0, 40); applyTourFilter(); return; }
+    if (x.id === "tfW") { tFilt.w = num(x.value); applyTourFilter(); return; }
     if (x.id === "tiTeam") { tImp.team = x.value; renderTour(); return; }
     if (x.id === "tiFileIn") return;
     if (x.dataset.tf) { tcur[x.dataset.tf] = x.value.slice(0, 80); tourChanged(); return; }
@@ -2665,7 +2709,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const a = b.dataset.ta, v = b.dataset.v;
     if (a === "back") { showTour(false); return; }
     if (a.startsWith("ti")) { impAction(a, b); return; }
-    if (a === "list") { tImp.open = false; tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
+    if (a === "tfPl") { tFilt.pl = !tFilt.pl; b.setAttribute("aria-pressed", String(tFilt.pl)); applyTourFilter(); return; }
+    if (a === "tfClear") { tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; renderTour(); return; }
+    if (a === "tfAll" && tcur) { const open = tcur.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)); tcur.wrestlers.forEach((w) => { if (open) tExp.delete(w.id); else tExp.add(w.id); }); renderTour(); return; }
+    if (a === "exp" && tcur) { const c = b.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; if (tExp.has(w.id)) tExp.delete(w.id); else tExp.add(w.id); renderTour(); const el = $("tour").querySelector(`.twr[data-wi="${c.dataset.wi}"]`); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" }); return; }
+    if (a === "list") { tImp.open = false; tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
     if (a === "new") {
       tcur = normTour({ id: uid(), date: today(), team: myTeam(), division: meet.division, places: 6 });
       // Start with the Westfield roster, or one empty wrestler.
@@ -2679,7 +2727,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const row = b.closest("[data-tid]");
     if (row) {
       const id = row.dataset.tid;
-      if (a === "open") { tImp.open = false; tcur = tours.find((t) => t.id === id) || null; tDelArm = ""; keepTours(); renderTour(); window.scrollTo(0, 0); }
+      if (a === "open") { tImp.open = false; tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; tcur = tours.find((t) => t.id === id) || null; tDelArm = ""; keepTours(); renderTour(); window.scrollTo(0, 0); }
       else if (a === "del") {
         if (tDelArm !== id) { tDelArm = id; renderTour(); return; }
         tDelArm = ""; tours = tours.filter((t) => t.id !== id); keepTours(); ghDeleteTour(id); renderTour();
@@ -2695,7 +2743,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     }
     if (a === "div") { tcur.division = v === "girls" ? "girls" : "boys"; tcur.wrestlers.forEach((w) => { if (!WEIGHTS[tcur.division].includes(w.w)) w.w = 0; }); }
     else if (a === "places") { tcur.places = Number(v); tcur.wrestlers.forEach((w) => { if (w.place > tcur.places) w.place = 0; }); }
-    else if (a === "addw") tcur.wrestlers.push({ id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] });
+    else if (a === "addw") { const nw = { id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] }; tExp.add(nw.id); tcur.wrestlers.push(nw); tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; }
     else if (a === "roster") {
       const have = new Set(tcur.wrestlers.map((w) => w.n.trim().toLowerCase()));
       roster.filter((r) => r.n.trim() && !have.has(r.n.trim().toLowerCase())).forEach((r) => tcur.wrestlers.push({ id: uid(), n: r.n.trim(), w: WEIGHTS[tcur.division].includes(r.w) ? r.w : 0, place: 0, m: [blankMatch()] }));
@@ -2720,7 +2768,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:50 AM";
+  const APP_VERSION = "Dec 8, 12:00 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
