@@ -69,6 +69,13 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 </div>
 
 <div class="card">
+<h2>Easier: an auto-updating bookmark</h2>
+<p>This short version loads the newest Grab results each time, so you never have to re-copy it after an update. Set it up the same way (copy, then paste as the bookmark's address). If a site blocks it, it says so, and you use the full code above instead.</p>
+<p><button type="button" id="copy4">Copy short bookmark code</button> <span id="ok4" class="muted"></span></p>
+<textarea id="code4" readonly aria-label="Auto-updating Grab results bookmark code" style="min-height:70px">javascript:(()=>{const s=document.createElement('script');s.src='https://scottmaddox81.github.io/WrestlingMeet/grab.js?'+Date.now();s.onerror=()=>alert('This site blocked the auto-updating Grab results bookmark. Use the full Grab results bookmark code from the tools page instead.');document.body.appendChild(s)})()</textarea>
+</div>
+
+<div class="card">
 <h2>Using it</h2>
 <ol>
 <li>Open any one weight's bracket for the tournament: on USA Bracketing the public bracket page (the one with the Weight list), on FloWrestling the event's Brackets tab. Sign in first if the site asks.</li>
@@ -241,6 +248,11 @@ document.getElementById("code3").value = code3;
 document.getElementById("copy3").addEventListener("click", () => {
   const t = document.getElementById("code3");
   const done = () => { document.getElementById("ok3").textContent = "Copied"; };
+  navigator.clipboard ? navigator.clipboard.writeText(t.value).then(done, () => { t.select(); }) : t.select();
+});
+document.getElementById("copy4").addEventListener("click", () => {
+  const t = document.getElementById("code4");
+  const done = () => { document.getElementById("ok4").textContent = "Copied"; };
   navigator.clipboard ? navigator.clipboard.writeText(t.value).then(done, () => { t.select(); }) : t.select();
 });
 document.getElementById("copy").addEventListener("click", () => {
