@@ -144,7 +144,7 @@ button, input, select { font: inherit; color: inherit; }
 #scoutView .trow { display: flex; flex-wrap: wrap; gap: 8px; } #scoutView .trow select { width: auto; flex: 1 1 180px; }
 .dcur { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--board); color: var(--board-fg); border: 0; font: inherit; text-align: left; cursor: pointer; }
 .dcur span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6fdc94; font-weight: 700; } .dcur b { font-family: var(--display); font-size: 22px; text-transform: uppercase; } .dcur small { color: var(--board-muted); }
-#savedTop { padding-bottom: 12px; }
+#savedTop { padding-bottom: 12px; } .dtop { display: flex; flex-wrap: wrap; gap: 8px; } .dtop .btn { flex: 1 1 160px; }
 .ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1695,7 +1695,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const list = $("savedList");
     {
       const T = totals(), s0 = ourSide(meet), o0 = s0 === "h" ? "a" : "h", live = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o0].trim()));
-      $("savedTop").innerHTML = `<button type="button" class="btn tbig gobtn" data-go="new">+ New dual meet</button>` +
+      $("savedTop").innerHTML = `<div class="dtop"><button type="button" class="btn tbig gobtn" data-go="new">+ New dual meet</button><button type="button" class="btn tbig" data-go="import">Import a dual</button></div>` +
         (live ? `<button type="button" class="dcur" data-go="dual"><span>On the score sheet</span><b>${esc(teamOf(s0))} ${s0 === "h" ? T.Hf : T.Af} – ${s0 === "h" ? T.Af : T.Hf} ${esc(teamOf(o0))}</b><small>${T.n} of 14 bouts${T.final ? " · Final" : ""} · Resume ›</small></button>` : "");
     }
     const rows = saved.slice().sort((x, y) => (y.created || 0) - (x.created || 0));
@@ -1718,7 +1718,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("savedBtn").addEventListener("click", () => {
     const p = $("savedPanel"); p.hidden = !p.hidden; $("savedBtn").setAttribute("aria-expanded", String(!p.hidden)); delArm = ""; renderSaved();
   });
-  $("savedTop").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "new") openNewModal(); else setView("dual"); });
+  $("savedTop").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "new") openNewModal(); else if (b.dataset.go === "import") { tImp.target = ""; setView("import"); } else setView("dual"); });
   $("savedList").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b || !canWrite) return;
     const id = b.closest(".srow").dataset.id; const rec = saved.find((r) => r.id === id); if (!rec) return;
@@ -3157,7 +3157,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 61";
+  const APP_VERSION = "Update 62";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
