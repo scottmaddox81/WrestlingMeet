@@ -913,7 +913,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
   <div class="rsheet" id="rSheet" hidden>
     <div class="rsrow"><span>Clock off?</span><div class="radj"><button type="button" data-ms="adj" data-d="-10">−10s</button><button type="button" data-ms="adj" data-d="-1">−1s</button><button type="button" data-ms="adj" data-d="1">+1s</button><button type="button" data-ms="adj" data-d="10">+10s</button></div></div>
-    <div class="rsrow"><span>Period</span><button type="button" class="rbtn" id="rPer" data-ms="per">End P1</button></div>
+    <div class="rsrow" hidden><span>Period</span><button type="button" class="rbtn" id="rPer" data-ms="per">End P1</button></div>
     <div class="rsrow rvid"><span>Video shape</span><button type="button" class="rbtn" id="rFmt" title="Video shape">Auto</button></div>
     <div class="rsrow rvid"><span>Camera</span><button type="button" class="rbtn" id="rFlip">Flip</button></div>
     <div class="rsrow rvid"><span>Score a video you already took</span><button type="button" class="rbtn" id="rClip">Pick clip</button></div>
@@ -2646,7 +2646,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
         ["h", "a"].map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
     }
-    $("rUndo").disabled = !b.log.length;
+    $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
     const ep = $("rEndP"); ep.textContent = done(b) ? "Bout over" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; ep.disabled = t.per >= 7 || done(b) || !!ck.at;
     const o = order(), k = o.indexOf(REC.i);
@@ -2732,6 +2732,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       setTimeout(() => { if (x.isConnected) { x.classList.remove("arm"); x.textContent = "Fall"; } }, 2500);
       return;
     }
+    // Undo clears a recorded result first (a bout marked won by mistake), then steps back through the scoring.
+    if (!REC.file && !REC.tour && x.dataset.ms === "undo") { const b = meet.bouts[REC.i]; if (b.w) { b.w = ""; b.t = ""; b.d = ""; touched(); update(); recPaintPad(); return; } }
     if (REC.file || REC.tour) recTmpAct(x); else msAction(REC.i, x);
     if (x.dataset.s && ["S", "C", "P"].includes(x.dataset.ms)) { REC.more[x.dataset.s] = false; recPaintPad(); }
   });
@@ -3265,7 +3267,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 67";
+  const APP_VERSION = "Update 68";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
