@@ -1959,15 +1959,78 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function releaseLock() { try { if (REC.lock) REC.lock.release(); } catch (e) {} REC.lock = null; }
   // Recorded time, leaving out paused stretches.
   function recElapsed() { return Date.now() - REC.t0 - REC.pausedMs - (REC.paused ? Date.now() - REC.pausedAt : 0); }
+  // ---- Recording safety: every second of video is written to the phone's storage as it's recorded,
+  // so a long match isn't held in memory and can be recovered if the app is closed or stops. ----
+  const RDB = { db: null };
+  function rdb() {
+    if (RDB.db) return Promise.resolve(RDB.db);
+    return new Promise((res) => {
+      try {
+        const q = indexedDB.open("scorerRecordings", 1);
+        q.onupgradeneeded = () => { const d = q.result; d.createObjectStore("chunks", { autoIncrement: true }).createIndex("rid", "rid"); d.createObjectStore("meta", { keyPath: "rid" }); };
+        q.onsuccess = () => { RDB.db = q.result; res(RDB.db); };
+        q.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  function idbDo(store, mode, fn) {
+    return rdb().then((d) => d ? new Promise((res) => { try { const tx = d.transaction(store, mode); const r = fn(tx.objectStore(store)); tx.oncomplete = () => res(r && "result" in r ? r.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); } }) : null);
+  }
+  function recChunksBlob(rid, type) {
+    return rdb().then((d) => d ? new Promise((res) => {
+      const parts = [];
+      try {
+        const tx = d.transaction("chunks", "readonly"), idx = tx.objectStore("chunks").index("rid"), cur = idx.openCursor(IDBKeyRange.only(rid));
+        cur.onsuccess = () => { const c = cur.result; if (c) { parts.push(c.value); c.continue(); } };
+        tx.oncomplete = () => res(parts.length ? new Blob(parts.sort((x, y) => x.i - y.i).map((p) => p.blob), { type }) : null);
+        tx.onerror = () => res(null);
+      } catch (e) { res(null); }
+    }) : null);
+  }
+  function recForget(rid) {
+    if (!rid) return Promise.resolve();
+    return rdb().then((d) => { if (!d) return; try {
+      const tx = d.transaction(["chunks", "meta"], "readwrite"), idx = tx.objectStore("chunks").index("rid"), cur = idx.openKeyCursor(IDBKeyRange.only(rid));
+      cur.onsuccess = () => { const c = cur.result; if (c) { tx.objectStore("chunks").delete(c.primaryKey); c.continue(); } };
+      tx.objectStore("meta").delete(rid);
+    } catch (e) {} });
+  }
+  // Builds the finished video from what was stored (or from memory if storage isn't available).
+  async function recFinalize(mr) {
+    if (REC.finalizing || (mr && REC.mr !== mr)) return;
+    REC.finalizing = true;
+    const m = REC.mr, rid = REC.rid, type = (m && m.mimeType) || "video/" + REC.ext;
+    try { if (REC.out) REC.out.getVideoTracks().forEach((t) => t.stop()); } catch (e) {}
+    REC.mr = null; REC.paused = false; releaseLock();
+    if (REC.file) { const v = $("recVid"); v.pause(); v.muted = true; v.onended = null; }
+    $("rDoneTxt").textContent = "Finishing video…"; $("rDone").hidden = false; recUI();
+    await REC.writes;
+    let blob = rid ? await recChunksBlob(rid, type) : null;
+    if ((!blob || !blob.size) && REC.chunks.length) blob = new Blob(REC.chunks, { type });
+    REC.chunks = []; REC.finalizing = false;
+    if (blob && blob.size) recReady(blob, rid);
+    else { REC.blob = null; recForget(rid); recMsg("Nothing was recorded. If the screen locked or you switched apps, iPhone stops the recording; keep the scorer open while recording."); }
+    recUI();
+  }
+  function recReady(blob, rid) {
+    REC.blob = blob; REC.rid = rid || REC.rid; REC.saved = false;
+    $("rDoneTxt").textContent = `Video ready · ${(blob.size / 1048576).toFixed(1)} MB · not saved yet`;
+    $("rSave").textContent = "Save video"; $("rDiscard").textContent = "Discard";
+  }
   function recFinish() {
-    if (!REC.mr) return;
+    const mr = REC.mr; if (!mr) return;
     if (REC.file) $("recVid").pause();
+    if (mr.state === "inactive") { recFinalize(mr); return; }
+    try { if (mr.state === "paused") mr.resume(); } catch (e) {}
     REC.paused = false;
-    try { REC.mr.stop(); } catch (e) {}
+    try { mr.stop(); } catch (e) { recFinalize(mr); return; }
+    // If the phone never reports the recording stopped, finish anyway.
+    setTimeout(() => { if (REC.mr === mr) recFinalize(mr); }, 4000);
   }
   // While recording, the big button pauses and resumes; Finish ends the video.
   function recToggle() {
     if (REC.mr) {
+      if (REC.mr.state === "inactive") { recFinalize(REC.mr); return; }
       if (!REC.mr.pause || !REC.mr.resume) { recFinish(); return; }
       try {
         if (REC.paused) {
@@ -1980,7 +2043,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       } catch (e) { recFinish(); return; }
       recUI(); return;
     }
-    if ((!REC.stream && !REC.file) || REC.blob) return;
+    if ((!REC.stream && !REC.file) || REC.blob || REC.finalizing) return;
     const cv = $("recCv");
     if (!cv.captureStream || !window.MediaRecorder) { recMsg("This browser can't record video. Use Safari on iOS 15 or newer."); return; }
     const out = cv.captureStream(30);
@@ -1988,55 +2051,87 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else REC.stream.getAudioTracks().forEach((t) => out.addTrack(t));
     const mime = recMime();
     let mr;
-    try { mr = mime ? new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(out); }
+    // 2.5 Mbps keeps 720p sharp and a full match a manageable size.
+    try { mr = mime ? new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 2500000 }) : new MediaRecorder(out); }
     catch (e) { try { mr = new MediaRecorder(out); } catch (e2) { recMsg("Recording isn't supported in this browser."); return; } }
     REC.ext = /mp4/.test(mr.mimeType || mime) ? "mp4" : "webm";
-    REC.chunks = [];
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
-    mr.onstop = () => {
-      out.getVideoTracks().forEach((t) => t.stop());
-      const blob = new Blob(REC.chunks, { type: mr.mimeType || "video/" + REC.ext });
-      REC.chunks = []; REC.mr = null; releaseLock();
-      if (REC.file) { const v = $("recVid"); v.pause(); v.muted = true; v.onended = null; }
-      if (blob.size) { REC.blob = blob; $("rDoneTxt").textContent = `Video ready · ${(blob.size / 1048576).toFixed(1)} MB`; $("rSave").textContent = "Save video"; }
-      recUI();
+    REC.chunks = []; REC.out = out; REC.ci = 0; REC.writes = Promise.resolve(); REC.finalizing = false;
+    REC.rid = "r" + Date.now().toString(36);
+    const label = `${recLabel()} · ${recTeam("h")} vs ${recTeam("a")}`;
+    idbDo("meta", "readwrite", (st) => st.put({ rid: REC.rid, label, ext: REC.ext, type: mr.mimeType || mime || "", started: Date.now() }));
+    let useDb = true;
+    mr.ondataavailable = (e) => {
+      if (!e.data || !e.data.size) return;
+      const rec = { rid: REC.rid, i: REC.ci++, blob: e.data };
+      if (useDb) REC.writes = REC.writes.then(() => idbDo("chunks", "readwrite", (st) => st.add(rec))).then((ok) => { if (ok === null) { useDb = false; REC.chunks.push(e.data); } });
+      else REC.chunks.push(e.data);
     };
+    mr.onstop = () => recFinalize(mr);
+    mr.onerror = () => recFinalize(mr);
     try { mr.start(1000); } catch (e) { recMsg("Couldn't start recording."); return; }
     REC.mr = mr; REC.t0 = Date.now(); REC.closeArm = false; REC.paused = false; REC.pausedMs = 0;
     if (REC.file) {
       const v = $("recVid");
-      v.onended = () => { if (REC.mr) { try { REC.mr.stop(); } catch (e) {} } };
+      v.onended = () => { if (REC.mr === mr) recFinish(); };
       v.muted = false; try { v.currentTime = 0; } catch (e) {}
       v.play().catch(() => {});
     }
     keepAwake(); recUI();
   }
+  // Leaving the app mid-recording: pause, so the video stays good; resume by tapping the red button.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden" || !REC.mr || REC.paused || REC.mr.state !== "recording") return;
+    try { REC.mr.pause(); REC.pausedAt = Date.now(); REC.paused = true; if (REC.file) $("recVid").pause(); REC.leftApp = true; } catch (e) {}
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !REC.leftApp) return;
+    REC.leftApp = false;
+    if (REC.mr && REC.mr.state === "inactive") recFinalize(REC.mr);
+    else if (REC.mr) { recUI(); recMsg("Recording paused while you were out of the app. Tap the red button to keep going, or Finish."); setTimeout(() => recMsg(""), 5000); }
+  });
+  // An unsaved recording from before (app closed, phone locked, crash): offer it back.
+  async function recCheckRecover() {
+    if (REC.mr || REC.blob || REC.finalizing) return;
+    const metas = await idbDo("meta", "readonly", (st) => st.getAll());
+    const m = Array.isArray(metas) ? metas.filter((x) => x && x.rid !== REC.rid).sort((a, b) => b.started - a.started)[0] : null;
+    if (!m) return;
+    const blob = await recChunksBlob(m.rid, m.type || "video/" + (m.ext || "mp4"));
+    if (!blob || !blob.size) { recForget(m.rid); return recCheckRecover(); }
+    REC.ext = m.ext || "mp4"; recReady(blob, m.rid);
+    $("rDoneTxt").textContent = `Recovered an unsaved video (${m.label}, ${new Date(m.started).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}) · ${(blob.size / 1048576).toFixed(1)} MB`;
+    recUI();
+  }
   async function recSave() {
     if (!REC.blob) return;
     const clean = (s) => s.replace(/[^A-Za-z0-9 _.-]/g, "").replace(/\s+/g, " ").trim();
     const d = new Date(), ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const fn = clean(`${meet.home.trim() || "Home"} vs ${meet.away.trim() || "Visitor"} ${WEIGHTS[meet.division][REC.i]} ${ds}`) + "." + REC.ext;
-    const btn = $("rSave");
+    const fn = clean(`${recTeam("h")} vs ${recTeam("a")} ${recLabel()} ${ds}`) + "." + REC.ext;
+    const btn = $("rSave"), note = (t) => { $("rDoneTxt").textContent = t; };
+    const ok = (t) => { REC.saved = true; btn.textContent = "Save again"; $("rDiscard").textContent = "Done"; note(t); };
     if (REC.dl) {
-      try { await REC.dl.save({ filename: fn, data: REC.blob }); btn.textContent = "Saved"; return; }
+      try { await REC.dl.save({ filename: fn, data: REC.blob }); ok("Saved."); return; }
       catch (e) {
         const c = e && e.code;
-        if (c === "declined") return;
-        if (c === "rate_limited") { btn.textContent = "Wait, then tap again"; return; }
-        if (c === "host_unavailable") { $("rDoneTxt").textContent = "This app can't save files. Open the scorer in Safari to save videos."; return; }
+        if (c === "declined") { note("Not saved yet. Tap Save video again."); return; }
+        if (c === "rate_limited") { note("Wait a moment, then tap Save video again."); return; }
+        if (c === "host_unavailable") { note("This app can't save files. Open the scorer in Safari to save videos."); return; }
       }
     }
+    // iPhone: the share sheet's "Save Video" puts it in Photos.
+    let shareTried = false;
     try {
       const file = new File([REC.blob], fn, { type: REC.blob.type || "video/" + REC.ext });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        shareTried = true;
         await navigator.share({ files: [file] });
-        btn.textContent = "Saved"; return;
+        ok("Shared. If you tapped Save Video, it's in Photos.");
+        return;
       }
-    } catch (e) { if (e && e.name === "AbortError") return; }
+    } catch (e) { if (e && e.name === "AbortError") { note("Not saved yet: the share sheet was closed. Tap Save video and choose Save Video."); return; } }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(REC.blob); a.download = fn; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
-    btn.textContent = "Saved";
+    ok(`${shareTried ? "The share sheet couldn't take a file this size, so it" : "It"} downloaded instead. On iPhone: Files app → Downloads → open "${fn}" → Share → Save Video.`);
   }
   function recUI() {
     if (!REC.open) return;
@@ -2045,11 +2140,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     r.setAttribute("aria-label", live ? "Pause recording" : on ? "Resume recording" : "Start recording");
     $("rFin").hidden = !on;
     $("rLive").classList.toggle("paused", on && REC.paused);
-    r.hidden = !!REC.blob; r.disabled = !REC.stream && !REC.file && !on;
+    r.hidden = !!REC.blob || !!REC.finalizing; r.disabled = !REC.stream && !REC.file && !on;
     $("rFlip").textContent = REC.file ? "Camera" : "Flip";
     $("rClip").disabled = on; $("rClip").hidden = !!REC.file;
     $("rLive").hidden = !on;
-    $("rDone").hidden = !REC.blob;
+    $("rDone").hidden = !REC.blob && !REC.finalizing;
+    $("rSave").hidden = $("rDiscard").hidden = !!REC.finalizing;
     $("rFlip").disabled = on;
     $("rClose").disabled = on;
     $("rClose").textContent = REC.closeArm ? "Discard video?" : "Close";
@@ -2079,11 +2175,14 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rec").hidden = false; document.body.style.overflow = "hidden";
     recPaintPad(); recUI(); recCam();
     cancelAnimationFrame(REC.raf); recDraw();
+    recCheckRecover();
   }
   function closeRec() {
     if (REC.mr) return;
-    if (REC.blob && !REC.closeArm) { REC.closeArm = true; recUI(); return; }
-    REC.open = false; REC.blob = null; REC.closeArm = false;
+    if (REC.finalizing) return;
+    // An unsaved video stays on the phone and is offered again next time the recorder opens.
+    if (REC.blob && REC.saved) recForget(REC.rid);
+    REC.open = false; REC.blob = null; REC.saved = false; REC.closeArm = false;
     if (REC.tour) tourRecDone();
     cancelAnimationFrame(REC.raf); recStopCam(); if (REC.file) leaveFile(); releaseLock(); recMsg("");
     $("rec").hidden = true; document.body.style.overflow = "";
@@ -2107,7 +2206,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     recPaintPad(); recUI();
   });
   $("rSave").addEventListener("click", recSave);
-  $("rDiscard").addEventListener("click", () => { REC.blob = null; REC.closeArm = false; recUI(); });
+  $("rDiscard").addEventListener("click", () => {
+    // Unsaved video: a second tap confirms throwing it away.
+    if (!REC.saved && $("rDiscard").textContent !== "Tap again to discard") { $("rDiscard").textContent = "Tap again to discard"; setTimeout(() => { if (REC.blob && !REC.saved) $("rDiscard").textContent = "Discard"; }, 3000); return; }
+    recForget(REC.rid); REC.blob = null; REC.saved = false; REC.closeArm = false; $("rDone").hidden = true; recUI(); recCheckRecover();
+  });
   [["rPrev", -1], ["rNext", 1]].forEach(([id, d]) => $(id).addEventListener("click", () => {
     const o = order(), k = Math.min(13, Math.max(0, o.indexOf(REC.i) + d)); REC.i = o[k]; if (REC.file) REC.tmp = freshTmp(); recPaintPad();
   }));
@@ -2333,7 +2436,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 6:15 PM";
+  const APP_VERSION = "Dec 7, 9:05 PM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
