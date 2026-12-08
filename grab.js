@@ -1,5 +1,5 @@
 (async()=>{
-const V=8,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=9,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -20,7 +20,29 @@ let SC=null;const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;cons
 const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results v"+V+"</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
 const getDoc=async u=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw 0;return r.text()};
 let D;
-const isU=/usabracketing\.com$/.test(H)||!!document.querySelector("select[name=weight],table[cellpadding='0']"),isF=!isU&&(/flowrestling|floarena/.test(H)||!!self.__next_f||document.documentElement.dataset.vertical==="flowrestling");
+const isU=/usabracketing\.com$/.test(H)||!!document.querySelector("select[name=weight],table[cellpadding='0'],[href*=boutClicked]"),isF=!isU&&(/flowrestling|floarena/.test(H)||!!self.__next_f||document.documentElement.dataset.vertical==="flowrestling");
+/* USA Bracketing dual meet page: one row per weight with a "Winner, TEAM over Loser, TEAM (result)" summary and each team's points. */
+const usabTok=(document.querySelector("meta[name=csrf-token]")||{}).content||"";
+const usabPost=id=>window.jQuery&&jQuery.post?new Promise((ok,no)=>jQuery.post("/api/dashboard/score_summary",{bout_id:id}).done(ok).fail(no)):fetch("/api/dashboard/score_summary",{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded","X-CSRF-TOKEN":usabTok,"X-Requested-With":"XMLHttpRequest"},body:"bout_id="+encodeURIComponent(id)}).then(r=>r.json());
+const usabX=(j,an,bn)=>{if(!j||j.status!=="success"||!Array.isArray(j.scores)||!j.bout)return null;const w1=j.bout.wrestler1||{},ln=C(w1.last_name).toLowerCase(),fn=C(w1.first_name).toLowerCase();const has=n=>{n=C(n).toLowerCase();return !!ln&&n.endsWith(ln)&&(!fn||n.startsWith(fn[0]))};const s1=has(an)?"a":has(bn)?"b":"";if(!s1)return null;const s2=s1==="a"?"b":"a";
+return j.scores.map(e=>{const q=[C(e.period&&e.period.name),e.clock_seconds==null?null:+e.clock_seconds];const r=[];if(e.score1&&e.score1.id!=null)r.push(q.concat([s1,C(e.score1.name),+e.score1.points||0]));if(e.score2&&e.score2.id!=null)r.push(q.concat([s2,C(e.score2.name),+e.score2.points||0]));if(e.comment!=null)r.push(q.concat(["",C(e.comment),0]));return r}).flat()};
+const dualT=isU&&[...document.querySelectorAll("table")].find(t=>t.rows.length>2&&t.rows[0].cells.length>=4&&/^weight$/i.test(C(t.rows[0].cells[0].textContent))&&/summary/i.test(C(t.rows[0].cells[1].textContent)));
+if(dualT){const ab=[C(dualT.rows[0].cells[2].textContent),C(dualT.rows[0].cells[3].textContent)];
+const h2=document.querySelector("main h2"),tt=C(h2?h2.textContent:"").replace(/^[^:]*:\s*/,"").split(/\s+vs\.?\s+/i);const full=[tt[0]||ab[0],tt[1]||ab[1]];
+const rows=[];let fin=[0,0];[...dualT.rows].slice(1).forEach(tr=>{const c=[...tr.cells];if(c.length<3)return;if(/final/i.test(C(c[0].textContent))){fin=[+C(c[c.length-2].textContent)||0,+C(c[c.length-1].textContent)||0];return}if(c.length<4)return;
+const a=c[0].querySelector("[href*=boutClicked]"),bm=a&&a.getAttribute("href").match(/boutClicked\('([^']+)'/);const w=C(c[0].textContent),sm=C(c[1].textContent),p=[+C(c[2].textContent)||0,+C(c[3].textContent)||0];
+const row={w,bid:bm?bm[1]:"",n1:"",n2:"",win:"",t:"",d:"",p,txt:sm};let m=sm.match(/^(.*?),\s*([^,]+?)\s+over\s+(.*?),\s*([^,(]+?)\s*\((.*)\)\s*$/i);
+if(m){const wi=ab.indexOf(C(m[2]))>=0?ab.indexOf(C(m[2])):(p[0]>p[1]?0:p[1]>p[0]?1:-1);if(wi>=0){const W=C(m[1]),L=C(m[3]);row.n1=wi===0?W:L;row.n2=wi===0?L:W;row.win=wi===0?"a":"b";const r=RES(m[5])||{t:"",d:""};row.t=r.t||"DEC";row.d=C(r.d.replace(/\(\s*\)/g,""))}}
+else if(m=sm.match(/^(.*?),\s*([^,]+?)\s+(?:received a |won by |by )?(forfeit|ff|bye)/i)){const wi=ab.indexOf(C(m[2]))>=0?ab.indexOf(C(m[2])):(p[0]>p[1]?0:1);if(wi===0)row.n1=C(m[1]);else row.n2=C(m[1]);row.win=wi===0?"a":"b";row.t="FORF"}
+else if(/double forfeit|dff/i.test(sm))row.win="dff";rows.push(row)});
+const todo=rows.filter(r=>r.bid&&r.t&&r.t!=="FORF");let ok=0;await pool(todo,async r=>{const x=usabX(await usabPost(r.bid),r.n1,r.n2);if(x){r.x=x;ok++}},4,"Getting scoring");SC={asked:todo.length,ok};
+const hd=document.querySelector("header h1"),dm=C(hd?hd.textContent:"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+D={v:V,kind:"dualResults",site:"USA Bracketing",source:location.href.split("?")[0],event:C(hd&&hd.querySelector("div")?hd.querySelector("div").textContent:document.title),date:dm?dm[3]+"-"+dm[1].padStart(2,"0")+"-"+dm[2].padStart(2,"0"):"",teams:full,abbr:ab,rows,final:fin,scoring:SC,saved:new Date().toISOString()};
+const T=JSON.stringify(D);say("<b>Grab results v"+V+"</b><br>Dual meet: "+full[0]+" "+fin[0]+", "+full[1]+" "+fin[1]+"<br>"+rows.filter(r=>r.win).length+" bouts, scoring for "+ok+" of "+todo.length+".<br><span style='font-size:14px;color:#5d6a62'>In the scorer: Import results, Paste.</span><br><button style='"+btn+"' id='grC'>Copy</button><button style='"+btn+"' id='grF'>Save file</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grX'>Close</button><div id='grM' style='font-size:14px;margin-top:6px'></div>");
+const msg=t=>box.querySelector("#grM").textContent=t;const name="dual-"+(full.join(" vs ").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")||"meet")+".json";
+box.querySelector("#grC").onclick=()=>{const ok2=()=>msg("Copied. Now paste it in the scorer.");const fb=()=>{const ta=document.createElement("textarea");ta.value=T;ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok2()}catch(e){msg("Couldn't copy. Use Save file.")}ta.remove()};navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(T).then(ok2,fb):fb()};
+box.querySelector("#grF").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([T],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg("Saved "+name+".")};
+box.querySelector("#grX").onclick=()=>box.remove();return}
 if(isU){
 /* USA Bracketing: each weight's bracket is a grid table. Names sit on lines, results sit just under the winner's line, bout numbers sit beside each bracket box. */
 const parse=(doc,label)=>{
