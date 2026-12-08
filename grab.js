@@ -1,9 +1,9 @@
 (async()=>{
-const V=7,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=8,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
-say("<b>Grab results</b><br>Reading brackets…");
+say("<b>Grab results v"+V+"</b><br>Reading brackets…");
 const RES=s=>{s=C(s);let m;
 if(!s)return null;
 if(/^DFF|^NC\b/i.test(s))return{t:"",d:""};
@@ -17,7 +17,7 @@ if(/^BYE/i.test(s))return{t:"BYE",d:""};
 if(m=s.match(/^(Dec|SV-?\d*|TB-?\d*|UTB|OT)\b\s*(.*)$/i))return{t:"DEC",d:C((/^dec/i.test(m[1])?"":m[1]+" ")+m[2])};
 return{t:"DEC",d:s}};
 let SC=null;const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;const m=s.match(/^(\d+)(ST|ND|RD|TH)$/);return m?+m[1]:0};
-const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
+const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results v"+V+"</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
 const getDoc=async u=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw 0;return r.text()};
 let D;
 const isU=/usabracketing\.com$/.test(H)||!!document.querySelector("select[name=weight],table[cellpadding='0']"),isF=!isU&&(/flowrestling|floarena/.test(H)||!!self.__next_f||document.documentElement.dataset.vertical==="flowrestling");
@@ -92,7 +92,9 @@ return{w:C(o.text),bouts:out}});
 /* Move-by-move scoring: Flo loads it when a match is opened. Watch for that once (you tap a match), then ask the same way for each of your matches. */
 let who="";try{who=localStorage.getItem("grabResultsWho")||""}catch(e){}
 who=C(prompt("Grab results: also get the move-by-move scoring? Type your team as this bracket spells it, or wrestlers' names separated by commas. Leave blank to skip.",who||"Westfield"));try{localStorage.setItem("grabResultsWho",who)}catch(e){}
-if(who){const keys=who.toLowerCase().split(/\s*,\s*/).filter(Boolean),todo=[];ws.forEach(w=>w&&w.bouts.forEach(b=>{if(b.id&&b.t!=="BYE"&&b.t!=="FORF"&&[b.a,b.at,b.b,b.bt].some(v=>keys.includes(C(v).toLowerCase())))todo.push(b)}));
+const find=w=>{const keys=w.toLowerCase().split(/\s*,\s*/).filter(Boolean),t=[];ws.forEach(x=>x&&x.bouts.forEach(b=>{if(b.id&&b.t!=="BYE"&&b.t!=="FORF"&&[b.a,b.at,b.b,b.bt].some(v=>keys.includes(C(v).toLowerCase())))t.push(b)}));return t};
+let todo=who?find(who):[];for(let n=0;who&&!todo.length&&n<3;n++){who=C(prompt("No matches found for \""+who+"\" in this event. This event may list wrestlers by state or club, not school. Type a wrestler's full name (or several, separated by commas), or leave blank to skip.",""));if(who){todo=find(who);try{localStorage.setItem("grabResultsWho",who)}catch(e){}}}
+if(who){
 const rsc=t=>{for(const line of String(t).split("\n")){const i=line.indexOf(":");if(i<0)continue;try{const j=JSON.parse(line.slice(i+1));if(j&&j.bout&&Array.isArray(j.transcript))return j}catch(e){}}return null};
 if(todo.length){const of=window.fetch;let done;const got=new Promise(r=>done=r);
 window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(h["next-action"]&&o&&o.body!=null)pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)done({url:typeof u==="string"?u:u.url,h,body:o.body,j})},()=>{}),()=>{})}catch(e){}return pr};
