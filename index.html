@@ -110,6 +110,27 @@ button, input, select { font: inherit; color: inherit; }
 .hl-r:first-of-type .hl-i { background: var(--green); color: #fff; }
 .hl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hl-r b { font-variant-numeric: tabular-nums; }
+#schedView { padding-block: 16px 40px; } .sc-head { display: flex; justify-content: space-between; align-items: center; } #schedView .thead h2 { margin: 0 0 10px; }
+.sc-row { display: grid; grid-template-columns: 44px minmax(0,1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.hpanel .sc-row:first-of-type, .sc-item:first-child .sc-row { border-top: 0; }
+.sc-d { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 46px; border-radius: 10px; background: color-mix(in srgb, var(--green) 10%, transparent); color: var(--green); line-height: 1; }
+.sc-d b { font-size: 19px; font-variant-numeric: tabular-nums; } .sc-d span { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; }
+.sc-t { display: flex; flex-direction: column; min-width: 0; }
+.sc-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-t small { font-size: 12px; color: var(--muted); }
+.ha { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; vertical-align: 1px; margin-right: 6px; }
+.haH { background: var(--green); color: #fff; } .haA { background: var(--line); color: var(--fg); } .haN { background: var(--line); color: var(--muted); }
+.sc-r { font-weight: 700; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sc-r.rW { color: var(--green); } .sc-r.rL { color: var(--red); } .sc-r.go { color: var(--green); font-size: 13px; } .sc-r.x { color: var(--red); font-size: 12px; font-weight: 600; }
+.sc-row.cx .sc-t b { text-decoration: line-through; color: var(--muted); } .sc-row.cx .sc-d { opacity: .5; }
+.sc-row.past .sc-d { background: var(--line); color: var(--muted); }
+.sc-item { border-top: 1px solid var(--line); } .sc-item .sc-row { border-top: 0; }
+.sc-item.next { background: color-mix(in srgb, var(--green) 6%, transparent); border-radius: 12px; padding: 0 8px; margin: 0 -8px; }
+.sc-ed { display: flex; gap: 8px; align-items: center; padding: 0 0 10px 56px; font-size: 13px; } .sc-ed .chip { min-height: 30px; font-size: 12px; } .sc-ed .linkb { color: var(--muted); }
+.sc-list { margin-bottom: 14px; } .sc-prev { font-size: 14px; padding: 4px 0; } .sc-prev span { color: var(--muted); font-size: 12px; } .sc-prev.cx { text-decoration: line-through; color: var(--muted); }
+.hh-next { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "k k" "n n" "s s"; text-align: left; width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--board-fg); font: inherit; cursor: pointer; }
+.hh-next span { grid-area: k; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #6fdc94; font-weight: 700; }
+.hh-next b { grid-area: n; font-size: 17px; margin-top: 2px; } .hh-next small { grid-area: s; color: var(--board-muted); font-size: 12.5px; }
 .ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -202,7 +223,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Views: each part shows only on its own page */
 body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
-body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]) { display: none !important; }
+body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
 body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
@@ -637,6 +658,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <section id="statsView" aria-label="Season stats"></section>
   <section id="profView" aria-label="Wrestler profile"></section>
   <section id="importView" aria-label="Import results"></section>
+  <section id="schedView" aria-label="Schedule"></section>
   <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
@@ -1919,6 +1941,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
           } catch (e) {}
         }
       } else if (roster.length) ghRoster();
+      let sDirty = false; try { sDirty = localStorage.getItem(SCHED_DIRTY) === "1"; } catch (e) {}
+      if (sDirty) keepSched(true);
+      else {
+        const sr = await ghReq("schedule.json");
+        if (sr && sr.content && sr.sha !== ghSha["schedule.json"]) { ghSha["schedule.json"] = sr.sha; try { const l = cleanSched(JSON.parse(b64d(sr.content)).list); sched = l; keepSched(false); if (document.body.dataset.view === "schedule") renderSchedule(); } catch (e) {} }
+        else if (!(sr && sr.content) && sched.length) keepSched(true);
+      }
       keepSeen(); ghLastSync = Date.now();
       try { localStorage.removeItem(GH_DIRTY); } catch (e) {}
       if (document.body.dataset.view === "home") renderHome();
@@ -2983,6 +3012,20 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tImp.target = ""; tourChanged(); setView("tours"); renderTour(); window.scrollTo(0, 0);
     }
   }
+  $("schedView").addEventListener("input", (e) => { if (e.target.id === "scText") { sImp.text = e.target.value; sImp.msg = ""; } });
+  $("schedView").addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-scp],[data-sk],[data-sx],[data-sdel],[data-sch],[data-sedit]"); if (!t) return;
+    if (t.dataset.sedit) { sImp.edit = !sImp.edit; renderSchedule(); return; }
+    if (t.dataset.sk) { const x = sched[Number(t.dataset.sk)]; if (x) { x.k = x.k === "dual" ? "tour" : "dual"; keepSched(true); renderSchedule(); } return; }
+    if (t.dataset.sx) { const x = sched[Number(t.dataset.sx)]; if (x) { x.x = !x.x; keepSched(true); renderSchedule(); } return; }
+    if (t.dataset.sdel) { sched.splice(Number(t.dataset.sdel), 1); keepSched(true); renderSchedule(); return; }
+    if (t.dataset.sch) { schedClick(Number(t.dataset.sch)); return; }
+    const a = t.dataset.scp;
+    const read = (txt) => { sImp.text = txt; sImp.list = parseSched(txt); sImp.msg = sImp.list.length ? "" : "Couldn't find any events. Each event needs its name and a date like \"Sat, Dec. 5 2026\"."; if (!sImp.list.length) sImp.list = null; renderSchedule(); };
+    if (a === "paste") { try { const x = await navigator.clipboard.readText(); if (x) { read(x); return; } } catch (er) {} sImp.msg = "Couldn't read the clipboard. Tap in the box, paste, then tap Read."; renderSchedule(); const b = $("scText"); if (b) b.focus(); return; }
+    if (a === "read") { read(($("scText") || {}).value || sImp.text); return; }
+    if (a === "save" && sImp.list) { sched = sImp.list; sImp.list = null; sImp.text = ""; sImp.msg = ""; sImp.edit = false; keepSched(true); renderSchedule(); window.scrollTo(0, 0); }
+  });
   $("importView").addEventListener("click", (e) => { const b = e.target.closest("[data-ta]"); if (b && b.dataset.ta.startsWith("ti")) impAction(b.dataset.ta, b); });
   $("importView").addEventListener("input", (e) => { const x = e.target; if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; } else if (x.id === "tiTeam") { tImp.team = x.value; impRender(); } });
   $("tour").addEventListener("input", (e) => {
@@ -3065,13 +3108,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 54";
+  const APP_VERSION = "Update 55";
   const VIEW_KEY = "dualMeetScorer.view";
-  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "" };
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#schedView", "schedule"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -3089,14 +3132,107 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "stats") renderStats();
     else if (v === "profile") renderProfile();
     else if (v === "import") renderImport();
+    else if (v === "schedule") renderSchedule();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
     window.scrollTo(0, 0);
   }
   function showTour(on) { setView(on ? "tours" : "home"); }
-  // Below the tiles: the latest results and this season's leaders.
-  function homeMore(cs, SS) {
+  // ---- Schedule: pasted from the team's schedule page; shown on Home and linked to results. ----
+  const SCHED_KEY = "dualMeetScorer.schedule", SCHED_DIRTY = "dualMeetScorer.schedDirty";
+  let sched = []; try { sched = cleanSched(JSON.parse(localStorage.getItem(SCHED_KEY) || "[]")); } catch (e) {}
+  const sImp = { text: "", msg: "", list: null, edit: false };
+  function cleanSched(l) {
+    const d = (v) => /^\d{4}-\d\d-\d\d$/.test(v || "") ? v : "";
+    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.n === "string" && d(x.d)).slice(0, 80).map((x) => ({ id: typeof x.id === "string" ? x.id.slice(0, 20) : uid(), n: x.n.slice(0, 80), ha: ["H", "A", "N"].includes(x.ha) ? x.ha : "", d: x.d, e: d(x.e) || "", tm: typeof x.tm === "string" ? x.tm.slice(0, 20) : "", k: x.k === "dual" ? "dual" : "tour", x: !!x.x }));
+  }
+  function keepSched(dirty) {
+    try { localStorage.setItem(SCHED_KEY, JSON.stringify(sched)); if (dirty) localStorage.setItem(SCHED_DIRTY, "1"); } catch (e) {}
+    if (dirty && ghOn()) ghQueue(() => ghPut("schedule.json", { list: sched }, "Update schedule").then(() => { try { localStorage.removeItem(SCHED_DIRTY); } catch (e) {} }), "Schedule saved to GitHub");
+  }
+  const MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  const TOURISH = /invit|classic|duals?\b|tny|tourn|sectional|regional|semi|state\b|championship|open\b|scramble|quad|tri\b|super/i;
+  // Reads lines like "Shamrock Duals (H)" / "Sat, Dec. 5 2026" / "9:00 AM EST" (a "Canceled:" line marks the next event).
+  function parseSched(text) {
+    const L = String(text || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean), out = []; let cur = null, cancel = false;
+    const pd = (x) => { let m = x.match(/^(?:[A-Za-z]{3,9},?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/); if (m && MONS[m[1].toLowerCase().slice(0, 4)] || m && MONS[m[1].toLowerCase().slice(0, 3)]) { const mo = MONS[m[1].toLowerCase().slice(0, 4)] || MONS[m[1].toLowerCase().slice(0, 3)]; return `${m[3]}-${String(mo).padStart(2, "0")}-${m[2].padStart(2, "0")}`; }
+      m = x.match(/^(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`; } return ""; };
+    for (const x of L) {
+      if (/^cancel+ed:?$/i.test(x)) { cancel = true; continue; }
+      const d = pd(x);
+      if (d && cur && !cur.d) { cur.d = d; continue; }
+      if (/^(\d{1,2}:\d\d\s*[ap]\.?m\.?|tbd|tba)\b/i.test(x) && cur && !cur.tm) { cur.tm = x.replace(/\s*(EST|EDT|CST|CDT|ET|CT)$/i, "").toUpperCase().replace(/\s+/g, " "); continue; }
+      if (d) continue;
+      const m = x.match(/^(.*?)\s*\((H|A|N|Home|Away|Neutral)\)\s*$/i), n = (m ? m[1] : x).replace(/^cancel+ed:?\s*/i, "").trim();
+      if (!n) continue;
+      cur = { id: uid(), n: n.slice(0, 80), ha: m ? m[2][0].toUpperCase() : "", d: "", e: "", tm: "", k: TOURISH.test(n) ? "tour" : "dual", x: cancel || /^cancel/i.test(x) };
+      cancel = false; out.push(cur);
+    }
+    const list = out.filter((e) => e.d).sort((a, b) => a.d.localeCompare(b.d));
+    // One event over back-to-back days (a two-day invitational) becomes one entry.
+    const merged = [];
+    list.forEach((e) => { const p = merged[merged.length - 1]; if (p && p.n === e.n && !p.x && !e.x && (Date.parse(e.d) - Date.parse(p.e || p.d)) <= 2 * 864e5) { p.e = e.d; } else merged.push(e); });
+    if (merged.some((e) => /^\d/.test(e.tm) === false && e.tm === "TBD") && false) return merged;
+    return merged;
+  }
+  const oppKey = (n) => lc(n).replace(/\b(community|high school|high|school|hs|wrestling)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  // A schedule event's result: the saved dual against that opponent around that date, or the tournament on those days.
+  function schedResult(e) {
+    const t0 = Date.parse(e.d + "T00:00:00"), t1 = Date.parse((e.e || e.d) + "T23:59:59");
+    if (e.k === "dual") {
+      const k = oppKey(e.n); if (!k) return null;
+      for (const r of saved) {
+        const w = meetWhen(r); if (w < t0 - 864e5 || w > t1 + 2 * 864e5) continue;
+        const m = normalize(r && r.meet); if (!m) continue;
+        const s = ourSide(m), o = s === "h" ? "a" : "h", on = oppKey(o === "h" ? m.home : m.away);
+        if (!on || !(on.includes(k) || k.includes(on))) continue;
+        let us = 0, th = 0; m.bouts.forEach((b) => { if (b.w === s) us += pts(b); else if (b.w === o) th += pts(b); }); us -= m.ded[s]; th -= m.ded[o];
+        return { go: "saved", txt: `${us > th ? "W" : us < th ? "L" : "T"} ${us}–${th}`, cls: us > th ? "rW" : us < th ? "rL" : "" };
+      }
+      return null;
+    }
+    const t = tours.find((x) => { const w = Date.parse((x.date || "") + "T12:00:00"); return w >= t0 - 864e5 && w <= t1 + 864e5; });
+    if (!t) {
+      // A duals event: the saved duals from those days.
+      let W = 0, Lo = 0;
+      saved.forEach((r) => { const w = meetWhen(r); if (w < t0 - 864e5 || w > t1 + 2 * 864e5) return; const m = normalize(r && r.meet); if (!m) return; const s2 = ourSide(m), o2 = s2 === "h" ? "a" : "h"; let us = 0, th = 0; m.bouts.forEach((b) => { if (b.w === s2) us += pts(b); else if (b.w === o2) th += pts(b); }); if (us > th) W++; else if (us < th) Lo++; });
+      return W + Lo ? { go: "saved", txt: `${W}–${Lo} in duals`, cls: W > Lo ? "rW" : W < Lo ? "rL" : "" } : null;
+    }
+    const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
+    return { go: "tours", tid: t.id, txt: `${fpts(p.tot)} pts${pl ? ` · ${pl} placer${pl === 1 ? "" : "s"}` : ""}`, cls: "" };
+  }
+  const sDate = (d, o) => { try { return new Date(d + "T12:00:00").toLocaleDateString(undefined, o); } catch (e) { return d; } };
+  function schedRow(e, i) {
+    const r = schedResult(e), past = (e.e || e.d) < today();
+    const dd = `<span class="sc-d"><b>${sDate(e.d, { day: "numeric" })}</b><span>${sDate(e.d, { month: "short" })}</span></span>`;
+    const sub = [sDate(e.d, { weekday: "short" }) + (e.e ? "–" + sDate(e.e, { weekday: "short" }) : ""), e.tm && e.tm !== "TBD" ? e.tm : "", e.k === "dual" ? "Dual" : "Tournament"].filter(Boolean).join(" · ");
+    const right = e.x ? `<span class="sc-r x">Canceled</span>` : r ? `<span class="sc-r ${r.cls}">${esc(r.txt)}</span>` : past ? `<span class="sc-r">–</span>` : e.k === "dual" ? `<span class="sc-r go">Start ›</span>` : "";
+    return `<button type="button" class="sc-row${e.x ? " cx" : ""}${past ? " past" : ""}" data-sch="${i}">${dd}<span class="sc-t"><b>${esc(e.n)}</b><small>${e.ha ? `<i class="ha ha${e.ha}">${e.ha === "H" ? "Home" : e.ha === "A" ? "Away" : "Neutral"}</i>` : ""}${sub}</small></span>${right}</button>`;
+  }
+  function schedClick(i) {
+    const e = sched[i]; if (!e || e.x) return;
+    const r = schedResult(e);
+    if (r && r.go === "tours") { tcur = tours.find((t) => t.id === r.tid) || null; setView("tours"); renderTour(); return; }
+    if (r) { setView(r.go); return; }
+    if (e.k === "dual" && (e.e || e.d) >= today()) { openNewModal({ opp: e.n.replace(/\s+(community\s+)?high school$/i, ""), side: e.ha === "A" ? "a" : "h" }); return; }
+    setView("schedule");
+  }
+  function renderSchedule() {
+    const tdy = today(), nextI = sched.findIndex((e) => !e.x && (e.e || e.d) >= tdy);
+    let mon = "";
+    const list = sched.map((e, i) => { const m = sDate(e.d, { month: "long", year: "numeric" }); const h = m !== mon ? `<div class="shead">${m}</div>` : ""; mon = m;
+      return h + `<div class="sc-item${i === nextI ? " next" : ""}">${schedRow(e, i)}${sImp.edit ? `<div class="sc-ed"><button type="button" class="chip" data-sk="${i}">${e.k === "dual" ? "Dual" : "Tournament"}</button><button type="button" class="chip" data-sx="${i}" aria-pressed="${e.x}">Canceled</button><button type="button" class="linkb" data-sdel="${i}">Remove</button></div>` : ""}</div>`; }).join("");
+    $("schedView").innerHTML = `<div class="thead sc-head"><h2>Schedule</h2>${sched.length ? `<button type="button" class="btn" data-sedit="1">${sImp.edit ? "Done" : "Edit"}</button>` : ""}</div>` +
+      (sched.length ? `<p class="hint">${sched.filter((e) => !e.x).length} events. Tap one to start that dual or open its result.${sImp.edit ? " Switch Dual or Tournament if it guessed wrong, mark a canceled event, or remove one." : ""}</p><div class="sc-list">${list}</div>` : `<p class="hint">No schedule yet. Paste it below.</p>`) +
+      (sched.length && !sImp.edit && !sImp.list ? "" : `<div class="tcard tiCard"><b>${sched.length ? "Replace schedule" : "Import schedule"}</b><p class="hint">Copy the season schedule from the school's athletics page (each event's name with (H) or (A), its date and time) and paste it here.</p>` +
+      `<textarea class="txt" id="scText" placeholder="Paste the schedule here" aria-label="Schedule text">${esc(sImp.text)}</textarea>` +
+      `<div class="trow"><button type="button" class="btn" data-scp="paste" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button><button type="button" class="btn" data-scp="read">Read</button></div>` +
+      (sImp.msg ? `<p class="hint" role="status">${esc(sImp.msg)}</p>` : "") +
+      (sImp.list ? `<div class="sc-list">${sImp.list.map((e) => `<div class="sc-prev${e.x ? " cx" : ""}"><b>${sDate(e.d, { month: "short", day: "numeric" })}${e.e ? "–" + sDate(e.e, { day: "numeric" }) : ""}</b> ${esc(e.n)} <span>${e.ha || ""} · ${e.tm || "TBD"} · ${e.k === "dual" ? "Dual" : "Tournament"}${e.x ? " · Canceled" : ""}</span></div>`).join("")}</div><div class="trow"><button type="button" class="btn" data-scp="save" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ${sImp.list.length} events</button></div>` : "") + `</div>`);
+  }
+  // Below the tiles: the latest results and what's next on the schedule.
+  function homeMore(cs) {
     const items = [];
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s = ourSide(m), o = s === "h" ? "a" : "h"; let us = 0, th = 0;
       m.bouts.forEach((b) => { if (b.w === s) us += pts(b); else if (b.w === o) th += pts(b); }); us -= m.ded[s]; th -= m.ded[o];
@@ -3106,11 +3242,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     items.sort((a, b) => b.when - a.when);
     const dt = (w) => { try { return new Date(w).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return ""; } };
     const recent = items.slice(0, 5).map((x) => `<button type="button" class="hrow" data-go="${x.go}"${x.tid ? ` data-tid="${esc(x.tid)}"` : ""}><span class="hr-d">${dt(x.when)}</span><span class="hr-t"><b>${esc(x.t)}</b><small>${x.k}</small></span><span class="hr-s${x.r ? " r" + x.r : ""}">${x.r ? x.r + " " : ""}${esc(x.sc)}</span></button>`).join("");
-    const R = SS.rows.filter((p) => p.W + p.L);
-    const top = (key, lab, f, n = 3) => { const l = R.slice().sort((a, b) => f(b) - f(a) || b.W - a.W).filter((p) => f(p) > 0).slice(0, n); return l.length ? `<div class="hl"><h4>${lab}</h4>${l.map((p, i) => `<button type="button" class="hl-r" data-prof="${esc(p.n)}"><span class="hl-i">${i + 1}</span><span class="hl-n">${esc(p.n)}</span><b>${key(p)}</b></button>`).join("")}</div>` : ""; };
-    const leaders = top((p) => `${p.W}–${p.L}`, "Most wins", (p) => p.W) + top((p) => p.FALL, "Most falls", (p) => p.FALL) + top((p) => p.T, "Most takedowns", (p) => p.T);
+    const tdy = today(), up = sched.map((e, i) => [e, i]).filter(([e]) => !e.x && (e.e || e.d) >= tdy).slice(0, 5);
     return `<div class="hmore"><section class="hpanel"><div class="hp-h"><h3>Recent results</h3><button type="button" class="linkb" data-go="saved">All meets</button></div>${recent || `<p class="hint">Results show here once you save a meet or add a tournament.</p>`}</section>` +
-      `<section class="hpanel"><div class="hp-h"><h3>${esc(cs)} leaders</h3><button type="button" class="linkb" data-go="stats">Season stats</button></div>${leaders || `<p class="hint">Leaders show here once ${esc(myTeam())} has results this season.</p>`}</section></div>`;
+      `<section class="hpanel"><div class="hp-h"><h3>Up next</h3><button type="button" class="linkb" data-go="schedule">${sched.length ? "Full schedule" : "Add schedule"}</button></div>${up.length ? up.map(([e, i]) => schedRow(e, i)).join("") : `<p class="hint">${sched.length ? "Nothing left on the schedule." : "Paste your season schedule to see what's next here."}</p>`}</section></div>`;
   }
   function renderHome() {
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
@@ -3135,6 +3269,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<section class="hhero"><div class="hh-top"><span class="hh-app">${esc(cs)} season</span></div>` +
       `<div class="hh-team">${esc(myTeam())}<span>Wrestling</span></div>` +
       (started ? `<button type="button" class="hh-live" data-go="dual"><span class="hh-dot"></span><span>Live · ${esc(teamOf(s))} ${us} – ${them} ${esc(teamOf(o))}</span><b>Resume ›</b></button>` :
+        (() => { const n = sched.find((e) => !e.x && (e.e || e.d) >= today()); return n ? `<button type="button" class="hh-next" data-sch="${sched.indexOf(n)}"><span>Up next</span><b>${esc(n.n)}</b><small>${sDate(n.d, { weekday: "short", month: "short", day: "numeric" })}${n.tm && n.tm !== "TBD" ? " · " + esc(n.tm) : ""}${n.ha ? " · " + (n.ha === "H" ? "Home" : n.ha === "A" ? "Away" : "Neutral") : ""}</small></button>` : ""; })() +
         `<div class="hh-stats"><div><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "–"}</b><span>Duals</span></div><div><b>${tCount}</b><span>Tournaments</span></div><div><b>${SS.rows.length}</b><span>Wrestlers</span></div></div>`) +
       `</section>` +
       `<div class="hgrid">` +
@@ -3148,10 +3283,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tile("settings", "settings", "Settings", $("ghBtn").hidden ? `Team: ${myTeam()}` : `GitHub ${ghOn() ? (ghLastSync ? "synced " + new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "connected") : "not set up"}`) +
       `</div>` +
       (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>` : "") +
-      homeMore(cs, SS) +
+      homeMore(cs) +
       `<p class="hfoot">Version ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
   $("home").addEventListener("click", (e) => {
+    const sc = e.target.closest("[data-sch]"); if (sc) { schedClick(Number(sc.dataset.sch)); return; }
     const b = e.target.closest("[data-go]"); if (!b) return;
     const g = b.dataset.go;
     if (g === "new") openNewModal();
@@ -3230,11 +3366,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const o = opps.find((x) => x.team.toLowerCase() === $("nmOpp").value.trim().toLowerCase());
     $("nmFill").textContent = o ? `${o.team}'s saved lineup will be filled in.` : opps.length ? "Pick a saved team to fill in their lineup." : "";
   }
-  function openNewModal() {
+  function openNewModal(pre) {
     if (!canWrite) return;
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
-    nm = { side: s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
-    $("nmOpp").value = "";
+    nm = { side: pre && pre.side ? pre.side : s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
+    $("nmOpp").value = pre && pre.opp ? pre.opp : "";
     $("nmOppList").innerHTML = opps.filter((x) => !x.own && !isOurs(x.team)).map((x) => `<option value="${esc(x.team)}"></option>`).join("");
     $("nmNote").textContent = meet.sample ? `The sample meet is cleared. ${myTeam()}'s lineup starts empty.`
       : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. ${myTeam()}'s lineup carries over.`
