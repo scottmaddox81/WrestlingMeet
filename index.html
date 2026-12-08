@@ -2453,7 +2453,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<div class="chips">${[4, 6, 8].map((n) => `<button type="button" class="chip" data-ta="places" data-v="${n}" aria-pressed="${t.places === n}">${n} places</button>`).join("")}</div></div>` +
       `<div class="tscore"><b id="tTot"></b><span id="tBrk"></span></div></div>` +
       t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
-      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button></div>` +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen" aria-expanded="${tImp.open}">Import results</button></div>` +
+      (tImp.open ? impHTML() : "") +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
       `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
     renderTourTotals();
@@ -2538,13 +2539,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const D = tImp.D, ts = D ? impTeams(D) : [];
     let prev = "";
     if (D) {
-      const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && tours.find((x) => lc(x.name) === lc(t.name));
+      const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && (tcur || tours.find((x) => lc(x.name) === lc(t.name)));
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
         `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
         (t ? (t.wrestlers.length
           ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""} · ${fpts(q.tot)} pts</span></div>`; }).join("")}</div>` +
             `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>` +
-            `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Update ${esc(old.name)}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
+            `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">${tcur ? "Update this tournament" : "Update " + esc(old.name)}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
           : `<p class="hint">No ${esc(tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it.` : "No teams found in this grab."}</p>`);
     }
     return `<div class="tcard tiCard"><b>Import results</b>` +
@@ -2572,7 +2573,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       f.click(); return;
     }
     if ((a === "tiNew" || a === "tiUpd") && tImp.D && tImp.team) {
-      const nt = impBuild(tImp.D, tImp.team), old = a === "tiUpd" && tours.find((x) => lc(x.name) === lc(nt.name));
+      const nt = impBuild(tImp.D, tImp.team), old = a === "tiUpd" && (tcur || tours.find((x) => lc(x.name) === lc(nt.name)));
       if (old) {
         // Keep anything scored by hand: wrestlers not in the grab stay, and a match's recorded score stays with the same opponent.
         nt.wrestlers.forEach((w) => {
@@ -2581,8 +2582,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
           w.m.forEach((m) => { const om = ow.m.find((x) => lc(x.opp) && lc(x.opp) === lc(m.opp) && x.log.length); if (om) { m.log = om.log; m.tm = om.tm; } });
           ow.w = w.w || ow.w; ow.place = w.place; ow.m = w.m;
         });
+        // Wrestlers with no results yet (an empty starter row, roster names who didn't enter) drop off.
+        old.wrestlers = old.wrestlers.filter((w) => w.m.some((m) => resOf(m)));
         old.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
-        old.places = nt.places; old.team = nt.team; old.src = nt.src; if (!old.date) old.date = nt.date;
+        old.places = nt.places; old.team = nt.team; old.src = nt.src; if (!old.name) old.name = nt.name; if (!old.date) old.date = nt.date;
         tcur = old;
       } else { tours.unshift(nt); tcur = nt; }
       tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = "";
@@ -2608,7 +2611,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const a = b.dataset.ta, v = b.dataset.v;
     if (a === "back") { showTour(false); return; }
     if (a.startsWith("ti")) { impAction(a, b); return; }
-    if (a === "list") { tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
+    if (a === "list") { tImp.open = false; tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
     if (a === "new") {
       tcur = normTour({ id: uid(), date: today(), team: myTeam(), division: meet.division, places: 6 });
       // Start with the Westfield roster, or one empty wrestler.
@@ -2622,7 +2625,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const row = b.closest("[data-tid]");
     if (row) {
       const id = row.dataset.tid;
-      if (a === "open") { tcur = tours.find((t) => t.id === id) || null; tDelArm = ""; keepTours(); renderTour(); window.scrollTo(0, 0); }
+      if (a === "open") { tImp.open = false; tcur = tours.find((t) => t.id === id) || null; tDelArm = ""; keepTours(); renderTour(); window.scrollTo(0, 0); }
       else if (a === "del") {
         if (tDelArm !== id) { tDelArm = id; renderTour(); return; }
         tDelArm = ""; tours = tours.filter((t) => t.id !== id); keepTours(); ghDeleteTour(id); renderTour();
@@ -2663,7 +2666,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:30 AM";
+  const APP_VERSION = "Dec 8, 11:05 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
