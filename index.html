@@ -1715,11 +1715,16 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       delArm = ""; deleteSaved(id);
       return;
     }
-    // The meet on screen saves itself first, then the saved one opens on the score sheet.
+    openSavedMeet(id);
+  });
+  // The meet on screen saves itself first, then the saved one opens on the score sheet.
+  function openSavedMeet(id) {
+    const rec = saved.find((r) => r.id === id); if (!rec || !canWrite) { setView("saved"); return; }
+    if (meet.sid === id) { setView("dual"); return; }
     pendingOpen = rec;
     if (!meet.sample && (totals().n > 0 || meet.sid)) saveCurrent(true);
-    doOpen(); setView("dual");
-  });
+    doOpen(); setView("dual"); window.scrollTo(0, 0);
+  }
   function deleteSaved(id) {
     saved = saved.filter((r) => r.id !== id); keepLocal(); renderSaved();
     if (savedCol) savedCol.doc(id).delete().catch(() => {});
@@ -3141,7 +3146,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 59";
+  const APP_VERSION = "Update 60";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
@@ -3222,7 +3227,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         const s = ourSide(m), o = s === "h" ? "a" : "h", on = oppKey(o === "h" ? m.home : m.away);
         if (!on || !(on.includes(k) || k.includes(on))) continue;
         let us = 0, th = 0; m.bouts.forEach((b) => { if (b.w === s) us += pts(b); else if (b.w === o) th += pts(b); }); us -= m.ded[s]; th -= m.ded[o];
-        return { go: "saved", txt: `${us > th ? "W" : us < th ? "L" : "T"} ${us}–${th}`, cls: us > th ? "rW" : us < th ? "rL" : "" };
+        return { go: "saved", mid: r.id, txt: `${us > th ? "W" : us < th ? "L" : "T"} ${us}–${th}`, cls: us > th ? "rW" : us < th ? "rL" : "" };
       }
       return null;
     }
@@ -3248,6 +3253,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const e = sched[i]; if (!e || e.x) return;
     const r = schedResult(e);
     if (r && r.go === "tours") { tcur = tours.find((t) => t.id === r.tid) || null; setView("tours"); renderTour(); return; }
+    if (r && r.mid) { openSavedMeet(r.mid); return; }
     if (r) { setView(r.go); return; }
     if (e.k === "dual" && (e.e || e.d) >= today()) { scout.ev = i; scout.opp = ""; scout.pick = {}; setView("scout"); return; }
     setView("schedule");
@@ -3349,12 +3355,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const items = [];
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s = ourSide(m), o = s === "h" ? "a" : "h"; let us = 0, th = 0;
       m.bouts.forEach((b) => { if (b.w === s) us += pts(b); else if (b.w === o) th += pts(b); }); us -= m.ded[s]; th -= m.ded[o];
-      items.push({ when: meetWhen(r), go: "saved", k: "Dual", t: `vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, r: us > th ? "W" : us < th ? "L" : "T", sc: `${us}–${th}` }); });
+      items.push({ when: meetWhen(r), go: "saved", mid: r.id, k: "Dual", t: `vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, r: us > th ? "W" : us < th ? "L" : "T", sc: `${us}–${th}` }); });
     tours.forEach((t) => { const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
       items.push({ when: Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0, go: "tours", tid: t.id, k: "Tournament", t: t.name || "Tournament", r: "", sc: `${fpts(p.tot)} pts${pl ? ` · ${pl} placer${pl === 1 ? "" : "s"}` : ""}` }); });
     items.sort((a, b) => b.when - a.when);
     const dt = (w) => { try { return new Date(w).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return ""; } };
-    const recent = items.slice(0, 5).map((x) => `<button type="button" class="hrow" data-go="${x.go}"${x.tid ? ` data-tid="${esc(x.tid)}"` : ""}><span class="hr-d">${dt(x.when)}</span><span class="hr-t"><b>${esc(x.t)}</b><small>${x.k}</small></span><span class="hr-s${x.r ? " r" + x.r : ""}">${x.r ? x.r + " " : ""}${esc(x.sc)}</span></button>`).join("");
+    const recent = items.slice(0, 5).map((x) => `<button type="button" class="hrow" data-go="${x.go}"${x.tid ? ` data-tid="${esc(x.tid)}"` : ""}${x.mid ? ` data-mid="${esc(x.mid)}"` : ""}><span class="hr-d">${dt(x.when)}</span><span class="hr-t"><b>${esc(x.t)}</b><small>${x.k}</small></span><span class="hr-s${x.r ? " r" + x.r : ""}">${x.r ? x.r + " " : ""}${esc(x.sc)}</span></button>`).join("");
     const tdy = today(), up = sched.map((e, i) => [e, i]).filter(([e]) => !e.x && (e.e || e.d) >= tdy).slice(0, 5);
     return `<div class="hmore"><section class="hpanel"><div class="hp-h"><h3>Recent results</h3><button type="button" class="linkb" data-go="saved">All meets</button></div>${recent || `<p class="hint">Results show here once you save a meet or add a tournament.</p>`}</section>` +
       `<section class="hpanel"><div class="hp-h"><h3>Up next</h3><button type="button" class="linkb" data-go="schedule">${sched.length ? "Full schedule" : "Add schedule"}</button></div>${up.length ? up.map(([e, i]) => schedRow(e, i)).join("") : `<p class="hint">${sched.length ? "Nothing left on the schedule." : "Paste your season schedule to see what's next here."}</p>`}</section></div>`;
@@ -3401,6 +3407,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   }
   $("home").addEventListener("click", (e) => {
     const sc = e.target.closest("[data-sch]"); if (sc) { schedClick(Number(sc.dataset.sch)); return; }
+    const mr = e.target.closest("[data-mid]"); if (mr) { openSavedMeet(mr.dataset.mid); return; }
     const b = e.target.closest("[data-go]"); if (!b) return;
     const g = b.dataset.go;
     if (g === "new") openNewModal();
