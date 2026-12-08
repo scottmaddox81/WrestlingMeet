@@ -1409,7 +1409,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const meets = saved.map((r) => normalize(r && r.meet)).filter(Boolean);
     let ts = []; try { ts = tours; } catch (e) {}
     const P = new Map();
-    const get = (n) => { const key = n.toLowerCase(); let p = P.get(key); if (!p) { p = { n, W: 0, L: 0, dW: 0, dL: 0, tW: 0, tL: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FF: 0, tp: 0, T: 0, E: 0, R: 0, NF: 0, places: [] }; P.set(key, p); } return p; };
+    const get = (n) => { const key = n.toLowerCase(); let p = P.get(key); if (!p) { p = { n, W: 0, L: 0, dW: 0, dL: 0, tW: 0, tL: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FF: 0, LFF: 0, tp: 0, T: 0, E: 0, R: 0, NF: 0, places: [] }; P.set(key, p); } return p; };
     const addLog = (p, log, side) => { if (log && log.length) { const c = tally(log).c[side]; p.T += c.T; p.E += c.E; p.R += c.R; p.NF += c.NF; } };
     const addWin = (p, t) => { p.W++; if (["FALL", "TF", "MD", "DEC"].includes(t)) p[t]++; else p.FF++; };
     meets.forEach((m) => {
@@ -1418,7 +1418,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         const n = b[s].trim();
         if (!n || !(b.w === "h" || b.w === "a") || !TYPES[b.t]) return;
         const p = get(n);
-        if (b.w === s) { addWin(p, b.t); p.dW++; p.tp += TYPES[b.t].pts; } else { p.L++; p.dL++; }
+        if (b.w === s) { addWin(p, b.t); p.dW++; p.tp += TYPES[b.t].pts; } else { p.L++; p.dL++; if (!["FALL", "TF", "MD", "DEC"].includes(b.t)) p.LFF++; }
         addLog(p, b.log, s);
       });
     });
@@ -1428,13 +1428,15 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       if (w.place) p.places.push(`${ord(w.place)} ${t.name || "tournament"}`);
       w.m.forEach((m) => {
         if (m.t === "BYE" || !resOf(m)) return;
-        if (resOf(m) === "W") { addWin(p, m.t || "DEC"); p.tW++; } else { p.L++; p.tL++; }
+        if (resOf(m) === "W") { addWin(p, m.t || "DEC"); p.tW++; } else { p.L++; p.tL++; if (m.t && !["FALL", "TF", "MD", "DEC"].includes(m.t)) p.LFF++; }
         addLog(p, m.log, "h");
       });
     }));
     return { meets: meets.length, tours: ts.length, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
   }
   const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
+  // Bonus %: falls, techs and majors out of every match wrestled on the mat, wins and losses (forfeits and defaults left out).
+  const bonusPct = (p) => pct(p.FALL + p.TF + p.MD, p.W - p.FF + p.L - p.LFF);
   // ---- Wrestler profile: every dual and tournament result for one of our wrestlers. ----
   const PROF_KEY = "dualMeetScorer.prof";
   let profName = ""; try { profName = localStorage.getItem(PROF_KEY) || ""; } catch (e) {}
@@ -1472,12 +1474,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     if (!profName || !p) { el.innerHTML = `<div class="thead">${back}</div><p class="empty">No results yet for ${esc(profName || "this wrestler")}.</p>`; return; }
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
-    const onMat = p.W - p.FF;
     el.innerHTML = `<div class="thead">${back}</div>` +
       `<div class="tcard phead"><div class="pname2">${esc(p.n)}</div><div class="psub">${esc(myTeam())}${wts.length ? " · " + wts.join(", ") : ""}</div>` +
       `<div class="prec"><b>${p.W}–${p.L}</b><span>${pct(p.W, p.W + p.L)} wins${p.dW + p.dL ? ` · Duals ${p.dW}–${p.dL}` : ""}${p.tW + p.tL ? ` · Tournaments ${p.tW}–${p.tL}` : ""}</span></div>` +
       (p.places.length ? `<div class="pplaces">${p.places.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `</div>` +
-      `<div class="ptiles">${tile(p.FALL, "Falls")}${tile(p.TF, "Tech falls")}${tile(p.MD, "Majors")}${tile(p.DEC, "Decisions")}${tile(p.FF, "FF / Def")}${tile(pct(p.FALL + p.TF + p.MD, onMat), "Bonus")}</div>` +
+      `<div class="ptiles">${tile(p.FALL, "Falls")}${tile(p.TF, "Tech falls")}${tile(p.MD, "Majors")}${tile(p.DEC, "Decisions")}${tile(p.FF, "FF / Def")}${tile(bonusPct(p), "Bonus")}</div>` +
       (p.T + p.E + p.R + p.NF ? `<div class="ptiles">${tile(p.T, "Takedowns")}${tile(p.E, "Escapes")}${tile(p.R, "Reversals")}${tile(p.NF, "Near-fall pts")}</div><p class="hint">Moves count only matches with scoring (scored live or imported with scoring).</p>` : "") +
       `<h3 class="ph3">All matches (${ms.filter((m) => !m.bye).length})</h3>` +
       ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div></div>${logChips(m.log, m.us)}</div>`).join("");
@@ -1489,18 +1490,17 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function renderStats() {
     const S = seasonStats();
     $("statsNote").textContent = S.meets || S.tours
-      ? `From ${S.meets} saved dual meet${S.meets === 1 ? "" : "s"} and ${S.tours} tournament${S.tours === 1 ? "" : "s"}. Bonus % is falls, techs and majors out of wins on the mat. TD, Esc, Rev and NF come from bouts scored with Match score.`
+      ? `From ${S.meets} saved dual meet${S.meets === 1 ? "" : "s"} and ${S.tours} tournament${S.tours === 1 ? "" : "s"}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
       : `Save meets or add tournaments to build season stats for each ${myTeam()} wrestler.`;
     $("statsBody").innerHTML = S.rows.map((p) => {
-      const onMat = p.W - p.FF;
       return `<tr><td class="nm"><button type="button" class="linkb pname" data-prof="${esc(p.n)}">${esc(p.n)}</button><small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
-        `<td class="n">${p.W}–${p.L}</td><td class="n">${pct(p.W, p.W + p.L)}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${pct(p.FALL + p.TF + p.MD, onMat)}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`;
+        `<td class="n">${p.W}–${p.L}</td><td class="n">${pct(p.W, p.W + p.L)}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${bonusPct(p)}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`;
     }).join("");
   }
   function statsCSV() {
     const S = seasonStats(), q = (v) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
     const head = ["Wrestler", "Wins", "Losses", "Win %", "Dual W", "Dual L", "Tourn W", "Tourn L", "Falls", "Tech falls", "Majors", "Decisions", "FF/Def/DQ wins", "Bonus %", "Dual team pts", "Takedowns", "Escapes", "Reversals", "Near-fall pts", "Placements"];
-    const rows = S.rows.map((p) => [p.n, p.W, p.L, pct(p.W, p.W + p.L), p.dW, p.dL, p.tW, p.tL, p.FALL, p.TF, p.MD, p.DEC, p.FF, pct(p.FALL + p.TF + p.MD, p.W - p.FF), p.tp, p.T, p.E, p.R, p.NF, p.places.join("; ")]);
+    const rows = S.rows.map((p) => [p.n, p.W, p.L, pct(p.W, p.W + p.L), p.dW, p.dL, p.tW, p.tL, p.FALL, p.TF, p.MD, p.DEC, p.FF, bonusPct(p), p.tp, p.T, p.E, p.R, p.NF, p.places.join("; ")]);
     return [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n");
   }
   async function saveTextFile(name, text, btn) {
@@ -2847,7 +2847,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 46";
+  const APP_VERSION = "Update 47";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "" };
   // Which views each part of the page belongs to.
