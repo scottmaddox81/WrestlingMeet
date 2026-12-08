@@ -1,5 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>MatSide</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121714">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -131,6 +135,25 @@ button, input, select { font: inherit; color: inherit; }
 .hh-next { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "k k" "n n" "s s"; text-align: left; width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--board-fg); font: inherit; cursor: pointer; }
 .hh-next span { grid-area: k; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #6fdc94; font-weight: 700; }
 .hh-next b { grid-area: n; font-size: 17px; margin-top: 2px; } .hh-next small { grid-area: s; color: var(--board-muted); font-size: 12.5px; }
+#scoutView { padding-block: 16px 40px; display: flex; flex-direction: column; gap: 12px; } #scoutView .thead { margin: 0; }
+#scoutView .scout-h { background: linear-gradient(160deg, #18211b, var(--board)); color: var(--board-fg); border-color: var(--board); gap: 4px; }
+#scoutView .scout-h .sk { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6fdc94; font-weight: 700; }
+.scout-h .sn { font-family: var(--display); font-size: 26px; font-weight: 800; text-transform: uppercase; line-height: 1.05; }
+.scout-h .sn span { color: var(--board-muted); font-size: 16px; } .scout-h small { color: var(--board-muted); }
+.sp { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.sp div { display: flex; flex-direction: column; } .sp span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); } .sp b { font-family: var(--display); font-size: 22px; } .sp div:last-child b { font-size: 14px; font-family: inherit; line-height: 1.4; } .sp small { font-size: 11px; color: var(--muted); }
+.sgrid { padding: 6px 12px; gap: 0; }
+.sr { display: grid; grid-template-columns: 34px minmax(0,1fr) 64px minmax(0,1fr); gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.sr.hd { border-top: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; padding: 4px 0; }
+.sr.hd span:nth-child(3) { text-align: center; } .sr.hd span:last-child { text-align: right; }
+.sw { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.su, .st { display: flex; flex-direction: column; min-width: 0; } .st { text-align: right; align-items: flex-end; }
+.su b, .st b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; } .su em, .st em { color: var(--muted); font-weight: 400; }
+.su select { min-height: 32px; padding: 2px 6px; font-size: 13px; font-weight: 600; }
+.su small, .st small { font-size: 11.5px; color: var(--muted); } .st small.hx.w { color: var(--green); } .st small.hx.l { color: var(--red); }
+.pj { display: flex; flex-direction: column; align-items: center; font-weight: 800; font-size: 13px; border-radius: 8px; padding: 4px 0; background: var(--line); color: var(--muted); }
+.pj small { font-weight: 600; font-size: 10.5px; opacity: .8; } .pj.w { background: var(--green-soft); color: var(--green); } .pj.l { background: var(--red-soft); color: var(--red); } .pj.tu { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+#scoutView .trow { display: flex; flex-wrap: wrap; gap: 8px; } #scoutView .trow select { width: auto; flex: 1 1 180px; }
 .ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -223,7 +246,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Views: each part shows only on its own page */
 body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
-body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]) { display: none !important; }
+body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]), body[data-view="scout"] [data-views]:not([data-views~="scout"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
 body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
@@ -609,7 +632,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="mitem" type="button" id="rosterBtn" aria-expanded="false"><b>Roster</b><small>Westfield wrestlers</small></button>
       <button class="mitem" type="button" id="oppBtn" aria-expanded="false"><b>Opponent rosters</b><small>Import from IndianaMat</small></button>
       <button class="mitem" type="button" id="ghBtn" aria-expanded="false"><b>GitHub backup</b><small id="ghMenuSub">Not set up</small></button>
-      <button class="mitem" type="button" id="copyBtn"><b>Copy results</b><small>Text for a group chat</small></button>
+      <button class="mitem" type="button" id="copyBtn"><b>Share results</b><small>IndianaMat format</small></button>
       <button class="mitem" type="button" id="newBtn"><b>New meet</b><small>Keeps Westfield lineup</small></button>
       <button class="mitem" type="button" id="tourBtn"><b>Tournaments</b><small>Westfield matches and team score</small></button>
       <button class="mitem" type="button" id="reloadBtn"><b>Reload app</b><small>Get the latest version</small></button>
@@ -659,6 +682,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <section id="profView" aria-label="Wrestler profile"></section>
   <section id="importView" aria-label="Import results"></section>
   <section id="schedView" aria-label="Schedule"></section>
+  <section id="scoutView" aria-label="Scouting report"></section>
   <section id="tour" hidden aria-label="Tournaments"></section>
   <details class="setup" id="setup">
   <summary><span class="st-t">Meet setup</span><span class="st-s" id="setupSum"></span><span class="st-c" aria-hidden="true"></span></summary>
@@ -727,6 +751,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <p class="hint" id="teamMsg" role="status" style="margin:0"></p>
     </div>
   </div>
+  <div class="saved" id="backupPanel">
+    <h2>Backup</h2>
+    <p class="hint pad">One file with every saved meet, tournament, roster, opponent and the schedule. Keep it in Files or email it to yourself. Restoring adds what's in the file; anything newer on this phone stays.</p>
+    <div class="pad trow" style="padding-bottom:14px"><button type="button" class="btn gobtn" id="bkSave">Download backup</button><button type="button" class="btn" id="bkLoad">Restore from backup</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+    <p class="hint pad" id="bkMsg" role="status"></p>
+  </div>
   <div class="saved" id="toolsPanel">
     <h2>Bookmark tools</h2>
     <p class="hint pad">Two Safari bookmarks that read a page you have open and copy it for this app. Set them up once from the tools page.</p>
@@ -769,7 +799,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
 
   <div class="dacts" id="dualActions">
-    <button class="btn" type="button" id="copyIM"><b>Copy for IndianaMat</b></button>
+    <button class="btn" type="button" id="copyIM"><b>Share results</b></button>
     <button class="btn" type="button" id="dClose">Close meet</button>
     <button class="btn" type="button" id="dNew">New meet</button>
     <button class="btn" type="button" id="dSaved">Saved meets</button>
@@ -2023,18 +2053,15 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const T = totals();
     return `${homeN} vs ${awayN}\n${lines.join("\n")}\nFinal Score: ${homeN} ${T.Hf}, ${awayN} ${T.Af}`;
   }
-  $("copyIM").addEventListener("click", () => {
-    const text = matbossText(), out = $("copyOut"), b = $("copyIM").querySelector("b");
-    const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); b.textContent = "Select and copy below"; };
-    try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; b.textContent = "Copied for IndianaMat"; setTimeout(() => { b.textContent = "Copy for IndianaMat"; }, 1800); }, fallback); } catch (e) { fallback(); }
-  });
-  $("copyBtn").addEventListener("click", () => {
-    const text = resultsText(); const out = $("copyOut"); const btn = $("copyBtn");
-    const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); btn.querySelector("b").textContent = "Select and copy below"; setMenu(false); };
-    try {
-      navigator.clipboard.writeText(text).then(() => { out.hidden = true; btn.querySelector("b").textContent = "Copied"; setTimeout(() => { btn.querySelector("b").textContent = "Copy results"; }, 1600); }, fallback);
-    } catch (e) { fallback(); }
-  });
+  // Share results in IndianaMat's format: the phone's share sheet (Messages, Mail, IndianaMat's paste box), or copy.
+  async function shareText(title, text, label, out) {
+    const set = (t) => { if (label) { const o = label.textContent; label.textContent = t; setTimeout(() => { label.textContent = o; }, 1800); } };
+    try { if (navigator.share) { await navigator.share({ title, text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); if (out) out.hidden = true; set("Copied"); return; } catch (e) {}
+    if (out) { out.value = text; out.hidden = false; out.focus(); out.select(); set("Select and copy below"); }
+  }
+  $("copyIM").addEventListener("click", () => shareText(`${meet.home} vs ${meet.away}`, matbossText(), $("copyIM").querySelector("b"), $("copyOut")));
+  $("copyBtn").addEventListener("click", () => { setMenu(false); shareText(`${meet.home} vs ${meet.away}`, matbossText(), $("copyBtn").querySelector("b"), $("copyOut")); });
 
   // ---- Live sharing: one shared meet document; scorers write, everyone else watches. ----
   let docRef = null, syncTimer = null, writing = false, dirty = false, userKnown = true;
@@ -2722,7 +2749,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<button type="button" class="linkb" data-ta="tfAll">${t.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)) ? "Collapse all" : "Expand all"}</button></div>`; })() : "") +
       t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
       `<p class="empty" id="tfNone" hidden>No wrestlers match. <button type="button" class="linkb" data-ta="tfClear">Clear filters</button></p>` +
-      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Share results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
       `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
     renderTourTotals();
@@ -2747,6 +2774,17 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     tot.textContent = `${tcur.team} ${fpts(p.tot)} pts`;
     $("tBrk").textContent = `Advancement ${fpts(p.adv)} · Bonus ${fpts(p.bonus)} · Placement ${fpts(p.pl)}`;
     $("tour").querySelectorAll(".twr").forEach((c) => { const w = tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; const q = wrPts(w, tcur.places); c.querySelector("[data-wp]").textContent = `${q.W}–${q.L} · ${fpts(q.tot)} pts`; });
+  }
+  // Tournament results, one line per match the way IndianaMat takes bout results.
+  function tourShareText(t) {
+    const team = t.team || myTeam(), lines = [];
+    t.wrestlers.slice().sort((a, b) => (a.w || 999) - (b.w || 999)).forEach((w) => w.m.forEach((m) => {
+      const r = resOf(m); if (!r || m.t === "BYE") return;
+      const me = `${w.n.trim() || "Unknown"} (${team})`, op = `${m.opp.trim() || "Unknown"} (${m.ot.trim() || "Unknown"})`, d = m.d.trim();
+      const det = ["FALL", "DEF", "DQ"].includes(m.t) ? (/^\d{1,2}:\d{2}$/.test(d) ? " " + d : "") : ["DEC", "MD", "TF"].includes(m.t) && d ? " " + d : "";
+      lines.push(`${w.w || ""}, ${r === "W" ? me + " over " + op : op + " over " + me}, Win ${MBT[m.t] || "Dec"}${det}${m.br === "place" ? " (" + (w.place ? ord(w.place) : "place") + ")" : ""}`);
+    }));
+    return `${t.name || "Tournament"}${t.date ? " " + t.date : ""}\n${lines.join("\n")}\n${team}: ${fpts(tourPts(t).tot)} team points`;
   }
   function tourText(t) {
     const p = tourPts(t);
@@ -3012,6 +3050,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       tImp.target = ""; tourChanged(); setView("tours"); renderTour(); window.scrollTo(0, 0);
     }
   }
+  $("scoutView").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-sc]"); if (!t || t.tagName === "SELECT") return; const a = t.dataset.sc;
+    if (a === "back") setView("schedule");
+    else if (a === "rosters") setView("rosters");
+    else if (a === "share") shareText("Scouting report", scout.text || "", t, null);
+    else if (a === "start") { const ev = sched[scout.ev], o = opps.find((x) => x.id === scout.opp) || null; openNewModal({ opp: o ? o.team : ev ? ev.n.replace(/\s+(community\s+)?high school$/i, "") : "", side: ev && ev.ha === "A" ? "a" : "h" }); }
+  });
+  $("scoutView").addEventListener("change", (e) => {
+    const x = e.target;
+    if (x.dataset.sc === "opp" && x.value) { scout.opp = x.value; renderScout(); }
+    else if (x.dataset.scw) { scout.pick[x.dataset.scw] = x.value; renderScout(); }
+  });
   $("schedView").addEventListener("input", (e) => { if (e.target.id === "scText") { sImp.text = e.target.value; sImp.msg = ""; } });
   $("schedView").addEventListener("click", async (e) => {
     const t = e.target.closest("[data-scp],[data-sk],[data-sx],[data-sdel],[data-sch],[data-sedit]"); if (!t) return;
@@ -3075,12 +3125,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       return;
     }
     if (!tcur) return;
-    if (a === "copy") {
-      const text = tourText(tcur), out = $("tour").querySelector(".tcopy");
-      const fallback = () => { out.value = text; out.hidden = false; out.focus(); out.select(); b.textContent = "Select and copy below"; };
-      try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy results"; }, 1600); }, fallback); } catch (err) { fallback(); }
-      return;
-    }
+    if (a === "copy") { shareText(tcur.name || "Tournament", tourShareText(tcur), b, $("tour").querySelector(".tcopy")); return; }
     if (a === "div") { tcur.division = v === "girls" ? "girls" : "boys"; tcur.wrestlers.forEach((w) => { if (!WEIGHTS[tcur.division].includes(w.w)) w.w = 0; }); }
     else if (a === "places") { tcur.places = Number(v); tcur.wrestlers.forEach((w) => { if (w.place > tcur.places) w.place = 0; }); }
     else if (a === "addw") { const nw = { id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] }; tExp.add(nw.id); tcur.wrestlers.push(nw); tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; }
@@ -3108,13 +3153,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 55";
+  const APP_VERSION = "Update 56";
   const VIEW_KEY = "dualMeetScorer.view";
-  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "" };
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
-   ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#schedView", "schedule"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#backupPanel", "settings"], ["#savedPanel", "saved"],
+   ["#profView", "profile"], ["#importView", "import"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -3133,6 +3178,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "profile") renderProfile();
     else if (v === "import") renderImport();
     else if (v === "schedule") renderSchedule();
+    else if (v === "scout") renderScout();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
@@ -3207,7 +3253,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const r = schedResult(e), past = (e.e || e.d) < today();
     const dd = `<span class="sc-d"><b>${sDate(e.d, { day: "numeric" })}</b><span>${sDate(e.d, { month: "short" })}</span></span>`;
     const sub = [sDate(e.d, { weekday: "short" }) + (e.e ? "–" + sDate(e.e, { weekday: "short" }) : ""), e.tm && e.tm !== "TBD" ? e.tm : "", e.k === "dual" ? "Dual" : "Tournament"].filter(Boolean).join(" · ");
-    const right = e.x ? `<span class="sc-r x">Canceled</span>` : r ? `<span class="sc-r ${r.cls}">${esc(r.txt)}</span>` : past ? `<span class="sc-r">–</span>` : e.k === "dual" ? `<span class="sc-r go">Start ›</span>` : "";
+    const right = e.x ? `<span class="sc-r x">Canceled</span>` : r ? `<span class="sc-r ${r.cls}">${esc(r.txt)}</span>` : past ? `<span class="sc-r">–</span>` : e.k === "dual" ? `<span class="sc-r go">Scout ›</span>` : "";
     return `<button type="button" class="sc-row${e.x ? " cx" : ""}${past ? " past" : ""}" data-sch="${i}">${dd}<span class="sc-t"><b>${esc(e.n)}</b><small>${e.ha ? `<i class="ha ha${e.ha}">${e.ha === "H" ? "Home" : e.ha === "A" ? "Away" : "Neutral"}</i>` : ""}${sub}</small></span>${right}</button>`;
   }
   function schedClick(i) {
@@ -3215,7 +3261,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const r = schedResult(e);
     if (r && r.go === "tours") { tcur = tours.find((t) => t.id === r.tid) || null; setView("tours"); renderTour(); return; }
     if (r) { setView(r.go); return; }
-    if (e.k === "dual" && (e.e || e.d) >= today()) { openNewModal({ opp: e.n.replace(/\s+(community\s+)?high school$/i, ""), side: e.ha === "A" ? "a" : "h" }); return; }
+    if (e.k === "dual" && (e.e || e.d) >= today()) { scout.ev = i; scout.opp = ""; scout.pick = {}; setView("scout"); return; }
     setView("schedule");
   }
   function renderSchedule() {
@@ -3224,13 +3270,92 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const list = sched.map((e, i) => { const m = sDate(e.d, { month: "long", year: "numeric" }); const h = m !== mon ? `<div class="shead">${m}</div>` : ""; mon = m;
       return h + `<div class="sc-item${i === nextI ? " next" : ""}">${schedRow(e, i)}${sImp.edit ? `<div class="sc-ed"><button type="button" class="chip" data-sk="${i}">${e.k === "dual" ? "Dual" : "Tournament"}</button><button type="button" class="chip" data-sx="${i}" aria-pressed="${e.x}">Canceled</button><button type="button" class="linkb" data-sdel="${i}">Remove</button></div>` : ""}</div>`; }).join("");
     $("schedView").innerHTML = `<div class="thead sc-head"><h2>Schedule</h2>${sched.length ? `<button type="button" class="btn" data-sedit="1">${sImp.edit ? "Done" : "Edit"}</button>` : ""}</div>` +
-      (sched.length ? `<p class="hint">${sched.filter((e) => !e.x).length} events. Tap one to start that dual or open its result.${sImp.edit ? " Switch Dual or Tournament if it guessed wrong, mark a canceled event, or remove one." : ""}</p><div class="sc-list">${list}</div>` : `<p class="hint">No schedule yet. Paste it below.</p>`) +
+      (sched.length ? `<p class="hint">${sched.filter((e) => !e.x).length} events. Tap a dual to scout it, or a past event to see its result.${sImp.edit ? " Switch Dual or Tournament if it guessed wrong, mark a canceled event, or remove one." : ""}</p><div class="sc-list">${list}</div>` : `<p class="hint">No schedule yet. Paste it below.</p>`) +
       (sched.length && !sImp.edit && !sImp.list ? "" : `<div class="tcard tiCard"><b>${sched.length ? "Replace schedule" : "Import schedule"}</b><p class="hint">Copy the season schedule from the school's athletics page (each event's name with (H) or (A), its date and time) and paste it here.</p>` +
       `<textarea class="txt" id="scText" placeholder="Paste the schedule here" aria-label="Schedule text">${esc(sImp.text)}</textarea>` +
       `<div class="trow"><button type="button" class="btn" data-scp="paste" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button><button type="button" class="btn" data-scp="read">Read</button></div>` +
       (sImp.msg ? `<p class="hint" role="status">${esc(sImp.msg)}</p>` : "") +
       (sImp.list ? `<div class="sc-list">${sImp.list.map((e) => `<div class="sc-prev${e.x ? " cx" : ""}"><b>${sDate(e.d, { month: "short", day: "numeric" })}${e.e ? "–" + sDate(e.e, { day: "numeric" }) : ""}</b> ${esc(e.n)} <span>${e.ha || ""} · ${e.tm || "TBD"} · ${e.k === "dual" ? "Dual" : "Tournament"}${e.x ? " · Canceled" : ""}</span></div>`).join("")}</div><div class="trow"><button type="button" class="btn" data-scp="save" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ${sImp.list.length} events</button></div>` : "") + `</div>`);
   }
+  // ---- Scouting report for an upcoming dual: both lineups, rating projections, toss-ups and past results against them. ----
+  const scout = { ev: -1, opp: "", pick: {} };
+  const rtNum = (rt) => { const m = /^(\d{3,4})\b/.exec(rt || ""); return m ? Number(m[1]) : null; };
+  // Every result we have against someone with this name: duals (either side) and tournament matches.
+  function vsHistory(name) {
+    const k = lc(name), out = []; if (!k) return out;
+    saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s = ourSide(m), o = s === "h" ? "a" : "h";
+      m.bouts.forEach((b) => { if (lc(b[o]) !== k || !(b.w === "h" || b.w === "a")) return; out.push({ when: meetWhen(r), us: b[s].trim(), r: b.w === s ? "W" : "L", t: TYPES[b.t] ? TYPES[b.t].short : "", d: b.d, ev: "dual" }); }); });
+    tours.forEach((t) => t.wrestlers.forEach((w) => w.m.forEach((m) => { if (lc(m.opp) !== k || !resOf(m)) return; out.push({ when: Date.parse((t.date || "") + "T12:00:00") || 0, us: w.n.trim(), r: resOf(m), t: TTYPES[m.t] || "", d: m.d, ev: t.name || "tournament" }); })));
+    return out.sort((a, b) => b.when - a.when);
+  }
+  function renderScout() {
+    const e = sched[scout.ev], el = $("scoutView"), back = `<button type="button" class="btn" data-sc="back">‹ Schedule</button>`;
+    const theirs = opps.filter((o) => !o.own && !isOurs(o.team)), own = opps.find((o) => o.own || isOurs(o.team));
+    let opp = scout.opp && theirs.find((o) => o.id === scout.opp);
+    if (!opp && e) { const k = oppKey(e.n); opp = theirs.find((o) => { const t = oppKey(o.team); return t && k && (t.includes(k) || k.includes(t)); }); }
+    const title = e ? e.n.replace(/\s+(community\s+)?high school$/i, "") : opp ? opp.team : "Scouting";
+    const pickOpp = `<select class="txt" data-sc="opp" aria-label="Their roster"><option value="">${opp ? "Use a different roster…" : "Pick their saved roster…"}</option>${theirs.map((o) => `<option value="${esc(o.id)}"${opp && o.id === opp.id ? " selected" : ""}>${esc(o.team)}</option>`).join("")}</select>`;
+    const head = `<div class="thead">${back}</div><div class="tcard scout-h"><span class="sk">Scouting report</span><div class="sn">${esc(myTeam())} <span>vs</span> ${esc(title)}</div>` +
+      (e ? `<small>${sDate(e.d, { weekday: "long", month: "short", day: "numeric" })}${e.tm && e.tm !== "TBD" ? " · " + esc(e.tm) : ""}${e.ha ? " · " + (e.ha === "H" ? "Home" : e.ha === "A" ? "Away" : "Neutral") : ""}</small>` : "") + `</div>`;
+    if (!opp) { el.innerHTML = head + `<div class="tcard"><p class="hint">No saved roster for ${esc(title)} yet. On IndianaMat's Team Comparison page, use the Grab lineup bookmark, then paste it on the Rosters page. Or pick one you've saved:</p>${pickOpp}<div class="trow" style="margin-top:10px"><button type="button" class="btn" data-sc="rosters">Go to Rosters</button></div></div>`; return; }
+    const div = opp.division || "boys", W = WEIGHTS[div];
+    const ourAll = (w) => { const m = new Map(); roster.filter((r) => r.w === w && r.n.trim()).forEach((r) => m.set(lc(r.n), { n: r.n.trim(), rt: "" })); if (own) own.list.filter((r) => r.w === w).forEach((r) => { const x = m.get(lc(r.n)); if (x) x.rt = r.rt; else m.set(lc(r.n), { n: r.n, rt: r.rt, l: r.l }); }); return [...m.values()].sort((a, b) => (rtNum(b.rt) || 0) - (rtNum(a.rt) || 0)); };
+    const SS = seasonStats({ season: "", kind: "all" }), recOf = (n) => { const p = SS.rows.find((x) => lc(x.n) === lc(n)); return p ? `${p.W}–${p.L}` : ""; };
+    let us = 0, them = 0, toss = 0, rated = 0, tp = 0; const rows = [];
+    W.forEach((w) => {
+      const oc = ourAll(w), tc = opp.list.filter((r) => r.w === w).sort((a, b) => (b.l || 0) - (a.l || 0) || (rtNum(b.rt) || 0) - (rtNum(a.rt) || 0));
+      const ou = oc.find((x) => lc(x.n) === lc(scout.pick[w] || "")) || oc[0], th = tc[0];
+      const ru = ou ? (rtNum(ou.rt) ?? ratingOf(ou.n, myTeam())) : null, rt = th ? rtNum(th.rt) : null;
+      let pj = "";
+      if (ou && th && ru != null && rt != null) {
+        rated++; const p = 1 / (1 + Math.pow(10, (rt - ru) / 400)), q = p >= 0.5 ? p : 1 - p, t = q >= 0.95 ? "Fall" : q >= 0.85 ? "TF" : q >= 0.7 ? "MD" : "Dec", pt = { Fall: 6, TF: 5, MD: 4, Dec: 3 }[t];
+        const tu = p >= 0.35 && p <= 0.65; if (tu) { toss++; tp += pt; } else if (p >= 0.5) us += pt; else them += pt;
+        pj = `<span class="pj ${tu ? "tu" : p >= 0.5 ? "w" : "l"}">${tu ? "Toss-up" : (p >= 0.5 ? "W " : "L ") + t}<small>${Math.round(p * 100)}%</small></span>`;
+      } else if (ou && !th) { us += 6; pj = `<span class="pj w">FF<small>open</small></span>`; }
+      else if (!ou && th) { them += 6; pj = `<span class="pj l">FF<small>open</small></span>`; }
+      else pj = `<span class="pj">–</span>`;
+      const hist = th ? vsHistory(th.n).slice(0, 2) : [];
+      rows.push(`<div class="sr"><span class="sw">${w}</span><div class="su">${oc.length > 1 ? `<select class="txt" data-scw="${w}">${oc.map((x) => `<option${ou && x.n === ou.n ? " selected" : ""}>${esc(x.n)}</option>`).join("")}</select>` : `<b>${ou ? esc(ou.n) : "<em>Open</em>"}</b>`}<small>${ou ? [ru != null ? ru : "", recOf(ou.n)].filter(Boolean).join(" · ") : ""}</small></div>${pj}<div class="st"><b>${th ? esc(th.n) : "<em>Open</em>"}</b><small>${th ? esc(th.rt || "") : ""}</small>${hist.map((h) => `<small class="hx ${h.r === "W" ? "w" : "l"}">${esc(h.us)} ${h.r === "W" ? "beat" : "lost to"} ${esc(h.t)} ${esc(h.d)}</small>`).join("")}</div></div>`);
+    });
+    el.innerHTML = head +
+      `<div class="tcard scout-p"><div class="sp"><div><span>Locked in</span><b>${us} – ${them}</b></div><div><span>Toss-ups</span><b>${toss}</b><small>${tp} pts</small></div><div><span>Range</span><b>Best ${us + tp}–${them}</b><b>Worst ${us}–${them + tp}</b></div></div>` +
+      `<p class="hint">From IndianaMat ratings${rated < W.length ? ` (${W.length - rated} weight${W.length - rated === 1 ? "" : "s"} without both ratings)` : ""}. Toss-ups (35–65%) are left out of Locked in; Best and Worst give them all to one side. Pick who goes at a weight to see the projection change.</p></div>` +
+      `<div class="tcard sgrid"><div class="sr hd"><span></span><span>${esc(myTeam())}</span><span>Proj.</span><span>${esc(opp.team)}</span></div>${rows.join("")}</div>` +
+      `<div class="trow">${e ? `<button type="button" class="btn gobtn" data-sc="start">Start this dual</button>` : ""}<button type="button" class="btn" data-sc="share">Share report</button>${pickOpp}</div>` +
+      `<p class="hint">Their lineup is from ${opp.source ? `<a href="${esc(opp.source)}" target="_blank" rel="noopener">IndianaMat</a>` : "your saved roster"}${opp.savedAt > 1e12 ? ", saved " + fmtDate(opp.savedAt) : ""}. Grab it again before the dual for the latest.</p>`;
+    scout.text = `${myTeam()} vs ${title} scouting${e ? " (" + e.d + ")" : ""}\nProjected ${us}-${them}, ${toss} toss-ups\n` + W.map((w) => { const r = el.querySelector(`.sr:not(.hd):nth-of-type(${W.indexOf(w) + 2})`); return r ? `${w}: ${r.querySelector(".su b, .su select") ? (r.querySelector(".su select") ? r.querySelector(".su select").value : r.querySelector(".su b").textContent) : ""} vs ${r.querySelector(".st b").textContent} - ${r.querySelector(".pj").textContent.replace(/(\d+%)/, " $1")}` : ""; }).join("\n");
+  }
+  // ---- Backup: everything in one file; restore merges it in (newer copies win). ----
+  function backupData() { return { app: "MatSide", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched }; }
+  async function backupSave() {
+    const name = `MatSide backup ${today()}.json`, text = JSON.stringify(backupData()), b = $("bkSave");
+    let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) {}
+    if (dl) { try { await dl.save({ filename: name, data: text }); $("bkMsg").textContent = "Backup saved."; } catch (e) {} return; }
+    const file = new File([text], name, { type: "application/json" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); $("bkMsg").textContent = "Backup ready. Save it to Files."; return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    $("bkMsg").textContent = `Downloaded ${name}.`; b.blur();
+  }
+  function backupLoad(text) {
+    let D; try { D = JSON.parse(text); } catch (e) { $("bkMsg").textContent = "That isn't a MatSide backup file."; return; }
+    if (!D || D.app !== "MatSide") { $("bkMsg").textContent = "That isn't a MatSide backup file."; return; }
+    const by = (arr, k) => new Map((arr || []).map((x) => [x[k], x]));
+    let nm = 0, nt = 0, no = 0;
+    const sm = by(saved, "id"); (D.saved || []).forEach((r) => { if (!r || typeof r.id !== "string" || !normalize(r.meet)) return; const o = sm.get(r.id); if (!o || (Number(r.savedAt) || 0) > (Number(o.savedAt) || 0)) { sm.set(r.id, r); nm++; } });
+    saved = [...sm.values()].sort((a, b) => (b.created || 0) - (a.created || 0)); keepLocal();
+    const tm = by(tours, "id"); (D.tours || []).map(normTour).filter(Boolean).forEach((t) => { const o = tm.get(t.id); if (!o || t.savedAt > o.savedAt) { tm.set(t.id, t); nt++; } });
+    tours = [...tm.values()]; keepTours();
+    const om = by(opps, "id"); (D.opps || []).map(normOpp).filter(Boolean).forEach((x) => { const o = om.get(x.id); if (!o || x.savedAt > o.savedAt) { om.set(x.id, x); no++; } });
+    opps = [...om.values()]; keepOpps();
+    if (!roster.length && Array.isArray(D.roster)) { roster = cleanRoster(D.roster); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} }
+    if (!sched.length && Array.isArray(D.schedule)) { sched = cleanSched(D.schedule); keepSched(true); }
+    if (ghOn()) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (e) {} ghSync(true); }
+    renderSaved(); fillDatalists();
+    $("bkMsg").textContent = `Restored: ${nm} meet${nm === 1 ? "" : "s"}, ${nt} tournament${nt === 1 ? "" : "s"}, ${no} roster${no === 1 ? "" : "s"} added or updated.`;
+  }
+  $("bkSave").addEventListener("click", backupSave);
+  $("bkLoad").addEventListener("click", () => $("bkFile").click());
+  $("bkFile").addEventListener("change", () => { const f = $("bkFile").files && $("bkFile").files[0]; if (f) f.text().then(backupLoad); $("bkFile").value = ""; });
   // Below the tiles: the latest results and what's next on the schedule.
   function homeMore(cs) {
     const items = [];

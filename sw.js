@@ -1,7 +1,7 @@
 // Keeps the scorer working with no signal: pages come from the network when it's there,
 // and from the saved copy when it isn't. Fonts are kept after the first load.
-const CACHE = "scorer-v2";
-const CORE = ["./", "./index.html", "./tools.html"];
+const CACHE = "scorer-v3";
+const CORE = ["./", "./index.html", "./tools.html", "./apple-touch-icon.png", "./icon-192.png", "./manifest.webmanifest"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
