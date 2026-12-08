@@ -1,5 +1,5 @@
 (async()=>{
-const V=6,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=7,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -16,7 +16,7 @@ if(m=s.match(/^DQ\b\s*(.*)$/i))return{t:"DQ",d:C(m[1])};
 if(/^BYE/i.test(s))return{t:"BYE",d:""};
 if(m=s.match(/^(Dec|SV-?\d*|TB-?\d*|UTB|OT)\b\s*(.*)$/i))return{t:"DEC",d:C((/^dec/i.test(m[1])?"":m[1]+" ")+m[2])};
 return{t:"DEC",d:s}};
-const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;const m=s.match(/^(\d+)(ST|ND|RD|TH)$/);return m?+m[1]:0};
+let SC=null;const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;const m=s.match(/^(\d+)(ST|ND|RD|TH)$/);return m?+m[1]:0};
 const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
 const getDoc=async u=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw 0;return r.text()};
 let D;
@@ -95,26 +95,32 @@ who=C(prompt("Grab results: also get the move-by-move scoring? Type your team as
 if(who){const keys=who.toLowerCase().split(/\s*,\s*/).filter(Boolean),todo=[];ws.forEach(w=>w&&w.bouts.forEach(b=>{if(b.id&&b.t!=="BYE"&&b.t!=="FORF"&&[b.a,b.at,b.b,b.bt].some(v=>keys.includes(C(v).toLowerCase())))todo.push(b)}));
 const rsc=t=>{for(const line of String(t).split("\n")){const i=line.indexOf(":");if(i<0)continue;try{const j=JSON.parse(line.slice(i+1));if(j&&j.bout&&Array.isArray(j.transcript))return j}catch(e){}}return null};
 if(todo.length){const of=window.fetch;let done;const got=new Promise(r=>done=r);
-window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(h["next-action"]&&typeof o.body==="string")pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)done({url:typeof u==="string"?u:u.url,h,body:o.body,j})},()=>{}),()=>{})}catch(e){}return pr};
+window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(h["next-action"]&&o&&o.body!=null)pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)done({url:typeof u==="string"?u:u.url,h,body:o.body,j})},()=>{}),()=>{})}catch(e){}return pr};
 say("<b>Grab results</b><br>Found "+todo.length+" matches for "+who+". <b>Now tap any finished match on the bracket</b> so its scoring opens, and the rest will follow.<br><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grS'>Skip scoring</button>");box.style.top="auto";box.style.bottom="10px";
 const cap=await Promise.race([got,new Promise(r=>box.querySelector("#grS").onclick=()=>r(null))]);window.fetch=of;box.style.top="10px";box.style.bottom="auto";
-if(cap){const cid=cap.j.bout.id,cnum=String(cap.j.bout.boutNumber||"");let ok=0;
-await pool(todo,async b=>{let body=cap.body;if(cid&&body.includes(cid))body=body.split(cid).join(b.id);else if(cnum&&body.includes('"'+cnum+'"'))body=body.split('"'+cnum+'"').join('"'+b.n+'"');else return;
-const r=await of(cap.url,{method:"POST",credentials:"include",headers:cap.h,body});const j=rsc(await r.text());if(!j||!j.bout||(j.bout.id&&j.bout.id!==b.id))return;
+SC={asked:todo.length,tapped:!!cap,ok:0,fail:0};
+if(cap){const cid=String(cap.j.bout.id||""),cnum=String(cap.j.bout.boutNumber||"");let ok=0;
+/* The page may ask by the bracket's own bout id, the match id it gets back, or the bout number. Find which one is in the request. */
+let bodyT=typeof cap.body==="string"?cap.body:"";if(!bodyT&&cap.body&&cap.body.forEach){const f=[];cap.body.forEach((v,k)=>f.push([k,String(v)]));bodyT=JSON.stringify(f);SC.form=1}
+const mine=[];ws.forEach(w=>w&&w.bouts.forEach(b=>{if(b.id&&b.n===cnum)mine.push(b.id)}));
+const key=[cid,...mine].find(k=>k&&bodyT.includes(k))||"";SC.key=key?(key===cid?"result id":"bracket id"):(cnum&&bodyT.includes('"'+cnum+'"')?"number":"none");SC.body=bodyT.slice(0,300);SC.hdr=Object.keys(cap.h).join(",");
+await pool(todo,async b=>{let bt=bodyT;if(key&&key!==cid)bt=bt.split(key).join(b.id);else if(key)bt=bt.split(key).join(b.id);else if(SC.key==="number")bt=bt.split('"'+cnum+'"').join('"'+b.n+'"');else{SC.fail++;return}
+let body=bt;if(SC.form){const fd=new FormData;JSON.parse(bt).forEach(([k,v])=>fd.append(k,v));body=fd}
+const r=await of(cap.url,{method:"POST",credentials:"include",headers:cap.h,body});const txt=await r.text();const j=rsc(txt);if(!j||!j.bout||(j.bout.id!==b.id&&String(j.bout.boutNumber||"")!==b.n)){SC.fail++;if(!SC.sample)SC.sample=r.status+" "+txt.slice(0,300);return}SC.ok++;
 const tn=C(((j.topAthlete||{}).firstName||"")+" "+((j.topAthlete||{}).lastName||"")).toLowerCase(),top=tn&&tn===C(b.b).toLowerCase()?"b":"a",bot=top==="a"?"b":"a";
 const x=[];j.transcript.forEach(e=>{[[e.topEventParticipantEntry,top],[e.bottomEventParticipantEntry,bot]].forEach(([en,sd])=>{if(!en||en.isNotice)return;const id=String(en.entryTypeId||"");let nm=C(en.entryTypeName);const nf=id.match(/near-?fall-(\d)/i);if(nf)nm="Nearfall "+nf[1];
 const pm=String(e.periodType||"").match(/^period-(\d)$/);x.push([en.isChoice&&pm?"Choice "+pm[1]:C(e.periodName),e.clock==null?null:+e.clock,sd,nm,+en.points||0])})});
 b.x=x;ok++},4,"Getting scoring");
-say("<b>Grab results</b><br>Scoring for "+ok+" of "+todo.length+" matches.")}}}
+say("<b>Grab results</b><br>Scoring for "+ok+" of "+todo.length+" matches.")}}}else SC={asked:0,who}
 const ev=curT.match(/"eventName":"((?:[^"\\]|\\.)*)"/),dt=curT.match(/"eventStartDate":"(\d{4}-\d\d-\d\d)/);
-D={v:V,kind:"bracketResults",site:"FloWrestling",source:location.href,event:ev?C(JSON.parse('"'+ev[1]+'"')):C(document.title.split(" - ")[0]),date:dt?dt[1]:"",division:divName,places:maxPl,weights:ws.filter(Boolean),missed:ws.filter(w=>!w).length};
+D={scoring:SC,v:V,kind:"bracketResults",site:"FloWrestling",source:location.href,event:ev?C(JSON.parse('"'+ev[1]+'"')):C(document.title.split(" - ")[0]),date:dt?dt[1]:"",division:divName,places:maxPl,weights:ws.filter(Boolean),missed:ws.filter(w=>!w).length};
 }else{say("<b>Grab results</b><br>Open a bracket page on USA Bracketing or FloWrestling first.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
 const nb=D.weights.reduce((a,w)=>a+w.bouts.length,0);
 if(!nb){say("<b>Grab results</b><br>No finished matches found on this page. Open one weight's bracket (not the event home page) and try again.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
 D.saved=new Date().toISOString();
 const T=JSON.stringify(D);
 const name="results-"+(D.event.replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event")+".json";
-say("<b>Grab results v"+V+"</b><br>"+D.event+(D.division?" · "+D.division:"")+"<br>"+D.weights.length+" weights, "+nb+" matches"+(D.missed?" ("+D.missed+" weights couldn't be read)":"")+".<br><span style='font-size:14px;color:#5d6a62'>In the scorer: Tournaments → Import results → Paste.</span><br><button style='"+btn+"' id='grC'>Copy</button><button style='"+btn+"' id='grF'>Save file</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grX'>Close</button><div id='grM' style='font-size:14px;margin-top:6px'></div>");
+say("<b>Grab results v"+V+"</b><br>"+D.event+(D.division?" · "+D.division:"")+"<br>"+D.weights.length+" weights, "+nb+" matches"+(D.missed?" ("+D.missed+" weights couldn't be read)":"")+"."+(D.scoring&&D.scoring.asked?"<br>Scoring: "+(D.scoring.tapped===false?"skipped":D.scoring.ok+" of "+D.scoring.asked+" matches"):"")+"<br><span style='font-size:14px;color:#5d6a62'>In the scorer: Tournaments → Import results → Paste.</span><br><button style='"+btn+"' id='grC'>Copy</button><button style='"+btn+"' id='grF'>Save file</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grX'>Close</button><div id='grM' style='font-size:14px;margin-top:6px'></div>");
 const msg=t=>box.querySelector("#grM").textContent=t;
 box.querySelector("#grC").onclick=()=>{const ok=()=>msg("Copied. Now paste it in the scorer.");const fb=()=>{const ta=document.createElement("textarea");ta.value=T;ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(e){msg("Couldn't copy. Use Save file.")}ta.remove()};navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(T).then(ok,fb):fb()};
 box.querySelector("#grF").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([T],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg("Saved "+name+". In the scorer use Open file.")};
