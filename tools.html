@@ -49,7 +49,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <p class="muted">Use it for your own team's scouting only, and keep IndianaMat's terms in mind. If it says no lineup was found, send a copy of the page text to whoever set this up so the reader can be adjusted.</p>
 </div>
 
-<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v1 · USA Bracketing, FloWrestling</span></h2>
+<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v2 · USA Bracketing, FloWrestling</span></h2>
 <p class="muted">Reads every weight's bracket for a tournament (the division you have open) and copies the results for the scorer's Tournaments page, which builds your team's matches, places and team score from them.</p>
 
 <div class="card">
@@ -72,7 +72,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <h2>Using it</h2>
 <ol>
 <li>Open any one weight's bracket for the tournament: on USA Bracketing the public bracket page (the one with the Weight list), on FloWrestling the event's Brackets tab. Sign in first if the site asks.</li>
-<li>Tap the <b>Grab results</b> bookmark. A green box counts through the weights, then tap <b>Copy</b> (or <b>Save file</b>).</li>
+<li>Tap the <b>Grab results</b> bookmark. On USA Bracketing it asks for your team name (as the bracket spells it) so it can also get the move-by-move scoring of your matches. A green box counts through, then tap <b>Copy</b> (or <b>Save file</b>).</li>
 <li>In the scorer: <b>Tournaments</b> → <b>Import results</b> → <b>Paste</b> (or <b>Open file</b>). Check the team, then save.</li>
 </ol>
 <p class="muted">Grab again after the last round and tap <b>Update</b> to refresh a tournament. Pool or round-robin brackets aren't read yet. If it finds nothing, save the bracket page's source and send it to whoever set this up.</p>
@@ -84,7 +84,7 @@ const code = "javascript:" + encodeURIComponent(src);
 document.getElementById("bm").href = code;
 document.getElementById("code").value = code;
 const src2 = String.raw`(async()=>{
-const V=1,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=2,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -102,7 +102,7 @@ if(/^BYE/i.test(s))return{t:"BYE",d:""};
 if(m=s.match(/^(Dec|SV-?\d*|TB-?\d*|UTB|OT)\b\s*(.*)$/i))return{t:"DEC",d:C((/^dec/i.test(m[1])?"":m[1]+" ")+m[2])};
 return{t:"DEC",d:s}};
 const plNum=s=>{s=C(s).toUpperCase();if(s==="CHAMPION")return 1;const m=s.match(/^(\d+)(ST|ND|RD|TH)$/);return m?+m[1]:0};
-const pool=async(items,f,n)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results</b><br>Reading brackets… "+done+" of "+items.length)}}));return out};
+const pool=async(items,f,n,lab)=>{const out=[];let i=0,done=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await f(items[k])}catch(e){out[k]=null}done++;say("<b>Grab results</b><br>"+(lab||"Reading brackets")+"… "+done+" of "+items.length)}}));return out};
 const getDoc=async u=>{const r=await fetch(u,{credentials:"include"});if(!r.ok)throw 0;return r.text()};
 let D;
 const isU=/usabracketing\.com$/.test(H)||!!document.querySelector("select[name=weight],table[cellpadding='0']"),isF=!isU&&(/flowrestling|floarena/.test(H)||!!self.__next_f||document.documentElement.dataset.vertical==="flowrestling");
@@ -119,12 +119,12 @@ const occ=new Set(),L={},R={},P={},N=[];
 td.querySelectorAll("table td").forEach(x=>{const al=x.getAttribute("align"),va=x.getAttribute("valign"),p=parts(x);if(!p.length)return;const sp=x.querySelector("span[class^='my-']"),id=sp?sp.className.replace(/^my-/,"").split(" ")[0]:"";const col=c+cs-1;
 if(va==="bottom"&&al!=="right"){const e={p,id};const m=p[0].match(/^\((\d+)\)\s*(.*?)\s*(?:\((\d+-\d+)\))?\s*(?:(?:Fr|So|Jr|Sr|\d+th)\.?)?\s*\(([^()]+)\)\s*$/);if(m&&id)ppl[id]={n:C(m[2]),t:C(m[4])};L[col+"|"+(r+rs)]=e}
 else if(va==="top"&&al==="center"){const k=plNum(p[0]);if(k){P[col+"|"+r]=k;maxPl=Math.max(maxPl,k)}else R[col+"|"+r]=p.join(" ")}
-else if(al==="right"&&/^\d+$/.test(p[0]))N.push({n:p[0],r,c,rs,cs})});c+=cs})});
+else if(al==="right"&&/^\d+$/.test(p[0])){const oc=x.querySelector("[onclick*=boutClicked]"),bm=oc&&oc.getAttribute("onclick").match(/boutClicked\('([^']+)'/);N.push({n:p[0],r,c,rs,cs,bid:bm?bm[1]:""})}});c+=cs})});
 N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(!A||!B)return;let W=null,wy=0;for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[(col+1)+"|"+y]){W=L[(col+1)+"|"+y];wy=y;break}
-bouts.push({g:gi,n:b.n,A,B,W,res:W?(R[(col+1)+"|"+wy]||W.p[2]||""):"",pl:W?P[(col+1)+"|"+wy]||0:0})})});
+bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[(col+1)+"|"+wy]||W.p[2]||""):"",pl:W?P[(col+1)+"|"+wy]||0:0})})});
 const who=e=>{if(!e)return{n:"",t:""};if(e.id&&ppl[e.id])return /forfeit/i.test(ppl[e.id].n)?{n:"Forfeit",t:ppl[e.id].t}:ppl[e.id];let s=e.p[0].replace(/^\(\d+\)\s*/,"");const k=s.lastIndexOf(",");if(k>0)s=s.slice(0,k);return{n:/forfeit/i.test(s)?"Forfeit":C(s),t:""}};
 const same=(x,y)=>x&&y&&(x.id&&y.id?x.id===y.id:C(x.p[0]).split(",")[0]===C(y.p[0]).split(",")[0]);
-const out=bouts.map(b=>{const a=who(b.A),c=who(b.B);const win=!b.W||/forfeit/i.test(who(b.W).n)?"":same(b.W,b.A)?"a":same(b.W,b.B)?"b":"";const r=RES(b.res)||{t:"",d:""};return{n:b.n,br:b.pl?"place":b.g?"cons":"champ",a:a.n,at:a.t,b:c.n,bt:c.t,win,t:r.t,d:r.d,pl:b.pl,k:+b.n}}).filter(b=>b.win);
+const out=bouts.map(b=>{const a=who(b.A),c=who(b.B);const win=!b.W||/forfeit/i.test(who(b.W).n)?"":same(b.W,b.A)?"a":same(b.W,b.B)?"b":"";const r=RES(b.res)||{t:"",d:""};return{n:b.n,bid:b.bid,br:b.pl?"place":b.g?"cons":"champ",a:a.n,at:a.t,b:c.n,bt:c.t,win,t:r.t,d:r.d,pl:b.pl,k:+b.n}}).filter(b=>b.win);
 return{w:label,bouts:out,maxPl}};
 const sel=document.querySelector("select[name=weight]");const opts=sel?[...sel.options].filter(o=>o.value):[];const cur=opts.find(o=>o.selected);const div=cur?C(cur.text).split(" - ")[0]:"";
 const list=opts.filter(o=>!div||C(o.text).split(" - ")[0]===div).map(o=>({u:o.value,label:C(o.text).split(" - ").pop()}));
@@ -132,6 +132,16 @@ if(!list.length)list.push({u:location.href,label:C(document.title).split(" - ").
 const docs=await pool(list,async x=>x.u===location.href||(cur&&x.u===cur.value)?document:new DOMParser().parseFromString(await getDoc(x.u),"text/html"),4);
 const ws=list.map((x,i)=>docs[i]?parse(docs[i],x.label):null);
 const ev=document.querySelector("h1 a");
+const ALL=ws.filter(Boolean);let team="";try{team=localStorage.getItem("grabResultsTeam")||""}catch(e){}
+team=prompt("Grab results: get the move-by-move scoring for which team's matches? (as the bracket spells it; leave blank to skip)",team||"Westfield");team=C(team);try{localStorage.setItem("grabResultsTeam",team)}catch(e){}
+if(team){const T=team.toLowerCase(),todo=[];ALL.forEach(w=>w.bouts.forEach(b=>{if(b.bid&&b.t!=="FORF"&&(C(b.at).toLowerCase()===T||C(b.bt).toLowerCase()===T))todo.push(b)}));
+const tok=(document.querySelector("meta[name=csrf-token]")||{}).content||"";
+const post=id=>window.jQuery&&jQuery.post?new Promise((ok,no)=>jQuery.post("/api/dashboard/score_summary",{bout_id:id}).done(ok).fail(no)):fetch("/api/dashboard/score_summary",{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded","X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest"},body:"bout_id="+encodeURIComponent(id)}).then(r=>r.json());
+let got=0;await pool(todo,async b=>{const j=await post(b.bid);if(!j||j.status!=="success"||!Array.isArray(j.scores)||!j.bout)return;
+const w1=j.bout.wrestler1||{},ln=C(w1.last_name).toLowerCase(),fn=C(w1.first_name).toLowerCase();const hasA=n=>{n=C(n).toLowerCase();return !!ln&&n.endsWith(ln)&&(!fn||n.startsWith(fn[0]))};
+const s1=hasA(b.a)?"a":hasA(b.b)?"b":"";if(!s1)return;const s2=s1==="a"?"b":"a";
+b.x=j.scores.map(e=>{const q=[C(e.period&&e.period.name),e.clock_seconds==null?null:+e.clock_seconds];const r=[];if(e.score1&&e.score1.id!=null)r.push(q.concat([s1,C(e.score1.name),+e.score1.points||0]));if(e.score2&&e.score2.id!=null)r.push(q.concat([s2,C(e.score2.name),+e.score2.points||0]));if(e.comment!=null)r.push(q.concat(["",C(e.comment),0]));return r}).flat();got++},4,"Getting scoring");
+say("<b>Grab results</b><br>Scoring for "+got+" of "+todo.length+" "+team+" matches.")}
 D={v:V,kind:"bracketResults",site:"USA Bracketing",source:location.href,event:C(ev?ev.textContent:document.title.split(" - ")[0]),date:"",division:div,places:Math.max(0,...ws.filter(Boolean).map(w=>w.maxPl)),weights:ws.filter(Boolean).map(w=>({w:w.w,bouts:w.bouts})),missed:ws.filter(w=>!w).length};
 }else if(isF){
 /* FloWrestling/FloArena: each bracket page carries its bouts as data inside the page. */

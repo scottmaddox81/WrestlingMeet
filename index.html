@@ -2512,6 +2512,43 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const hit = ts.find((x) => lc(x.t) === me) || ts.find((x) => lc(x.t).startsWith(me + " ") || me.startsWith(lc(x.t) + " "));
     return hit ? hit.t : "";
   }
+  // USA Bracketing's score summary → the scorer's match log, our wrestler as "h". Kept only if it adds up to the site's own totals.
+  function impLog(x, sd) {
+    if (!Array.isArray(x) || !x.length) return [];
+    const log = [], want = { h: 0, a: 0 }; let per = 1;
+    const go = (n) => { n = Math.min(7, n); while (per < n) { per++; log.push("|" + per); } };
+    for (const e of x) {
+      if (!Array.isArray(e)) continue;
+      const [pn, , side, name, pts] = e, P = String(pn || ""), nm = String(name || "");
+      let m;
+      if (m = P.match(/choice\s*(\d)/i)) {
+        go(Number(m[1]) + 1);
+        const v = /top/i.test(nm) ? "T" : /bottom/i.test(nm) ? "B" : /neutral/i.test(nm) ? "N" : /defer/i.test(nm) ? "D" : "";
+        if (v && side) log.push("c" + (side === sd ? "h" : "a") + v);
+        continue;
+      }
+      if (m = P.match(/period\s*(\d)/i)) go(Number(m[1]));
+      else if (/sudden|\bSV/i.test(P)) go(4);
+      else if (/ultimate|UTB/i.test(P)) go(7);
+      else if (m = P.match(/(?:TB|tie ?breaker)\s*-?\s*(\d)?/i)) go(m[1] === "2" ? 6 : 5);
+      if (!side) continue;
+      const s = side === sd ? "h" : "a";
+      want[s] += Number(pts) || 0;
+      let k = "";
+      if (/take ?down/i.test(nm)) k = "T";
+      else if (/escape/i.test(nm)) k = "E";
+      else if (/reversal/i.test(nm)) k = "R";
+      else if (m = nm.match(/near ?fall\s*(\d)/i)) k = "N" + m[1];
+      else if (/stall/i.test(nm)) k = "S";
+      else if (/caution/i.test(nm)) k = "C";
+      else if (/penalty|unsportsman|illegal|unnecessary|technical|flagrant/i.test(nm)) k = "P";
+      if (!k || !LOGRE.test(s + k)) return [];
+      // A stall, caution or penalty is called on the wrestler; the site lists the point on the side that gets it.
+      log.push((["S", "C", "P"].includes(k) && Number(pts) > 0 ? (s === "h" ? "a" : "h") : s) + k);
+    }
+    const t = tally(log);
+    return t.h === want.h && t.a === want.a ? log.slice(0, 300) : [];
+  }
   // One tournament for the chosen team: each wrestler's matches in bout order, with places from the placement bouts.
   function impBuild(D, team) {
     const T = lc(team), places = D.places > 6 ? 8 : D.places > 4 ? 6 : D.places > 0 ? 4 : 6;
@@ -2526,7 +2563,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
           if (!byKey.has(key)) byKey.set(key, { id: uid(), n, w: wn, place: 0, m: [] });
           const w = byKey.get(key), won = b.win === sd;
           const t2 = TTYPES[b.t] ? b.t : "";
-          if (w.m.length < 12) w.m.push({ id: uid(), br: BR[b.br] ? b.br : "champ", opp: String(b[o] || "").slice(0, 80), ot: String(b[o + "t"] || "").slice(0, 80), res: won ? "W" : "L", t: t2, d: String(b.d || "").slice(0, 80), log: [], tm: blankTm() });
+          if (w.m.length < 12) w.m.push({ id: uid(), br: BR[b.br] ? b.br : "champ", opp: String(b[o] || "").slice(0, 80), ot: String(b[o + "t"] || "").slice(0, 80), res: won ? "W" : "L", t: t2, d: String(b.d || "").slice(0, 80), log: impLog(b.x, sd), tm: blankTm() });
           const pl = Number(b.pl) || 0;
           if (pl) { const p = won ? pl : pl + 1; if (p <= places && (!w.place || p < w.place)) w.place = p; }
         });
@@ -2666,7 +2703,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:05 AM";
+  const APP_VERSION = "Dec 8, 11:30 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
