@@ -192,6 +192,11 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .types.tt button { min-height: 38px; }
 .tfoot { display: flex; flex-wrap: wrap; gap: 6px; }
 .tbig { min-height: 48px; font-weight: 600; }
+.tiCard textarea { min-height: 80px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.tiCard .trow { display: flex; flex-wrap: wrap; gap: 8px; }
+.tiList { display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.tiList span, .tiTot span { color: var(--muted); font-size: 13px; }
+.tiTot { margin: 4px 0 0; }
 .btn.danger-o { color: var(--red); }
 .tcopy { width: 100%; min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 #tour input.txt, #tour select { font-size: 16px; min-width: 0; }
@@ -2354,7 +2359,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
   function normTour(x) {
     if (!x || typeof x.id !== "string") return null;
-    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), wrestlers: [] };
+    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), src: typeof x.src === "string" ? x.src.slice(0, 300) : "", wrestlers: [] };
     (Array.isArray(x.wrestlers) ? x.wrestlers : []).slice(0, 60).forEach((w) => {
       if (!w || typeof w !== "object") return;
       o.wrestlers.push({
@@ -2369,6 +2374,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return o;
   }
   let tours = [], tcur = null, tDelArm = "", tourGhT = null;
+  const tImp = { open: false, text: "", D: null, team: "", msg: "" };
   try { const r = JSON.parse(localStorage.getItem(T_KEY) || "[]"); if (Array.isArray(r)) tours = r.map(normTour).filter(Boolean); } catch (e) {}
   try { const id = localStorage.getItem(TCUR_KEY); tcur = tours.find((t) => t.id === id) || null; } catch (e) {}
   function keepTours() { try { localStorage.setItem(T_KEY, JSON.stringify(tours)); localStorage.setItem(TCUR_KEY, tcur ? tcur.id : ""); } catch (e) {} }
@@ -2434,7 +2440,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const rows = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
       el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` +
         `<div class="saved">${rows.length ? rows.map((t) => { const p = tourPts(t); return `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
-        `<button type="button" class="btn tbig" data-ta="new">New tournament</button>`;
+        `<button type="button" class="btn tbig" data-ta="new">New tournament</button>` +
+        `<button type="button" class="btn tbig" data-ta="tiOpen" aria-expanded="${tImp.open}">Import results from USA Bracketing or FloWrestling</button>` +
+        (tImp.open ? impHTML() : "");
       return;
     }
     const t = tcur;
@@ -2483,9 +2491,110 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (b.log.length && !m.d.trim()) { const x = tally(b.log); m.d = `${x.h}-${x.a}`; }
     tourChanged(); renderTour();
   }
+  // ---- Import a tournament's results grabbed from USA Bracketing or FloWrestling (tools.html "Grab results"). ----
+  const lc = (s) => String(s || "").trim().toLowerCase();
+  function impParse(text) {
+    try { const D = JSON.parse(String(text || "").trim()); if (D && D.kind === "bracketResults" && Array.isArray(D.weights)) return D; } catch (e) {}
+    return null;
+  }
+  // Teams in the grab, most wrestlers first.
+  function impTeams(D) {
+    const c = new Map();
+    D.weights.forEach((w) => (w.bouts || []).forEach((b) => [[b.a, b.at], [b.b, b.bt]].forEach(([n, t]) => {
+      if (!n || !t || /^forfeit$/i.test(n)) return;
+      const k = String(t).trim(); if (!c.has(k)) c.set(k, new Set()); c.get(k).add(lc(n) + "|" + w.w);
+    })));
+    return [...c.entries()].map(([t, s]) => ({ t, n: s.size })).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t));
+  }
+  function impGuessTeam(D) {
+    const me = lc(myTeam()), ts = impTeams(D);
+    const hit = ts.find((x) => lc(x.t) === me) || ts.find((x) => lc(x.t).startsWith(me + " ") || me.startsWith(lc(x.t) + " "));
+    return hit ? hit.t : "";
+  }
+  // One tournament for the chosen team: each wrestler's matches in bout order, with places from the placement bouts.
+  function impBuild(D, team) {
+    const T = lc(team), places = D.places > 6 ? 8 : D.places > 4 ? 6 : D.places > 0 ? 4 : 6;
+    const byKey = new Map();
+    D.weights.forEach((wt) => {
+      const wn = num(String(wt.w).replace(/^\D*/, "").match(/^\d+/));
+      (wt.bouts || []).slice().sort((x, y) => (Number(x.k) || 0) - (Number(y.k) || 0)).forEach((b) => {
+        ["a", "b"].forEach((sd) => {
+          const n = String(b[sd] || "").trim(), t = b[sd + "t"];
+          if (!n || lc(t) !== T) return;
+          const o = sd === "a" ? "b" : "a", key = lc(n) + "|" + wt.w;
+          if (!byKey.has(key)) byKey.set(key, { id: uid(), n, w: wn, place: 0, m: [] });
+          const w = byKey.get(key), won = b.win === sd;
+          const t2 = TTYPES[b.t] ? b.t : "";
+          if (w.m.length < 12) w.m.push({ id: uid(), br: BR[b.br] ? b.br : "champ", opp: String(b[o] || "").slice(0, 80), ot: String(b[o + "t"] || "").slice(0, 80), res: won ? "W" : "L", t: t2, d: String(b.d || "").slice(0, 80), log: [], tm: blankTm() });
+          const pl = Number(b.pl) || 0;
+          if (pl) { const p = won ? pl : pl + 1; if (p <= places && (!w.place || p < w.place)) w.place = p; }
+        });
+      });
+    });
+    const wrestlers = [...byKey.values()].sort((a, b) => (a.w || 999) - (b.w || 999) || a.n.localeCompare(b.n));
+    return normTour({ id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
+  }
+  function impHTML() {
+    const D = tImp.D, ts = D ? impTeams(D) : [];
+    let prev = "";
+    if (D) {
+      const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && tours.find((x) => lc(x.name) === lc(t.name));
+      prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
+        `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
+        (t ? (t.wrestlers.length
+          ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""} · ${fpts(q.tot)} pts</span></div>`; }).join("")}</div>` +
+            `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>` +
+            `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Update ${esc(old.name)}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
+          : `<p class="hint">No ${esc(tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it.` : "No teams found in this grab."}</p>`);
+    }
+    return `<div class="tcard tiCard"><b>Import results</b>` +
+      `<p class="hint">On a bracket page at USA Bracketing or FloWrestling, tap the <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#results" target="_blank" rel="noopener">Grab results</a> bookmark. It reads every weight, then Copy (or Save file) and come back here.</p>` +
+      `<textarea class="txt" id="tiText" placeholder="Paste the grabbed results here" aria-label="Grabbed results">${esc(tImp.text)}</textarea>` +
+      `<div class="trow"><button type="button" class="btn" data-ta="tiPaste" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button><button type="button" class="btn" data-ta="tiFile">Open file</button><button type="button" class="btn" data-ta="tiRead">Read</button><input type="file" id="tiFileIn" accept=".json,application/json,text/plain" hidden></div>` +
+      (tImp.msg ? `<p class="hint" role="status">${esc(tImp.msg)}</p>` : "") + prev + `</div>`;
+  }
+  function impLoad(text) {
+    tImp.text = text.length > 400000 ? "" : text; tImp.D = impParse(text);
+    if (!tImp.D) { tImp.msg = /team-matchup|"heads"/.test(text) ? "That's a lineup grab. Import it on the Rosters page." : "Couldn't read that. Use the Grab results button on a USA Bracketing or FloWrestling bracket page, then Copy."; tImp.team = ""; }
+    else { tImp.msg = ""; tImp.team = impGuessTeam(tImp.D); }
+    renderTour();
+  }
+  async function impAction(a, b) {
+    if (a === "tiOpen") { tImp.open = !tImp.open; renderTour(); if (tImp.open) { const x = $("tiText"); if (x) x.scrollIntoView({ block: "center" }); } return; }
+    if (a === "tiPaste") {
+      try { const t = await navigator.clipboard.readText(); if (t) { impLoad(t); return; } } catch (e) {}
+      tImp.msg = "Couldn't read the clipboard. Tap in the box, paste, then tap Read."; renderTour(); const x = $("tiText"); if (x) x.focus(); return;
+    }
+    if (a === "tiRead") { impLoad(($("tiText") || {}).value || tImp.text); return; }
+    if (a === "tiFile") {
+      const f = $("tiFileIn"); if (!f) return;
+      f.onchange = () => { const file = f.files && f.files[0]; if (!file) return; file.text().then(impLoad, () => { tImp.msg = "Couldn't open that file."; renderTour(); }); };
+      f.click(); return;
+    }
+    if ((a === "tiNew" || a === "tiUpd") && tImp.D && tImp.team) {
+      const nt = impBuild(tImp.D, tImp.team), old = a === "tiUpd" && tours.find((x) => lc(x.name) === lc(nt.name));
+      if (old) {
+        // Keep anything scored by hand: wrestlers not in the grab stay, and a match's recorded score stays with the same opponent.
+        nt.wrestlers.forEach((w) => {
+          const ow = old.wrestlers.find((x) => lc(x.n) === lc(w.n));
+          if (!ow) { old.wrestlers.push(w); return; }
+          w.m.forEach((m) => { const om = ow.m.find((x) => lc(x.opp) && lc(x.opp) === lc(m.opp) && x.log.length); if (om) { m.log = om.log; m.tm = om.tm; } });
+          ow.w = w.w || ow.w; ow.place = w.place; ow.m = w.m;
+        });
+        old.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
+        old.places = nt.places; old.team = nt.team; old.src = nt.src; if (!old.date) old.date = nt.date;
+        tcur = old;
+      } else { tours.unshift(nt); tcur = nt; }
+      tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = "";
+      tourChanged(); renderTour(); window.scrollTo(0, 0);
+    }
+  }
   $("tour").addEventListener("input", (e) => {
     if (!tcur) return;
     const x = e.target;
+    if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; return; }
+    if (x.id === "tiTeam") { tImp.team = x.value; renderTour(); return; }
+    if (x.id === "tiFileIn") return;
     if (x.dataset.tf) { tcur[x.dataset.tf] = x.value.slice(0, 80); tourChanged(); return; }
     const c = x.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return;
     if (x.dataset.wf === "n") { w.n = x.value.slice(0, 80); tourChanged(); return; }
@@ -2498,6 +2607,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const b = e.target.closest("[data-ta]"); if (!b || !canWrite) return;
     const a = b.dataset.ta, v = b.dataset.v;
     if (a === "back") { showTour(false); return; }
+    if (a.startsWith("ti")) { impAction(a, b); return; }
     if (a === "list") { tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
     if (a === "new") {
       tcur = normTour({ id: uid(), date: today(), team: myTeam(), division: meet.division, places: 6 });
@@ -2553,7 +2663,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 12:30 AM";
+  const APP_VERSION = "Dec 8, 11:30 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
