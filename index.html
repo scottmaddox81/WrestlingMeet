@@ -632,7 +632,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       <button class="mitem" type="button" id="rosterBtn" aria-expanded="false"><b>Roster</b><small>Westfield wrestlers</small></button>
       <button class="mitem" type="button" id="oppBtn" aria-expanded="false"><b>Opponent rosters</b><small>Import from IndianaMat</small></button>
       <button class="mitem" type="button" id="ghBtn" aria-expanded="false"><b>GitHub backup</b><small id="ghMenuSub">Not set up</small></button>
-      <button class="mitem" type="button" id="copyBtn"><b>Share results</b><small>IndianaMat format</small></button>
+      <button class="mitem" type="button" id="copyBtn"><b>Copy results</b><small>IndianaMat format</small></button>
       <button class="mitem" type="button" id="newBtn"><b>New meet</b><small>Keeps Westfield lineup</small></button>
       <button class="mitem" type="button" id="tourBtn"><b>Tournaments</b><small>Westfield matches and team score</small></button>
       <button class="mitem" type="button" id="reloadBtn"><b>Reload app</b><small>Get the latest version</small></button>
@@ -799,7 +799,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   </div>
 
   <div class="dacts" id="dualActions">
-    <button class="btn" type="button" id="copyIM"><b>Share results</b></button>
+    <button class="btn" type="button" id="copyIM"><b>Copy results</b></button>
     <button class="btn" type="button" id="dClose">Close meet</button>
     <button class="btn" type="button" id="dNew">New meet</button>
     <button class="btn" type="button" id="dSaved">Saved meets</button>
@@ -2056,9 +2056,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Share results in IndianaMat's format: the phone's share sheet (Messages, Mail, IndianaMat's paste box), or copy.
   async function shareText(title, text, label, out) {
     const set = (t) => { if (label) { const o = label.textContent; label.textContent = t; setTimeout(() => { label.textContent = o; }, 1800); } };
-    // Phones get the share sheet (Messages, Mail, Copy). Computers just copy, since their share windows only offer links.
-    const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-    if (phone) { try { if (navigator.share) { await navigator.share({ title, text }); return; } } catch (e) { if (e && e.name === "AbortError") return; } }
+    // Results go straight to the clipboard, ready to paste into IndianaMat or a text.
     try { await navigator.clipboard.writeText(text); if (out) out.hidden = true; set("Copied"); return; } catch (e) {}
     if (out) { out.value = text; out.hidden = false; out.focus(); out.select(); set("Select and copy below"); }
   }
@@ -2751,7 +2749,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<button type="button" class="linkb" data-ta="tfAll">${t.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)) ? "Collapse all" : "Expand all"}</button></div>`; })() : "") +
       t.wrestlers.map((w, wi) => wrHTML(t, w, wi)).join("") +
       `<p class="empty" id="tfNone" hidden>No wrestlers match. <button type="button" class="linkb" data-ta="tfClear">Clear filters</button></p>` +
-      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Share results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
+      `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
       `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
     renderTourTotals();
@@ -3155,7 +3153,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 57";
+  const APP_VERSION = "Update 58";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
@@ -3323,7 +3321,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       `<div class="tcard scout-p"><div class="sp"><div><span>Locked in</span><b>${us} – ${them}</b></div><div><span>Toss-ups</span><b>${toss}</b><small>${tp} pts</small></div><div><span>Range</span><b>Best ${us + tp}–${them}</b><b>Worst ${us}–${them + tp}</b></div></div>` +
       `<p class="hint">From IndianaMat ratings${rated < W.length ? ` (${W.length - rated} weight${W.length - rated === 1 ? "" : "s"} without both ratings)` : ""}. Toss-ups (35–65%) are left out of Locked in; Best and Worst give them all to one side. Pick who goes at a weight to see the projection change.</p></div>` +
       `<div class="tcard sgrid"><div class="sr hd"><span></span><span>${esc(myTeam())}</span><span>Proj.</span><span>${esc(opp.team)}</span></div>${rows.join("")}</div>` +
-      `<div class="trow">${e ? `<button type="button" class="btn gobtn" data-sc="start">Start this dual</button>` : ""}<button type="button" class="btn" data-sc="share">Share report</button>${pickOpp}</div>` +
+      `<div class="trow">${e ? `<button type="button" class="btn gobtn" data-sc="start">Start this dual</button>` : ""}<button type="button" class="btn" data-sc="share">Copy report</button>${pickOpp}</div>` +
       `<p class="hint">Their lineup is from ${opp.source ? `<a href="${esc(opp.source)}" target="_blank" rel="noopener">IndianaMat</a>` : "your saved roster"}${opp.savedAt > 1e12 ? ", saved " + fmtDate(opp.savedAt) : ""}. Grab it again before the dual for the latest.</p>`;
     scout.text = `${myTeam()} vs ${title} scouting${e ? " (" + e.d + ")" : ""}\nProjected ${us}-${them}, ${toss} toss-ups\n` + W.map((w) => { const r = el.querySelector(`.sr:not(.hd):nth-of-type(${W.indexOf(w) + 2})`); return r ? `${w}: ${r.querySelector(".su b, .su select") ? (r.querySelector(".su select") ? r.querySelector(".su select").value : r.querySelector(".su b").textContent) : ""} vs ${r.querySelector(".st b").textContent} - ${r.querySelector(".pj").textContent.replace(/(\d+%)/, " $1")}` : ""; }).join("\n");
   }
