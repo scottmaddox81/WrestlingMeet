@@ -79,7 +79,7 @@ button, input, select { font: inherit; color: inherit; }
 @keyframes hhp { 70% { box-shadow: 0 0 0 9px rgba(76,194,116,0); } 100% { box-shadow: 0 0 0 0 rgba(76,194,116,0); } }
 @media (prefers-reduced-motion: reduce) { .hh-dot { animation: none; } }
 .htile { --ac: #1d7a3e; }
-.t-dual { --ac: #1d7a3e; } .t-new { --ac: #c4262e; } .t-tours { --ac: #b8860b; } .t-import { --ac: #2563c9; }
+.t-dual { --ac: #1d7a3e; } .t-new { --ac: #c4262e; } .t-schedule { --ac: #c4262e; } .t-tours { --ac: #b8860b; } .t-import { --ac: #2563c9; }
 .t-stats { --ac: #7c3aed; } .t-rosters { --ac: #0e8a8a; } .t-saved { --ac: #a0522d; } .t-settings { --ac: #5d6a62; }
 .hmore { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 4px; }
 @media (min-width: 760px) { .hmore { grid-template-columns: 1.2fr 1fr; } }
@@ -142,6 +142,9 @@ button, input, select { font: inherit; color: inherit; }
 .pj { display: flex; flex-direction: column; align-items: center; font-weight: 800; font-size: 13px; border-radius: 8px; padding: 4px 0; background: var(--line); color: var(--muted); }
 .pj small { font-weight: 600; font-size: 10.5px; opacity: .8; } .pj.w { background: var(--green-soft); color: var(--green); } .pj.l { background: var(--red-soft); color: var(--red); } .pj.tu { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
 #scoutView .trow { display: flex; flex-wrap: wrap; gap: 8px; } #scoutView .trow select { width: auto; flex: 1 1 180px; }
+.dcur { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--board); color: var(--board-fg); border: 0; font: inherit; text-align: left; cursor: pointer; }
+.dcur span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6fdc94; font-weight: 700; } .dcur b { font-family: var(--display); font-size: 22px; text-transform: uppercase; } .dcur small { color: var(--board-muted); }
+#savedTop { padding-bottom: 12px; }
 .ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -236,7 +239,8 @@ body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="d
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
 body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]), body[data-view="scout"] [data-views]:not([data-views~="scout"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
-body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand { display: none; }
+body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand, body:not([data-view="home"]) #setBtn { display: none; }
+.setb { display: inline-flex; align-items: center; gap: 6px; } .setb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
 #tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
 .thead { display: flex; align-items: center; gap: 8px; }
@@ -610,6 +614,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   <div class="wrap appbar-in">
     <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
     <span class="brand"><span class="bl">Mat</span><b>Side</b></span>
+    <button class="abtn setb" type="button" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></svg><span>Settings</span></button>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
     <button class="abtn" type="button" id="saveBtn">Save meet</button>
     <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
@@ -702,7 +707,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <button class="btn" type="button" id="sampleClear">Start a blank meet</button>
   </div>
   <div class="saved" id="savedPanel" hidden>
-    <h2>Saved meets</h2>
+    <h2>Dual meets</h2>
+    <div id="savedTop" class="pad"></div>
     <div id="savedList"></div>
   </div>
   <div class="saved" id="oppPanel" hidden>
@@ -1687,8 +1693,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   function renderSaved() {
     renderStats();
     const list = $("savedList");
+    {
+      const T = totals(), s0 = ourSide(meet), o0 = s0 === "h" ? "a" : "h", live = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o0].trim()));
+      $("savedTop").innerHTML = `<button type="button" class="btn tbig gobtn" data-go="new">+ New dual meet</button>` +
+        (live ? `<button type="button" class="dcur" data-go="dual"><span>On the score sheet</span><b>${esc(teamOf(s0))} ${s0 === "h" ? T.Hf : T.Af} – ${s0 === "h" ? T.Af : T.Hf} ${esc(teamOf(o0))}</b><small>${T.n} of 14 bouts${T.final ? " · Final" : ""} · Resume ›</small></button>` : "");
+    }
     const rows = saved.slice().sort((x, y) => (y.created || 0) - (x.created || 0));
-    if (!rows.length) { list.innerHTML = `<p class="empty">No saved meets yet. Tap Save meet to keep this one.</p>`; return; }
+    if (!rows.length) { list.innerHTML = `<p class="empty">No dual meets yet. Start one, or import one from USA Bracketing.</p>`; return; }
     list.innerHTML = rows.map((r, i) => {
       const cur = r.id === meet.sid, sx = seasonOf(meetWhen(r)), hd = !i || seasonOf(meetWhen(rows[i - 1])) !== sx ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "";
       const n = Number(r.bouts) || 0;
@@ -1707,6 +1718,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   $("savedBtn").addEventListener("click", () => {
     const p = $("savedPanel"); p.hidden = !p.hidden; $("savedBtn").setAttribute("aria-expanded", String(!p.hidden)); delArm = ""; renderSaved();
   });
+  $("savedTop").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "new") openNewModal(); else setView("dual"); });
   $("savedList").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b || !canWrite) return;
     const id = b.closest(".srow").dataset.id; const rec = saved.find((r) => r.id === id); if (!rec) return;
@@ -2723,9 +2735,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const el = $("tour");
     if (!tcur) {
       const rows = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
-      el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` +
+      el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` + `<button type="button" class="btn tbig gobtn" data-ta="new">+ New tournament</button>` +
         `<div class="saved">${rows.length ? rows.map((t, i) => { const p = tourPts(t), sx = seasonOf(t.date || t.savedAt), prev = i ? seasonOf(rows[i - 1].date || rows[i - 1].savedAt) : null; return (sx !== prev ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "") + `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
-        `<button type="button" class="btn tbig" data-ta="new">New tournament</button>` +
         `<button type="button" class="btn tbig" data-ta="tiOpen">Import results</button>`;
       return;
     }
@@ -3146,7 +3157,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 60";
+  const APP_VERSION = "Update 61";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
@@ -3362,7 +3373,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     const dt = (w) => { try { return new Date(w).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return ""; } };
     const recent = items.slice(0, 5).map((x) => `<button type="button" class="hrow" data-go="${x.go}"${x.tid ? ` data-tid="${esc(x.tid)}"` : ""}${x.mid ? ` data-mid="${esc(x.mid)}"` : ""}><span class="hr-d">${dt(x.when)}</span><span class="hr-t"><b>${esc(x.t)}</b><small>${x.k}</small></span><span class="hr-s${x.r ? " r" + x.r : ""}">${x.r ? x.r + " " : ""}${esc(x.sc)}</span></button>`).join("");
     const tdy = today(), up = sched.map((e, i) => [e, i]).filter(([e]) => !e.x && (e.e || e.d) >= tdy).slice(0, 5);
-    return `<div class="hmore"><section class="hpanel"><div class="hp-h"><h3>Recent results</h3><button type="button" class="linkb" data-go="saved">All meets</button></div>${recent || `<p class="hint">Results show here once you save a meet or add a tournament.</p>`}</section>` +
+    return `<div class="hmore"><section class="hpanel"><div class="hp-h"><h3>Recent results</h3><button type="button" class="linkb" data-go="saved">All duals</button></div>${recent || `<p class="hint">Results show here once you save a meet or add a tournament.</p>`}</section>` +
       `<section class="hpanel"><div class="hp-h"><h3>Up next</h3><button type="button" class="linkb" data-go="schedule">${sched.length ? "Full schedule" : "Add schedule"}</button></div>${up.length ? up.map(([e, i]) => schedRow(e, i)).join("") : `<p class="hint">${sched.length ? "Nothing left on the schedule." : "Paste your season schedule to see what's next here."}</p>`}</section></div>`;
   }
   function renderHome() {
@@ -3373,7 +3384,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     // Eight equal tiles: an icon, a name and one line of what's in it.
     const I = {
       dual: '<path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="M8.5 12h7M8.5 16h5"/>',
-      new: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+      new: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
       tours: '<path d="M4 5h5v5H4zM4 14h5v5H4z"/><path d="M9 7.5h3v9H9M12 12h3"/><path d="M15 9.5h5v5h-5z"/>',
       import: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17v2.5h14V17"/>',
       stats: '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
@@ -3392,14 +3403,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
         `<div class="hh-stats"><div><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "–"}</b><span>Duals</span></div><div><b>${tCount}</b><span>Tournaments</span></div><div><b>${SS.rows.length}</b><span>Wrestlers</span></div></div>`) +
       `</section>` +
       `<div class="hgrid">` +
-      tile("dual", "dual", started ? "Resume meet" : "Score sheet", started ? `${teamOf(s)} vs ${teamOf(o)} · ${us}–${them}${T.final ? " final" : ""}` : meet.sample ? "Sample meet" : "No meet in progress", started ? "hlive" : "") +
-      tile("new", "new", "New meet", started ? "Saves this one first" : "Pick an opponent") +
+      tile("saved", "dual", "Duals", started ? `Live · ${teamOf(s)} ${us}–${them}` : `${saved.length} meet${saved.length === 1 ? "" : "s"} · start a new one`, started ? "hlive" : "") +
       tile("tours", "tours", "Tournaments", lastT ? `${tours.length} · ${lastT.name || "latest"}` : "Matches and team score") +
-      tile("import", "import", "Import results", "Tournaments and duals") +
+      tile("schedule", "new", "Schedule", (() => { const n = sched.find((e) => !e.x && (e.e || e.d) >= today()); return n ? `Next: ${n.n}` : sched.length ? "Season complete" : "Add your season"; })()) +
       tile("stats", "stats", "Season stats", S.rows.length ? `${S.rows.length} wrestlers` : "Records and profiles") +
       tile("rosters", "rosters", "Rosters", `${roster.length} ${myTeam()} · ${opps.length} opp.`) +
-      tile("saved", "saved", "Saved meets", `${saved.length} saved`) +
-      tile("settings", "settings", "Settings", $("ghBtn").hidden ? `Team: ${myTeam()}` : `GitHub ${ghOn() ? (ghLastSync ? "synced " + new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "connected") : "not set up"}`) +
+      tile("import", "import", "Import results", "Tournaments and duals") +
       `</div>` +
       (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>` : "") +
       homeMore(cs) +
@@ -3418,6 +3427,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
+  $("setBtn").addEventListener("click", () => setView("settings"));
   function paintTeam() { document.querySelectorAll(".myteam").forEach((el) => { el.textContent = myTeam(); }); }
   function saveTeam() {
     const old = myTeam(), nu = $("teamName").value.trim().slice(0, 40);
