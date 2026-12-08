@@ -49,7 +49,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <p class="muted">Use it for your own team's scouting only, and keep IndianaMat's terms in mind. If it says no lineup was found, send a copy of the page text to whoever set this up so the reader can be adjusted.</p>
 </div>
 
-<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v5 · USA Bracketing, FloWrestling</span></h2>
+<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v6 · USA Bracketing, FloWrestling</span></h2>
 <p class="muted">Reads every weight's bracket for a tournament (the division you have open) and copies the results for the scorer's Tournaments page, which builds your team's matches, places and team score from them.</p>
 
 <div class="card">
@@ -72,7 +72,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <h2>Using it</h2>
 <ol>
 <li>Open any one weight's bracket for the tournament: on USA Bracketing the public bracket page (the one with the Weight list), on FloWrestling the event's Brackets tab. Sign in first if the site asks.</li>
-<li>Tap the <b>Grab results</b> bookmark. On USA Bracketing it asks for your team name (as the bracket spells it) so it can also get the move-by-move scoring of your matches. A green box counts through, then tap <b>Copy</b> (or <b>Save file</b>).</li>
+<li>Tap the <b>Grab results</b> bookmark. It asks for your team name (as the bracket spells it) or wrestlers' names so it can also get the move-by-move scoring of your matches. On FloWrestling it then asks you to tap any finished match once; the rest follow on their own. A green box counts through, then tap <b>Copy</b> (or <b>Save file</b>).</li>
 <li>In the scorer: <b>Tournaments</b> → <b>Import results</b> → <b>Paste</b> (or <b>Open file</b>). Check the team, then save.</li>
 </ol>
 <p class="muted">Grab again after the last round and tap <b>Update</b> to refresh a tournament. Pool or round-robin brackets aren't read yet. If it finds nothing, save the bracket page's source and send it to whoever set this up.</p>
@@ -96,7 +96,7 @@ const code = "javascript:" + encodeURIComponent(src);
 document.getElementById("bm").href = code;
 document.getElementById("code").value = code;
 const src2 = String.raw`(async()=>{
-const V=5,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=6,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -184,8 +184,25 @@ const r=RES(wt==="F"?"F":wt)||{t:"DEC",d:""};const ck=b.clock||{};let d="";
 if(["DEC","MD","TF"].includes(r.t)&&(W.score||Lz.score))d=W.score+"-"+Lz.score;
 if((r.t==="FALL"||r.t==="TF")&&ck.time)d=C(d+" "+ck.time);
 if(r.t==="DEC"&&/^(SV|TB|UTB|OT)/i.test(ck.period||""))d=C(d+" "+ck.period);
-if(!r.t)return;out.push({n:C(b.matchNumber),br,a:C(T.name||T.displayName),at:C(T.team),b:C(B.name||B.displayName),bt:C(B.team),win:T.winner?"a":"b",t:r.t,d,pl,k})});
+if(!r.t)return;out.push({id:b.id,n:C(b.matchNumber),br,a:C(T.name||T.displayName),at:C(T.team),b:C(B.name||B.displayName),bt:C(B.team),win:T.winner?"a":"b",t:r.t,d,pl,k})});
 return{w:C(o.text),bouts:out}});
+/* Move-by-move scoring: Flo loads it when a match is opened. Watch for that once (you tap a match), then ask the same way for each of your matches. */
+let who="";try{who=localStorage.getItem("grabResultsWho")||""}catch(e){}
+who=C(prompt("Grab results: also get the move-by-move scoring? Type your team as this bracket spells it, or wrestlers' names separated by commas. Leave blank to skip.",who||"Westfield"));try{localStorage.setItem("grabResultsWho",who)}catch(e){}
+if(who){const keys=who.toLowerCase().split(/\s*,\s*/).filter(Boolean),todo=[];ws.forEach(w=>w&&w.bouts.forEach(b=>{if(b.id&&b.t!=="BYE"&&b.t!=="FORF"&&[b.a,b.at,b.b,b.bt].some(v=>keys.includes(C(v).toLowerCase())))todo.push(b)}));
+const rsc=t=>{for(const line of String(t).split("\n")){const i=line.indexOf(":");if(i<0)continue;try{const j=JSON.parse(line.slice(i+1));if(j&&j.bout&&Array.isArray(j.transcript))return j}catch(e){}}return null};
+if(todo.length){const of=window.fetch;let done;const got=new Promise(r=>done=r);
+window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(h["next-action"]&&typeof o.body==="string")pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)done({url:typeof u==="string"?u:u.url,h,body:o.body,j})},()=>{}),()=>{})}catch(e){}return pr};
+say("<b>Grab results</b><br>Found "+todo.length+" matches for "+who+". <b>Now tap any finished match on the bracket</b> so its scoring opens, and the rest will follow.<br><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grS'>Skip scoring</button>");box.style.top="auto";box.style.bottom="10px";
+const cap=await Promise.race([got,new Promise(r=>box.querySelector("#grS").onclick=()=>r(null))]);window.fetch=of;box.style.top="10px";box.style.bottom="auto";
+if(cap){const cid=cap.j.bout.id,cnum=String(cap.j.bout.boutNumber||"");let ok=0;
+await pool(todo,async b=>{let body=cap.body;if(cid&&body.includes(cid))body=body.split(cid).join(b.id);else if(cnum&&body.includes('"'+cnum+'"'))body=body.split('"'+cnum+'"').join('"'+b.n+'"');else return;
+const r=await of(cap.url,{method:"POST",credentials:"include",headers:cap.h,body});const j=rsc(await r.text());if(!j||!j.bout||(j.bout.id&&j.bout.id!==b.id))return;
+const tn=C(((j.topAthlete||{}).firstName||"")+" "+((j.topAthlete||{}).lastName||"")).toLowerCase(),top=tn&&tn===C(b.b).toLowerCase()?"b":"a",bot=top==="a"?"b":"a";
+const x=[];j.transcript.forEach(e=>{[[e.topEventParticipantEntry,top],[e.bottomEventParticipantEntry,bot]].forEach(([en,sd])=>{if(!en||en.isNotice)return;const id=String(en.entryTypeId||"");let nm=C(en.entryTypeName);const nf=id.match(/near-?fall-(\d)/i);if(nf)nm="Nearfall "+nf[1];
+const pm=String(e.periodType||"").match(/^period-(\d)$/);x.push([en.isChoice&&pm?"Choice "+pm[1]:C(e.periodName),e.clock==null?null:+e.clock,sd,nm,+en.points||0])})});
+b.x=x;ok++},4,"Getting scoring");
+say("<b>Grab results</b><br>Scoring for "+ok+" of "+todo.length+" matches.")}}}
 const ev=curT.match(/"eventName":"((?:[^"\\]|\\.)*)"/),dt=curT.match(/"eventStartDate":"(\d{4}-\d\d-\d\d)/);
 D={v:V,kind:"bracketResults",site:"FloWrestling",source:location.href,event:ev?C(JSON.parse('"'+ev[1]+'"')):C(document.title.split(" - ")[0]),date:dt?dt[1]:"",division:divName,places:maxPl,weights:ws.filter(Boolean),missed:ws.filter(w=>!w).length};
 }else{say("<b>Grab results</b><br>Open a bracket page on USA Bracketing or FloWrestling first.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
