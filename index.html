@@ -113,7 +113,8 @@ button, input, select { font: inherit; color: inherit; }
 .msadj { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .msadj span { font-size: 12px; color: var(--muted); margin-right: auto; }
 .msadj button { min-height: 36px; min-width: 52px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rcnt { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: #f0a840; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcnt { grid-column: 1 / -1; font-size: 11px; line-height: 14px; height: 14px; font-weight: 600; color: #f0a840; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcol .rnm { line-height: 18px; height: 18px; }
 .rcol.a .rcnt { text-align: right; }
 .radj { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .radj button { min-height: 32px; border-radius: 6px; border: 1px solid #333d37; background: #222a25; color: #f2f5f2; font-size: 12px; font-weight: 600; padding: 0; }
@@ -2253,7 +2254,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
       const ch = !REC.file && !REC.tour && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
       const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
-      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span>${tags ? `<span class="rcnt">${tags}</span>` : ""}` +
+      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
         RPAD.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>`).join("") +
         (REC.more[s] ? RPAD2.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
@@ -2552,7 +2553,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 7, 11:45 PM";
+  const APP_VERSION = "Dec 8, 12:30 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
