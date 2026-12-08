@@ -49,7 +49,7 @@ button, .bm { display: inline-block; background: var(--green); color: #fff; bord
 <p class="muted">Use it for your own team's scouting only, and keep IndianaMat's terms in mind. If it says no lineup was found, send a copy of the page text to whoever set this up so the reader can be adjusted.</p>
 </div>
 
-<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v4 · USA Bracketing, FloWrestling</span></h2>
+<h2 id="results" style="margin-top:36px">Grab results <span class="muted">v5 · USA Bracketing, FloWrestling</span></h2>
 <p class="muted">Reads every weight's bracket for a tournament (the division you have open) and copies the results for the scorer's Tournaments page, which builds your team's matches, places and team score from them.</p>
 
 <div class="card">
@@ -96,7 +96,7 @@ const code = "javascript:" + encodeURIComponent(src);
 document.getElementById("bm").href = code;
 document.getElementById("code").value = code;
 const src2 = String.raw`(async()=>{
-const V=4,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=5,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -175,8 +175,9 @@ const texts=await pool(list,async o=>o.bracketId===selId?curT:flight(await getDo
 let maxPl=0;
 const ws=list.map((o,i)=>{const t=texts[i];if(!t)return null;const bouts=grab(t,"bouts");if(!Array.isArray(bouts))return null;
 const by={};bouts.forEach(b=>by[b.id]=b);const cons=new Set();bouts.forEach(b=>{if(b.loserTo)cons.add(b.loserTo)});let ch=true;while(ch){ch=false;bouts.forEach(b=>{if(cons.has(b.id)&&b.winnerTo&&!cons.has(b.winnerTo)){cons.add(b.winnerTo);ch=true}})}
+/* Bout numbers jump around between days, so order a wrestler's matches by round: a bout comes after every bout that feeds it. */const feed={};bouts.forEach(b=>[b.winnerTo,b.loserTo].forEach(t=>{if(t)(feed[t]=feed[t]||[]).push(b.id)}));const dm={};const dep=b=>{if(dm[b.id]!=null)return dm[b.id];dm[b.id]=0;let d=0;(feed[b.id]||[]).forEach(i=>{if(by[i])d=Math.max(d,dep(by[i])+1)});return dm[b.id]=d};
 const out=[];bouts.forEach(b=>{const T=b.top,B=b.bottom;if(!T&&!B)return;const pl=parseInt(b.placementLabel)||0;if(pl)maxPl=Math.max(maxPl,pl);
-const br=pl?"place":cons.has(b.id)?"cons":"champ";const nx=b.winnerTo&&by[b.winnerTo];const k=+b.matchNumber||(nx&&+nx.matchNumber?+nx.matchNumber-.5:0);
+const br=pl?"place":cons.has(b.id)?"cons":"champ";const k=dep(b)*1e5+(+b.matchNumber||0);
 if(!T||!B){const x=T||B;if(b.state==="bye"||/BYE/i.test(b.winType||""))out.push({n:"",br,a:C(x.name||x.displayName),at:C(x.team),b:"",bt:"",win:"a",t:"BYE",d:"",pl:0,k});return}
 if(!(T.winner||B.winner))return;const W=T.winner?T:B,Lz=T.winner?B:T;const wt=String(b.winType||"").toUpperCase();
 const r=RES(wt==="F"?"F":wt)||{t:"DEC",d:""};const ck=b.clock||{};let d="";
