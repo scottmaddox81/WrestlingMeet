@@ -2517,7 +2517,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // USA Bracketing's score summary → the scorer's match log, our wrestler as "h". Kept only if it adds up to the site's own totals.
   function impLog(x, sd) {
     if (!Array.isArray(x) || !x.length) return [];
-    const log = [], want = { h: 0, a: 0 }; let per = 1;
+    const log = [], want = { h: 0, a: 0 }, cnt = { h: { S: 0, C: 0, P: 0 }, a: { S: 0, C: 0, P: 0 } }; let per = 1;
+    const nextPts = (k, n) => k === "S" ? (n === 0 ? 0 : n <= 2 ? 1 : n === 3 ? 2 : -1) : k === "C" ? (n < 2 ? 0 : 1) : (n <= 1 ? 1 : n === 2 ? 2 : -1);
+    const call = (off, k) => { cnt[off][k]++; log.push(off + k); };
     const go = (n) => { n = Math.min(7, n); while (per < n) { per++; log.push("|" + per); } };
     for (const e of x) {
       if (!Array.isArray(e)) continue;
@@ -2544,9 +2546,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       else if (/stall/i.test(nm)) k = "S";
       else if (/caution/i.test(nm)) k = "C";
       else if (/penalty|unsportsman|illegal|unnecessary|technical|flagrant/i.test(nm)) k = "P";
+      const o = s === "h" ? "a" : "h";
+      // Points awarded for the other wrestler's stall, caution or penalty ("+1 Point"): the call that's due that many points.
+      if (!k && (m = nm.match(/^\+?\s*(\d)\s*point/i))) {
+        const n = Number(m[1]), c = cnt[o];
+        const pick = [c.S ? "S" : "", c.C >= 2 ? "C" : "", c.P ? "P" : "", "S", "P", "C"].find((x) => x && nextPts(x, c[x]) === n);
+        if (!pick) return [];
+        call(o, pick); continue;
+      }
       if (!k || !LOGRE.test(s + k)) return [];
-      // A stall, caution or penalty is called on the wrestler; the site lists the point on the side that gets it.
-      log.push((["S", "C", "P"].includes(k) && Number(pts) > 0 ? (s === "h" ? "a" : "h") : s) + k);
+      // A stall, caution or penalty is called on the wrestler; with points the site lists it on the side that gets them.
+      if (["S", "C", "P"].includes(k)) call(Number(pts) > 0 ? o : s, k);
+      else log.push(s + k);
     }
     const t = tally(log);
     return t.h === want.h && t.a === want.a ? log.slice(0, 300) : [];
@@ -2705,7 +2716,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Dec 8, 11:35 AM";
+  const APP_VERSION = "Dec 8, 11:45 AM";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "" };
   // Which views each part of the page belongs to.
