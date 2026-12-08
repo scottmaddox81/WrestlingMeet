@@ -2404,7 +2404,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
       return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
-      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
+      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
@@ -2628,6 +2628,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     $("rClose").disabled = on;
     $("rClose").textContent = REC.closeArm ? "Discard video?" : "Close";
   }
+  // The choice is due at the start of periods 2 and 3: before the clock has run and before any scoring in that period.
+  function choicePending(b, t) {
+    if (!(t.per === 2 || t.per === 3) || t.chose[t.per] || done(b) || tv(b.tm.m) > 0) return false;
+    const last = b.log.lastIndexOf("|" + t.per);
+    return !b.log.slice(last + 1).some((e) => e[0] === "h" || e[0] === "a");
+  }
   function recPaintPad() {
     if (!REC.open) return;
     const b = recBout(), t = tally(b.log), homeT = recTeam("h"), awayT = recTeam("a");
@@ -2647,8 +2653,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     clk.dataset.ms = over ? "per" : "clk";
     clk.textContent = ck.at ? "Stop clock" : over ? `Start ${PER[t.per + 1]}` : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
     clk.disabled = !ck.at && v >= lim && !over; clk.classList.toggle("run", !!ck.at); clk.classList.toggle("next", over);
+    if (choicePending(b, t)) { clk.textContent = "Pick choice first"; clk.disabled = true; }
     // Choice of position at the start of periods 2 and 3.
-    const chEl = $("rChoice"), needCh = (t.per === 2 || t.per === 3) && !t.chose[t.per] && !done(b);
+    const chEl = $("rChoice"), needCh = choicePending(b, t);
     chEl.hidden = !needCh;
     if (needCh) {
       const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
@@ -2742,6 +2749,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
       setTimeout(() => { if (x.isConnected) { x.classList.remove("arm"); x.textContent = "Fall"; } }, 2500);
       return;
     }
+    if (x.dataset.ms === "clk") { const bb = recBout(); if (choicePending(bb, tally(bb.log))) { recToast(`Pick the ${PER[tally(bb.log).per]} choice first.`, 2000); return; } }
     // Undo clears a recorded result first (a bout marked won by mistake), then steps back through the scoring.
     if (!REC.file && !REC.tour && x.dataset.ms === "undo") { const b = meet.bouts[REC.i]; if (b.w) { b.w = ""; b.t = ""; b.d = ""; touched(); update(); recPaintPad(); return; } }
     if (REC.file || REC.tour) recTmpAct(x); else msAction(REC.i, x);
@@ -3277,7 +3285,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 69";
+  const APP_VERSION = "Update 70";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
   // Which views each part of the page belongs to.
