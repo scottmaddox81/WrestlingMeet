@@ -723,6 +723,11 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   @keyframes bump { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
 }
 
+.rb-pos { font-size: clamp(11px, 3.6cqw, 20px); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8f9c94; }
+.rb-pos.top { color: #f0a840; } .rb-pos.bottom { color: #c8d0ca; }
+.rpos { font-style: normal; color: #f0a840; font-weight: 700; }
+#rPos button[aria-pressed="true"] { background: #f0a840; color: #000; border-color: #f0a840; }
+#rH button:disabled, #rA button:disabled { opacity: .28; }
 /* ==== Quiet light theme, everywhere but Live score ==== */
 :root { --board: #ffffff; --board-fg: #16201a; --board-muted: #5d6a62; }
 #rec { --board: #070a08; --board-fg: #f2f5f2; --board-muted: #7f8c84; }
@@ -1027,6 +1032,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   </div>
   <div class="rsheet" id="rSheet" hidden>
     <div class="rsrow"><span>Clock off?</span><div class="radj"><button type="button" data-ms="adj" data-d="-10">−10s</button><button type="button" data-ms="adj" data-d="-1">−1s</button><button type="button" data-ms="adj" data-d="1">+1s</button><button type="button" data-ms="adj" data-d="10">+10s</button></div></div>
+    <div class="rsrow"><span>Position wrong?</span><div class="radj" id="rPos"></div></div>
     <div class="rsrow" hidden><span>Period</span><button type="button" class="rbtn" id="rPer" data-ms="per">End P1</button></div>
     <div class="rsrow rvid"><span>Video shape</span><button type="button" class="rbtn" id="rFmt" title="Video shape">Auto</button></div>
     <div class="rsrow rvid"><span>Camera</span><button type="button" class="rbtn" id="rFlip">Flip</button></div>
@@ -1077,7 +1083,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   };
   const KEY = "dualMeetScorer.v2";
   // Match scoring: each event is a side letter plus a move code, e.g. "hT" = home takedown.
-  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C)|\|[2-7]|c[ha][TBND])$/;
+  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C)|\|[2-7]|c[ha][TBND]|o[nha])$/;
   // Period markers "|2".."|7": regulation 1–3, then sudden victory, two 30-second tiebreakers, ultimate tiebreaker.
   const PER = ["", "P1", "P2", "P3", "SV", "TB1", "TB2", "UTB"];
   const PERFULL = ["", "Period 1", "Period 2", "Period 3", "Sudden victory", "Tiebreaker 1", "Tiebreaker 2", "Ultimate TB"];
@@ -1101,6 +1107,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     (log || []).forEach((e) => {
       if (e[0] === "|") { r.per = Number(e[1]); r.items.push({ mark: r.per }); return; }
       if (e[0] === "c") { r.items.push({ ch: e[1], v: e[2] }); if (e[2] !== "D") r.chose[r.per] = true; return; }
+      if (e[0] === "o") { r.items.push({ fix: e[1] }); return; }
       const s = e[0], k = e.slice(1), o = s === "h" ? "a" : "h", c = r.c[s];
       let to = s, p = 0, lab = "";
       if (EV[k]) { p = EV[k][1]; lab = (k[0] === "N" ? "NF" : EV[k][0]) + " +" + p; if (k === "T") c.T++; else if (k === "E") c.E++; else if (k === "R") c.R++; else c.NF += p; }
@@ -1125,6 +1132,38 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (per === 3) return p2 ? (p2 === "h" ? "a" : "h") : p2side ? (p2side === "h" ? "a" : "h") : "";
     return "";
   }
+  // Position on the mat, replayed from the log: "n" neutral, "h"/"a" = that wrestler is on top, "" = not known
+  // (periods 2 and 3 before the choice, tiebreakers, which start top/bottom). "o" entries are the scorer's own fixes.
+  function posOf(log) {
+    let pos = "n";
+    (log || []).forEach((e) => {
+      if (e[0] === "|") { pos = e[1] === "4" ? "n" : e[1] === "2" || e[1] === "3" ? "?" : ""; return; }
+      if (e[0] === "o") { pos = e[1]; return; }
+      if (e[0] === "c") { const s = e[1], o = s === "h" ? "a" : "h"; if (e[2] === "T") pos = s; else if (e[2] === "B") pos = o; else if (e[2] === "N") pos = "n"; return; }
+      const s = e[0], k = e.slice(1);
+      if (k === "T" || k === "R") pos = s; else if (k === "E") pos = "n"; else if (k[0] === "N" && (!pos || pos === "?")) pos = s;
+    });
+    return pos;
+  }
+  // Only moves that can happen from where the wrestlers are: takedowns from neutral, escapes and reversals from
+  // the bottom, near fall from the top. Stalling, cautions and penalties can come any time.
+  function moveOk(log, s, k) {
+    if (!EV[k]) return true;
+    const p = posOf(log), o = s === "h" ? "a" : "h";
+    if (!p) return true;
+    if (p === "?") return false;
+    if (k === "T") return p === "n";
+    if (k === "E" || k === "R") return p === o;
+    return p === s;
+  }
+  const posWord = (p, s) => p === "n" ? "Neutral" : p === s ? "Top" : p && p !== "?" ? "Bottom" : "";
+  // Defer is only for the period 2 choice, and only once.
+  function canDefer(b, per) {
+    if (per !== 2) return false;
+    let p = 1, d = false; b.log.forEach((e) => { if (e[0] === "|") p = Number(e[1]); else if (p === 2 && e[0] === "c" && e[2] === "D") d = true; });
+    return !d;
+  }
+  const chKeys = (b, per) => Object.keys(CHW).filter((k) => k !== "D" || canDefer(b, per));
   function clockLeft(b) { const lim = PERLEN[tally(b.log).per] * 1000; return Math.max(0, Math.ceil((lim - tv(b.tm.m)) / 1000)); }
   function logPush(b, e) {
     const t = e[0] === "|" ? null : clockLeft(b);
@@ -1356,7 +1395,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const more = msMore.has(i) || ["ih", "ia", "bh", "ba"].some((k) => b.tm[k].at);
     const side = (s) => {
       const c = t.c[s];
-      const pt = Object.entries(EV).map(([k, v]) => `<button type="button" class="pt" data-ms="${k}" data-s="${s}">${v[0]}<small>+${v[1]}</small></button>`).join("");
+      const pt = Object.entries(EV).map(([k, v]) => `<button type="button" class="pt" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) ? "" : " disabled"}>${v[0]}<small>+${v[1]}</small></button>`).join("");
       return `<div class="mscol ${s}">${pt}${more ? `<button type="button" data-ms="S" data-s="${s}">Stall<small>${nextStall(c.S)}</small></button><button type="button" data-ms="C" data-s="${s}">Caution<small>${nextCaut(c.C)}</small></button><button type="button" data-ms="P" data-s="${s}">Penalty<small>${nextPen(c.P)}</small></button>` : ""}<button type="button" class="fall" data-ms="fall" data-s="${s}">Fall</button></div>`;
     };
     // What each wrestler has been called for so far.
@@ -1366,20 +1405,20 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const f = finishOf(t);
     const fin = f ? `Set result: ${esc(f.w === "h" ? homeN : awayN)} ${TYPES[f.t].short}${f.d ? " " + f.d : ""}` : (b.log.length ? "Tied, keep wrestling" : "Set result");
     const lt = b.lt || [];
-    const log = t.items.length ? `<em>P1</em>` + t.items.map((x, k) => x.mark ? `<em>${PER[x.mark]}</em>` : x.ch ? `<span class="c">${nm(x.ch)}: ${CHW[x.v]}</span>` : `<span class="${x.p ? x.to : "w"}">${esc(x.lab)}${lt[k] != null ? ` <small>${fmtLeft(lt[k])}</small>` : ""}</span>`).join("") : "Tap a move to start scoring.";
+    const log = t.items.length ? `<em>P1</em>` + t.items.map((x, k) => x.mark ? `<em>${PER[x.mark]}</em>` : x.ch ? `<span class="c">${nm(x.ch)}: ${CHW[x.v]}</span>` : x.fix ? `<span class="c">Set ${x.fix === "n" ? "neutral" : nm(x.fix) + " on top"}</span>` : `<span class="${x.p ? x.to : "w"}">${esc(x.lab)}${lt[k] != null ? ` <small>${fmtLeft(lt[k])}</small>` : ""}</span>`).join("") : "Tap a move to start scoring.";
     const nextP = t.per < 7 ? `<button type="button" class="btn per" data-ms="per">End ${PER[t.per]} → ${PER[t.per + 1]}</button>` : "";
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
-      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${(() => { const hs = choiceHolder(b, t.per, choiceSide(i)); return hs ? ` · ${esc(nm(hs))} has it` : ""; })()}</span>${(choiceHolder(b, t.per, choiceSide(i)) ? [choiceHolder(b, t.per, choiceSide(i))] : ["h", "a"]).map((s) => `<div class="${s}"><span>${nm(s)}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
+      ? `<div class="mschoice"><span class="lab">${PER[t.per]} choice${(() => { const hs = choiceHolder(b, t.per, choiceSide(i)); return hs ? ` · ${esc(nm(hs))} has it` : ""; })()}</span>${(choiceHolder(b, t.per, choiceSide(i)) ? [choiceHolder(b, t.per, choiceSide(i))] : ["h", "a"]).map((s) => `<div class="${s}"><span>${nm(s)}</span>${chKeys(b, t.per).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHS[k]}</button>`).join("")}</div>`).join("")}</div>`
       : "";
     const tmRow = `<div class="mstime">${["h", "a"].map((s) => `<div>${[["i", "Injury", 90000], ["b", "Blood", 300000]].map(([p, lab, L]) => `<button type="button" data-ms="tm" data-k="${p + s}" aria-pressed="${!!b.tm[p + s].at}">${lab} <span data-clk="${i}:${p + s}"></span><small>of ${fmt(L)}</small></button>`).join("")}</div>`).join("")}</div>`;
-    return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
+    return `<div class="msb"><span class="h">${nm("h")}</span><div class="msc"><div><b class="h">${t.h}</b> <b class="x">–</b> <b class="a">${t.a}</b></div><div class="msper">${PERNAME[t.per]}${(() => { const p = posOf(b.log); return p && p !== "?" ? ` · ${p === "n" ? "Neutral" : esc(nm(p)) + " on top"}` : ""; })()}</div><div class="clk" data-clk="${i}:m"></div></div><span class="a">${nm("a")}</span></div>` +
       clkBtn + chRow +
       (anyCalls ? `<div class="mscnts">${counts("h")}${counts("a")}</div>` : "") +
       `<div class="mscols">${side("h")}${side("a")}</div>` +
       `<button type="button" class="msmore" data-ms="more">${more ? "Fewer buttons ▴" : "More calls: stall, caution, penalty, injury and blood time, clock fixes ▾"}</button>` +
-      (more ? tmRow + `<div class="msadj"><span>Clock off?</span>${[-10, -1, 1, 10].map((d) => `<button type="button" data-ms="adj" data-d="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)}s</button>`).join("")}</div>` : "") +
+      (more ? tmRow + `<div class="msadj"><span>Position wrong?</span><button type="button" data-ms="pos" data-v="n">Neutral</button><button type="button" data-ms="pos" data-v="h">${nm("h")} top</button><button type="button" data-ms="pos" data-v="a">${nm("a")} top</button></div><div class="msadj"><span>Clock off?</span>${[-10, -1, 1, 10].map((d) => `<button type="button" data-ms="adj" data-d="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)}s</button>`).join("")}</div>` : "") +
       `<div class="mslog">${log}</div>` +
       `<div class="msfoot"><button type="button" class="btn" data-ms="undo"${b.log.length ? "" : " disabled"}>Undo</button>${nextP}<button type="button" class="btn fin" data-ms="fin"${f ? "" : " disabled"}>${fin}</button><button type="button" class="btn" data-ms="rec">Record</button><button type="button" class="btn" data-ms="close">Close</button></div>`;
   }
@@ -1556,7 +1595,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       else if (tv(x) < limOf(b, k)) { stopT(b.tm.m); x.at = Date.now(); }
       touched(); update(); return;
     }
-    if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v]) logPush(b, "c" + s + v); touched(); update(); return; }
+    if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); touched(); update(); return; }
+    if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); touched(); update(); return; }
+    if (EV[act] && !moveOk(b.log, s, act)) return;
     if (act === "per") { const t = tally(b.log); if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
     if (act === "undo") logPop(b);
     else if (s === "h" || s === "a") logPush(b, s + act);
@@ -2372,7 +2413,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
     else if (act === "per") { const t = tally(b.log); if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else logPop(b); }
-    else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v]) logPush(b, "c" + s + v); }
+    else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); }
+    else if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); }
+    else if (EV[act] && !moveOk(b.log, s, act)) return;
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
     else if (s === "h" || s === "a") logPush(b, s + act);
     recPaintPad();
@@ -2504,6 +2547,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     t.items.forEach((it, k) => {
       if (it.mark) { per = it.mark; return; }
       const tm = fmtLeft(lt[k]);
+      if (it.fix) { rows.push(`<div class="rl c"><span class="rl-t">${PER[per]}</span><span class="rl-w"></span><span class="rl-m">${it.fix === "n" ? "set neutral" : "set " + esc((b[it.fix].trim() || recTeam(it.fix)).split(" ").slice(-1)[0]) + " on top"}</span><span class="rl-s"></span></div>`); return; }
       if (it.ch) { rows.push(`<div class="rl c"><span class="rl-t">${PER[per]}</span><span class="rl-w ${it.ch}">${esc((b[it.ch].trim() || recTeam(it.ch)).split(" ").slice(-1)[0])}</span><span class="rl-m">chose ${CHW[it.v]}</span><span class="rl-s"></span></div>`); return; }
       if (it.to === "h") h += it.p; else a += it.p;
       const who = it.p ? it.to : it.s;
@@ -2516,7 +2560,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const sec = Math.ceil(left / 1000), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     const side = (s) => { const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caution ${c.C}` : "", c.P ? `Penalty ${c.P}` : ""].filter(Boolean).join(" · ");
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
-      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
+      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${posWord(posOf(b.log), s).toLowerCase()}">${done(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
       `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
@@ -2756,8 +2800,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
       const ch = !REC.file && !REC.tour && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
       const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
-      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
-        RPAD.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>`).join("") +
+      const pw = posWord(posOf(b.log), s);
+      $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
+        RPAD.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${l}</button>`).join("") +
         (REC.more[s] ? RPAD2.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
     });
@@ -2775,8 +2820,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
       const nm2 = (s) => b[s].trim() || recTeam(s);
       chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
-        (has ? [has] : ["h", "a"]).map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${Object.keys(CHW).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
+        (has ? [has] : ["h", "a"]).map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${chKeys(b, t.per).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
     }
+    const pz = posOf(b.log), pnm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
+    $("rPos").innerHTML = [["n", "Neutral"], ["h", pnm("h") + " top"], ["a", pnm("a") + " top"]].map(([v, l]) => `<button type="button" data-ms="pos" data-v="${v}"${pz === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("");
     $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
     const ep = $("rEndP"); ep.textContent = done(b) ? "Bout over" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; ep.disabled = t.per >= 7 || done(b) || !!ck.at;
@@ -2942,7 +2989,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!log || !log.length) return "";
     const x = tally(log); if (!x.items.length) return "";
     const ours = (s) => s === us;
-    return `<div class="mslog tlog"><em>P1</em>${x.items.map((it) => it.mark ? `<em>${PER[it.mark]}</em>` : it.ch ? `<span class="c">${ours(it.ch) ? "Us" : "Opp"}: ${CHW[it.v]}</span>` : `<span class="${it.p ? (ours(it.to) ? "h" : "a") : "w"}">${!ours(it.s) && !it.p ? "Opp " : ""}${esc(it.lab)}</span>`).join("")}</div>`;
+    return `<div class="mslog tlog"><em>P1</em>${x.items.map((it) => it.mark ? `<em>${PER[it.mark]}</em>` : it.fix ? "" : it.ch ? `<span class="c">${ours(it.ch) ? "Us" : "Opp"}: ${CHW[it.v]}</span>` : `<span class="${it.p ? (ours(it.to) ? "h" : "a") : "w"}">${!ours(it.s) && !it.p ? "Opp " : ""}${esc(it.lab)}</span>`).join("")}</div>`;
   }
   function mHTML(m, mi, mp) {
     const x = m.log.length ? tally(m.log) : null, r = resOf(m);
@@ -3399,7 +3446,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 78";
+  const APP_VERSION = "Update 79";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
