@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>MatSide</title><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#121714"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MatSide"><meta name="theme-color" content="#121714"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>MatSide</title><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef0ed"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MatSide"><meta name="theme-color" content="#eef0ed"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"></head><body>
 <style>
 /* Layout: dark scoreboard band on top, then the bout sheet in weight order, one row per weight class. */
 :root {
@@ -9,7 +9,7 @@
   --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+@media not all { :root:not([data-theme="light"]) {
   --bg: #0f1311; --surface: #171c19; --fg: #e6ebe7; --muted: #98a49c; --line: #2a322d;
   --red: #f0575e; --red-soft: #3a1c1e; --green: #4cc274; --green-soft: #17301f;
   --amber: #f0a840; --board: #070a08; --board-fg: #f2f5f2; --board-muted: #7f8c84;
@@ -201,7 +201,7 @@ body[data-view="home"] .appbar { display: none; }
 .q-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .q-btns.one { grid-template-columns: 1fr; }
 .q-b { height: 46px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--fg) 8%, var(--surface)); color: var(--fg); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
 .q-b.pri { background: var(--green); color: #fff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .q-b.pri { color: #0b130e; } }
+@media not all { :root:not([data-theme="light"]) .q-b.pri { color: #0b130e; } }
 :root[data-theme="dark"] .q-b.pri { color: #0b130e; }
 .q-season { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 0; border-radius: 16px; padding: 14px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .q-season span { display: flex; flex-direction: column; align-items: center; gap: 2px; } .q-season span + span { border-left: 1px solid var(--line); }
@@ -718,6 +718,39 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   .score.bump { animation: bump .35s ease-out; }
   @keyframes bump { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
 }
+
+/* ==== Quiet light theme, everywhere but Live score ==== */
+:root { --board: #ffffff; --board-fg: #16201a; --board-muted: #5d6a62; }
+#rec { --board: #070a08; --board-fg: #f2f5f2; --board-muted: #7f8c84; }
+.appbar { background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); color: var(--fg); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.brand { font-family: var(--body); font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--fg); }
+.brand b { color: var(--green); font-weight: 700; }
+.abtn { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 12px; font-weight: 600; }
+.abtn:hover { background: color-mix(in srgb, var(--fg) 5%, var(--surface)); }
+.menu { border-top: 1px solid var(--line); background: var(--bg); } .mitem { background: var(--surface); border-color: var(--line); color: var(--fg); } .mitem:hover { background: color-mix(in srgb, var(--fg) 4%, var(--surface)); }
+.card, .saved > .card, .mlist, .tsum { border: 0; border-radius: 16px; box-shadow: 0 1px 2px rgba(22,32,26,.06); }
+.card h2 { font-family: var(--body); font-weight: 700; font-size: 20px; letter-spacing: -.01em; text-transform: none; }
+.thead h2, #moreView h2 { font-family: var(--body); font-weight: 700; font-size: 28px; letter-spacing: -.02em; text-transform: none; }
+.vhead h2, .thead h2, #moreView h2 { font-family: var(--body); font-weight: 700; font-size: 28px; letter-spacing: -.02em; text-transform: none; }
+.saved h2, .mbox h2, .hp-h h3 { font-family: var(--body); font-weight: 700; font-size: 20px; letter-spacing: -.01em; text-transform: none; }
+.saved { border: 0; border-radius: 16px; box-shadow: 0 1px 2px rgba(22,32,26,.06); }
+.mbox { border-radius: 18px; }
+.btn { border-radius: 12px; min-height: 42px; font-weight: 600; }
+.chip { border-radius: 10px; }
+input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea { border-radius: 10px; }
+.board { background: transparent; padding: 14px 16px 6px; }
+.board > .wrap { background: var(--surface); border-radius: 16px; padding-block: 16px; box-shadow: 0 1px 2px rgba(22,32,26,.06); }
+.team-tag, .mid .label { font-family: var(--body); letter-spacing: .02em; text-transform: none; font-weight: 600; font-size: 13px; }
+.team-name { font-family: var(--body); font-weight: 700; text-transform: none; letter-spacing: -.01em; font-size: clamp(18px, 3vw, 26px); border-bottom-color: var(--line); }
+.score { font-family: var(--body); font-weight: 700; letter-spacing: -.03em; }
+.mid .onmat { font-family: var(--body); letter-spacing: -.02em; }
+.ded button { background: color-mix(in srgb, var(--fg) 7%, var(--surface)); border-color: var(--line); }
+.ded button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface)); }
+.lead { font-family: var(--body); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 13px; background: color-mix(in srgb, var(--fg) 7%, var(--surface)); border-radius: 8px; }
+.tscore { background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--fg); border-radius: 12px; }
+#scoutView .scout-h { background: var(--surface); border-color: transparent; }
+.dcur { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+.dcur span { color: var(--green); }
 </style>
 
 <nav class="appbar" aria-label="App">
@@ -3362,7 +3395,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 73";
+  const APP_VERSION = "Update 74";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
