@@ -148,6 +148,8 @@ button, input, select { font: inherit; color: inherit; }
 /* ---- Bottom tabs ---- */
 @media (pointer: coarse) { input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; } }
 html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+/* iPhone home-screen apps put a fixed bottom bar too high on pages shorter than the screen; keep every page at least a screen tall. */
+body { min-height: 100vh; min-height: 100lvh; }
 .tabbar { transform: translateZ(0); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding: 4px max(4px, calc(50vw - 340px)) calc(4px + env(safe-area-inset-bottom, 0px)); }
 .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 5px 0 3px; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -190,7 +192,7 @@ body.readonly .tabbar { display: none; }
 @media (min-width: 760px) { #home { max-width: 720px; margin: 0 auto; } }
 /* ---- Home: Quiet ---- */
 body[data-view="home"] .appbar { display: none; }
-#home { display: flex; flex-direction: column; gap: 18px; padding-top: calc(24px + env(safe-area-inset-top, 0px)); padding-bottom: 20px; }
+#home { display: flex; flex-direction: column; gap: 18px; padding-top: 18px; padding-bottom: 20px; }
 .q-head { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 2px; }
 .q-head h1 { margin: 2px 0 0; font-family: inherit; font-size: 32px; font-weight: 700; letter-spacing: -.02em; text-transform: none; line-height: 1.1; }
 .q-date { font-size: 13px; font-weight: 600; color: var(--muted); } .q-head > .q-date { padding-bottom: 6px; }
@@ -3397,7 +3399,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 76";
+  const APP_VERSION = "Update 77";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
