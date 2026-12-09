@@ -3048,7 +3048,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return o;
   }
   let tours = [], tcur = null, tDelArm = "", tourGhT = null;
-  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1, target: "", sty: "" };
+  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1, target: "", sty: "", date: "" };
   // Freestyle or folkstyle for an imported tournament: your pick, else the tournament being updated, else the event's name, else the Tournaments tab you're on.
   function impStyle(D) {
     if (tImp.sty) return tImp.sty;
@@ -3371,7 +3371,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       });
     });
     const wrestlers = [...byKey.values()].sort((a, b) => (a.w || 999) - (b.w || 999) || a.n.localeCompare(b.n));
-    return normTour({ style: free ? "free" : "folk", id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team: mine ? myTeam() : team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
+    return normTour({ style: free ? "free" : "folk", id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(tImp.date || "") ? tImp.date : /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team: mine ? myTeam() : team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
   }
   // ---- Dual meet grabbed from USA Bracketing: becomes a saved meet, our team as home. ----
   function dualUs(D) {
@@ -3420,7 +3420,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (D) {
       const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && impOld(t);
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
-        `<label class="flabel">Style</label><div class="seg" role="group" aria-label="Style">${[["folk", "High school (folkstyle)"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-ta="tiSty" data-v="${k}" aria-pressed="${impStyle(D) === k}">${l}</button>`).join("")}</div>` +
+        (D.date ? "" : `<label class="flabel" for="tiDate">Date</label><input class="txt" type="date" id="tiDate" value="${esc(tImp.date || (impOld(impBuild(D, tImp.team || "")) || {}).date || "")}" aria-label="Tournament date"><p class="hint" style="margin:2px 0 8px">USA Bracketing doesn't show the date on bracket pages. Set it so the tournament lands in the right season.</p>`) +
+        `<label class="flabel">Style</label><div class="seg tsty" role="group" aria-label="Style">${[["folk", "Folkstyle"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-ta="tiSty" data-v="${k}" aria-pressed="${impStyle(D) === k}">${l}</button>`).join("")}</div>` +
         `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${(() => { const n = impMineCount(D); return n ? `<option value="${MINE}"${tImp.team === MINE ? " selected" : ""}>${esc(myTeam())} wrestlers, found by name (${n})</option>` : ""; })()}${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
         (t ? (t.wrestlers.length
           ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""}${isFreeT(t) ? "" : ` · ${fpts(q.tot)} pts`}</span></div>`; }).join("")}</div>` +
@@ -3447,7 +3448,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     tImp.text = text.length > 400000 ? "" : text; tImp.D = impParse(text);
     if (!tImp.D) { tImp.msg = /team-matchup|"heads"/.test(text) ? "That's a lineup grab. Import it on the Rosters page." : "Couldn't read that. Use the Grab results button on a USA Bracketing or FloWrestling bracket page, then Copy."; tImp.team = ""; }
     else if (tImp.D.kind === "dualResults") { tImp.msg = ""; tImp.us = dualUs(tImp.D); }
-    else { tImp.msg = ""; tImp.sty = ""; tImp.team = impGuessTeam(tImp.D); }
+    else { tImp.msg = ""; tImp.sty = ""; tImp.date = ""; tImp.team = impGuessTeam(tImp.D); }
     impRender();
   }
   async function impAction(a, b) {
@@ -3498,10 +3499,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         // Wrestlers with no results yet (an empty starter row, roster names who didn't enter) drop off.
         old.wrestlers = old.wrestlers.filter((w) => w.m.some((m) => resOf(m)));
         old.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
-        old.places = nt.places; old.team = nt.team; old.src = nt.src; old.style = nt.style; if (!old.name) old.name = nt.name; if (!old.date) old.date = nt.date;
+        old.places = nt.places; old.team = nt.team; old.src = nt.src; old.style = nt.style; if (!old.name) old.name = nt.name; if (tImp.date || !old.date) old.date = nt.date;
         tcur = old;
       } else { tours.unshift(nt); tcur = nt; }
-      tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = ""; tImp.sty = "";
+      tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = ""; tImp.sty = ""; tImp.date = "";
       tSty = tcur.style === "free" ? "free" : "folk"; try { localStorage.setItem(TSTY_KEY, tSty); } catch (e) {}
       tImp.target = ""; tourChanged(); setView("tours"); renderTour(); window.scrollTo(0, 0);
     }
@@ -3533,7 +3534,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (a === "save" && sImp.list) { sched = sImp.list; sImp.list = null; sImp.text = ""; sImp.msg = ""; sImp.edit = false; keepSched(true); renderSchedule(); window.scrollTo(0, 0); }
   });
   $("importView").addEventListener("click", (e) => { const b = e.target.closest("[data-ta]"); if (b && b.dataset.ta.startsWith("ti")) impAction(b.dataset.ta, b); });
-  $("importView").addEventListener("input", (e) => { const x = e.target; if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; } else if (x.id === "tiTeam") { tImp.team = x.value; impRender(); } });
+  $("importView").addEventListener("input", (e) => { const x = e.target; if (x.id === "tiText") { tImp.text = x.value; tImp.msg = ""; } else if (x.id === "tiTeam") { tImp.team = x.value; impRender(); } else if (x.id === "tiDate") tImp.date = /^\d{4}-\d\d-\d\d$/.test(x.value) ? x.value : ""; });
   $("tour").addEventListener("input", (e) => {
     if (!tcur) return;
     const x = e.target;
@@ -3541,6 +3542,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (x.id === "tfQ") { tFilt.q = x.value.slice(0, 40); applyTourFilter(); return; }
     if (x.id === "tfW") { tFilt.w = num(x.value); applyTourFilter(); return; }
     if (x.id === "tiTeam") { tImp.team = x.value; renderTour(); return; }
+    if (x.id === "tiDate") { tImp.date = /^\d{4}-\d\d-\d\d$/.test(x.value) ? x.value : ""; return; }
     if (x.id === "tiFileIn") return;
     if (x.dataset.tf) { tcur[x.dataset.tf] = x.value.slice(0, 80); tourChanged(); return; }
     const c = x.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return;
@@ -3622,7 +3624,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 89";
+  const APP_VERSION = "Update 90";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
