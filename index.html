@@ -802,6 +802,31 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   .q-season b { font-size: 28px; letter-spacing: -.02em; } .q-season .q-wide { display: flex; }
   .q-sh { display: flex; grid-column: 1 / -1; justify-content: space-between; font-style: normal; font-size: 13px; font-weight: 600; } .q-sh span:last-child { color: var(--green); }
 }
+/* ---- Stats page ---- */
+#statsCard { background: transparent; box-shadow: none; border: 0; padding: 20px 0 30px; }
+.sthead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+#statsCard .sthead h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; text-transform: none; }
+#statsCard .stf select { background: var(--surface); }
+#statsCard .ptiles { gap: 10px; margin: 4px 0 16px; }
+#statsCard .ptile { border: 0; border-radius: 14px; box-shadow: 0 1px 2px rgba(22,32,26,.06); padding: 14px 10px; }
+#statsCard .ptile b { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+#statsCard .crit-wrap { background: var(--surface); border-radius: 16px; box-shadow: 0 1px 2px rgba(22,32,26,.06); padding: 4px 6px; overflow-x: auto; }
+#statsCard table.stats { border-collapse: collapse; width: 100%; }
+#statsCard table.stats th { white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 12px 8px; border-bottom: 1px solid var(--line); }
+#statsCard table.stats td { padding: 12px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; }
+#statsCard table.stats tr:last-child td { border-bottom: 0; }
+#statsCard table.stats td.n { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 15px; }
+#statsCard table.stats td.nm { min-width: 180px; } #statsCard table.stats td.nm small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+#statsCard table.stats .pname { font-weight: 600; font-size: 15px; color: var(--fg); text-decoration: none; }
+#statsCard.nodual table.stats th:nth-child(10), #statsCard.nodual table.stats td:nth-child(10) { display: none; }
+#statsCard #statsNote { margin-top: 12px; font-size: 12px; }
+@media (min-width: 1000px) {
+  #statsCard { max-width: 1120px; margin: 0 auto; padding-top: 36px; }
+  #statsCard .ptiles { grid-template-columns: repeat(6, 1fr); }
+  #statsFilt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  #statsFilt .stf { margin: 0; } #statsFilt .seg.tsty { flex: 1 1 420px; margin: 0; max-width: 520px; } #statsFilt .seg.tsty.stsub { flex: 0 1 320px; }
+  body:not([data-view="dual"]):not([data-view="tours"]) .appbar { display: none; }
+}
 </style>
 
 <nav class="appbar" aria-label="App">
@@ -1034,12 +1059,11 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       </table>
     </div>
     <div class="card wide" id="statsCard">
-      <h2 id="statsTitle">Season stats</h2>
+      <div class="sthead"><h2 id="statsTitle">Season stats</h2><button class="btn" type="button" id="statsCsv">Export CSV</button></div>
       <div id="statsFilt"></div>
       <div id="statsSum" class="ssum"></div>
-      <p class="hint" id="statsNote"></p>
-      <div class="tfoot" style="margin-bottom:10px"><button class="btn" type="button" id="statsCsv">Export spreadsheet (CSV)</button></div>
       <div class="crit-wrap"><table class="stats"><thead><tr><th>Wrestler</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">Fall</th><th class="n">TF</th><th class="n">MD</th><th class="n">Dec</th><th class="n">FF/Def</th><th class="n">Bonus %</th><th class="n">Dual pts</th><th class="n">TD</th><th class="n">Esc</th><th class="n">Rev</th><th class="n">NF pts</th></tr></thead><tbody id="statsBody"></tbody></table></div>
+      <p class="hint" id="statsNote"></p>
     </div>
   </section>
 </main>
@@ -1981,7 +2005,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }, true);
   function renderStats() {
     const S = seasonStats();
-    $("statsTitle").textContent = stF.season ? `${stF.season} stats` : "Career stats";
+    $("statsTitle").textContent = "Stats";
+    $("statsCard").classList.toggle("nodual", !["all", "dual"].includes(stF.kind));
     $("statsFilt").innerHTML = stFiltHTML("stfStats");
     {
       const R = S.rows, W = R.reduce((a, p) => a + p.W, 0), L = R.reduce((a, p) => a + p.L, 0), D = dualRecord();
@@ -3631,7 +3656,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 91";
+  const APP_VERSION = "Update 92";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
