@@ -210,6 +210,10 @@ body[data-view="home"] .appbar { display: none; }
 .q-dl { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .q-dlh { font-size: 13px; font-weight: 600; color: var(--muted); padding: 10px 0 2px; }
 .q-dr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.tsty { margin-bottom: 12px; }
+.seasonadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .seasonadd #seaN { flex: 1 1 100%; }
+.seadt { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex: 1 1 140px; } .seadt input { flex: 1; min-width: 0; }
+.twt { width: 76px; }
 .q-season { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 0; border-radius: 16px; padding: 14px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .q-season span { display: flex; flex-direction: column; align-items: center; gap: 2px; } .q-season span + span { border-left: 1px solid var(--line); }
 .q-season b { font-size: 22px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
@@ -907,6 +911,18 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       <p class="hint" id="teamMsg" role="status" style="margin:0"></p>
     </div>
   </div>
+  <div class="saved" id="seasonPanel">
+    <h2>Seasons</h2>
+    <p class="hint pad">Set your own seasons by date, like a freestyle season in the spring. Anything dated inside one counts in it; everything else uses July–June (2026-27).</p>
+    <div id="seasonList"></div>
+    <div class="pad seasonadd">
+      <input class="txt" id="seaN" placeholder="Name, like Freestyle 2027" aria-label="Season name" maxlength="40">
+      <label class="seadt">From <input class="txt" type="date" id="seaS" aria-label="Season starts"></label>
+      <label class="seadt">To <input class="txt" type="date" id="seaE" aria-label="Season ends"></label>
+      <button class="btn gobtn" type="button" id="seaAdd">Add season</button>
+      <p class="hint" id="seaMsg" role="status" style="margin:0"></p>
+    </div>
+  </div>
   <div class="saved" id="backupPanel">
     <h2>Backup</h2>
     <p class="hint pad">One file with every saved meet, tournament, roster, opponent and the schedule. Keep it in Files or email it to yourself. Restoring adds what's in the file; anything newer on this phone stays.</p>
@@ -1091,7 +1107,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   };
   const KEY = "dualMeetScorer.v2";
   // Match scoring: each event is a side letter plus a move code, e.g. "hT" = home takedown.
-  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C)|\|[2-7]|c[ha][TBND]|o[nha])$/;
+  const LOGRE = /^([ha](T|E|R|N2|N3|N4|S|P|C|FT4|FT|FX|FO|FR|FP|F4|F5|K1|K2)|\|[2-7]|c[ha][TBND]|o[nha])$/;
   // Period markers "|2".."|7": regulation 1–3, then sudden victory, two 30-second tiebreakers, ultimate tiebreaker.
   const PER = ["", "P1", "P2", "P3", "SV", "TB1", "TB2", "UTB"];
   const PERFULL = ["", "Period 1", "Period 2", "Period 3", "Sudden victory", "Tiebreaker 1", "Tiebreaker 2", "Ultimate TB"];
@@ -1108,23 +1124,32 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function stopT(x) { if (x.at) { x.el = tv(x); x.at = 0; } }
   function fmt(ms, up) { const s = Math.max(0, up ? Math.ceil(ms / 1000) : Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
   const EV = { T: ["TD", 3], E: ["Esc", 1], R: ["Rev", 2], N2: ["NF2", 2], N3: ["NF3", 3], N4: ["NF4", 4] };
+  // Freestyle (UWW) moves: takedown 2 (4 with a big throw to the back), exposure 2, step out 1, reversal 1, passivity 1, throws 4 and 5.
+  // A caution (K1/K2) is logged against the wrestler who got it; the opponent gets the 1 or 2 points. A third caution is a DQ.
+  const EVF = { FT: ["TD", 2], FT4: ["TD", 4], FX: ["Exposure", 2], FO: ["Step out", 1], FR: ["Reversal", 1], FP: ["Passivity", 1], F4: ["Throw", 4], F5: ["Throw", 5] };
+  const isFree = (b) => !!(b && b.style === "free");
+  // Period length: folkstyle by period; freestyle two equal periods of the event's length.
+  const perLim = (b, per) => isFree(b) ? (b.flen || 120) : PERLEN[per];
   // Replay a match log into points, counts and who scored first. Stalling: warning, 1, 1, 2, DQ. Penalties: 1, 1, 2, DQ.
   function tally(log) {
-    const z = () => ({ T: 0, E: 0, R: 0, NF: 0, S: 0, SP: 0, P: 0, PP: 0, C: 0, CP: 0 });
-    const r = { h: 0, a: 0, c: { h: z(), a: z() }, first: "", dq: "", items: [], per: 1, chose: {} };
+    const z = () => ({ T: 0, E: 0, R: 0, NF: 0, S: 0, SP: 0, P: 0, PP: 0, C: 0, CP: 0, K: 0, F: 0, big: 0 });
+    const r = { h: 0, a: 0, c: { h: z(), a: z() }, first: "", last: "", dq: "", items: [], per: 1, chose: {} };
     (log || []).forEach((e) => {
       if (e[0] === "|") { r.per = Number(e[1]); r.items.push({ mark: r.per }); return; }
       if (e[0] === "c") { r.items.push({ ch: e[1], v: e[2] }); if (e[2] !== "D") r.chose[r.per] = true; return; }
       if (e[0] === "o") { r.items.push({ fix: e[1] }); return; }
       const s = e[0], k = e.slice(1), o = s === "h" ? "a" : "h", c = r.c[s];
       let to = s, p = 0, lab = "";
-      if (EV[k]) { p = EV[k][1]; lab = (k[0] === "N" ? "NF" : EV[k][0]) + " +" + p; if (k === "T") c.T++; else if (k === "E") c.E++; else if (k === "R") c.R++; else c.NF += p; }
+      if (EVF[k]) { p = EVF[k][1]; lab = EVF[k][0] + " +" + p; if (k === "FT" || k === "FT4") c.T++; c.F += p; c.big = Math.max(c.big, p); }
+      else if (k === "K1" || k === "K2") { c.K++; to = o; p = k === "K1" ? 1 : 2; if (c.K >= 3) r.dq = s; lab = c.K >= 3 ? "Caution · DQ" : "Caution +" + p; r.c[o].big = Math.max(r.c[o].big, p); }
+      else if (EV[k]) { p = EV[k][1]; lab = (k[0] === "N" ? "NF" : EV[k][0]) + " +" + p; if (k === "T") c.T++; else if (k === "E") c.E++; else if (k === "R") c.R++; else c.NF += p; }
       else if (k === "S") { c.S++; to = o; p = c.S === 1 ? 0 : c.S <= 3 ? 1 : c.S === 4 ? 2 : 0; if (c.S >= 5) r.dq = s; c.SP += p; lab = c.S === 1 ? "Stall warning" : c.S >= 5 ? "Stall DQ" : "Stall +" + p; }
       // Caution (false start / incorrect starting position): two cautions, then 1 point to the opponent each time; never a DQ.
       else if (k === "C") { c.C++; to = o; p = c.C >= 3 ? 1 : 0; c.CP += p; lab = c.C <= 2 ? `Caution ${c.C}` : "Caution +1"; }
       else if (k === "P") { c.P++; to = o; p = c.P <= 2 ? 1 : c.P === 3 ? 2 : 0; if (c.P >= 4) r.dq = s; c.PP += p; lab = c.P >= 4 ? "Penalty DQ" : "Penalty +" + p; }
       r[to] += p;
       if (p && !r.first) r.first = to;
+      if (p) r.last = to;
       r.items.push({ s, to, p, lab });
     });
     return r;
@@ -1156,7 +1181,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Only moves that can happen from where the wrestlers are: takedowns from neutral, escapes and reversals from
   // the bottom, near fall from the top. Stalling, cautions and penalties can come any time.
   function moveOk(log, s, k) {
-    if (!EV[k]) return true;
+    if (!EV[k] || log.some((e) => /^[ha](F|K)/.test(e))) return true;
     const p = posOf(log), o = s === "h" ? "a" : "h";
     if (!p) return true;
     if (p === "?") return false;
@@ -1172,7 +1197,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return !d;
   }
   const chKeys = (b, per) => Object.keys(CHW).filter((k) => k !== "D" || canDefer(b, per));
-  function clockLeft(b) { const lim = PERLEN[tally(b.log).per] * 1000; return Math.max(0, Math.ceil((lim - tv(b.tm.m)) / 1000)); }
+  function clockLeft(b) { const lim = perLim(b, tally(b.log).per) * 1000; return Math.max(0, Math.ceil((lim - tv(b.tm.m)) / 1000)); }
   function logPush(b, e) {
     const t = e[0] === "|" ? null : clockLeft(b);
     if (!Array.isArray(b.lt)) b.lt = [];
@@ -1185,7 +1210,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function nextStall(n) { return n === 0 ? "warning" : n <= 2 ? "+1 opp" : n === 3 ? "+2 opp" : "DQ"; }
   // Put time back on (+) or take it off (−) the match clock, running or stopped.
   function clockAdjust(b, secs) {
-    const x = b.tm.m, lim = PERLEN[tally(b.log).per] * 1000;
+    const x = b.tm.m, lim = perLim(b, tally(b.log).per) * 1000;
     const used = Math.min(lim, Math.max(0, tv(x) - secs * 1000));
     x.el = used; if (x.at) x.at = Date.now();
   }
@@ -1393,12 +1418,20 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     });
     return L;
   }
-  function finishOf(t) {
+  function finishOf(t, b) {
     if (t.dq) return { w: t.dq === "h" ? "a" : "h", t: "DQ", d: "" };
-    if (t.h === t.a) return null;
     const m = Math.abs(t.h - t.a);
+    if (isFree(b)) {
+      // Freestyle: tech superiority at 10; a tie goes on criteria (bigger move, fewer cautions, last point).
+      let w = t.h > t.a ? "h" : t.a > t.h ? "a" : "";
+      if (!w) { const H = t.c.h, A = t.c.a; w = H.big !== A.big ? (H.big > A.big ? "h" : "a") : H.K !== A.K ? (H.K < A.K ? "h" : "a") : t.last; }
+      if (!w) return null;
+      return { w, t: m >= 10 ? "TF" : "DEC", d: `${Math.max(t.h, t.a)}-${Math.min(t.h, t.a)}${m ? "" : " criteria"}` };
+    }
+    if (t.h === t.a) return null;
     return { w: t.h > t.a ? "h" : "a", t: m >= 15 ? "TF" : m >= 8 ? "MD" : "DEC", d: `${Math.max(t.h, t.a)}-${Math.min(t.h, t.a)}` };
   }
+
   function msHTML(b, t, homeN, awayN, i) {
     const more = msMore.has(i) || ["ih", "ia", "bh", "ba"].some((k) => b.tm[k].at);
     const side = (s) => {
@@ -1414,7 +1447,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const fin = f ? `Set result: ${esc(f.w === "h" ? homeN : awayN)} ${TYPES[f.t].short}${f.d ? " " + f.d : ""}` : (b.log.length ? "Tied, keep wrestling" : "Set result");
     const lt = b.lt || [];
     const log = t.items.length ? `<em>P1</em>` + t.items.map((x, k) => x.mark ? `<em>${PER[x.mark]}</em>` : x.ch ? `<span class="c">${nm(x.ch)}: ${CHW[x.v]}</span>` : x.fix ? `<span class="c">Set ${x.fix === "n" ? "neutral" : nm(x.fix) + " on top"}</span>` : `<span class="${x.p ? x.to : "w"}">${esc(x.lab)}${lt[k] != null ? ` <small>${fmtLeft(lt[k])}</small>` : ""}</span>`).join("") : "Tap a move to start scoring.";
-    const nextP = done(b) ? "" : periodEnds(t) ? `<button type="button" class="btn per" data-ms="per">End match</button>` : t.per < 7 ? `<button type="button" class="btn per" data-ms="per">End ${PER[t.per]} → ${PER[t.per + 1]}</button>` : "";
+    const nextP = done(b) ? "" : periodEnds(t, b) ? `<button type="button" class="btn per" data-ms="per">End match</button>` : t.per < 7 ? `<button type="button" class="btn per" data-ms="per">End ${PER[t.per]} → ${PER[t.per + 1]}</button>` : "";
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
@@ -1551,28 +1584,29 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   // Bout-ending rules: a 15-point lead is a tech fall, a DQ (5th stall call, 4th penalty) ends it, and the first
   // point in sudden victory or the ultimate tiebreaker wins.
-  function endReason(t) {
+  function endReason(t, b) {
     if (t.dq) return "dq";
+    if (isFree(b)) return Math.abs(t.h - t.a) >= 10 ? "tf" : "";
     if (Math.abs(t.h - t.a) >= 15) return "tf";
     if ((t.per === 4 || t.per === 7) && t.h !== t.a) return "ot";
     return "";
   }
   function finishBout(b) {
-    const f = finishOf(tally(b.log)); if (!f) return false;
+    const f = finishOf(tally(b.log), b); if (!f) return false;
     const used = clockUsed(b); stopT(b.tm.m);
     b.w = f.w; b.t = f.t; b.d = f.d + (f.t === "TF" && used ? " " + fallTime(b) : "");
     return true;
   }
   // Ending a period: after period 3 or the second tiebreaker, a match that isn't tied is over; only a tie goes on.
-  function periodEnds(t) { return (t.per === 3 || t.per === 6) && t.h !== t.a; }
-  function nextPerLabel(b, t) { return done(b) ? "Bout over" : periodEnds(t) ? "End match" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; }
-  function limOf(b, k) { return k === "m" ? PERLEN[tally(b.log).per] * 1000 : k[0] === "i" ? 90000 : 300000; }
+  function periodEnds(t, b) { return isFree(b) ? t.per >= 2 : (t.per === 3 || t.per === 6) && t.h !== t.a; }
+  function nextPerLabel(b, t) { return done(b) ? "Bout over" : periodEnds(t, b) ? "End match" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; }
+  function limOf(b, k) { return k === "m" ? perLim(b, tally(b.log).per) * 1000 : k[0] === "i" ? 90000 : 300000; }
   function clockUsed(b) { return b.tm.m.el > 0 || b.tm.m.at > 0; }
   // Elapsed match time for a fall: full earlier periods plus time run in this one.
   function fallTime(b) {
     const per = tally(b.log).per; let ms = 0;
-    for (let p = 1; p < per; p++) ms += PERLEN[p] * 1000;
-    return fmt(ms + Math.min(tv(b.tm.m), PERLEN[per] * 1000));
+    for (let p = 1; p < per; p++) ms += perLim(b, p) * 1000;
+    return fmt(ms + Math.min(tv(b.tm.m), perLim(b, per) * 1000));
   }
   function paintClocks() {
     document.querySelectorAll("[data-clk]").forEach((el) => {
@@ -1623,13 +1657,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); touched(); update(); return; }
     if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); touched(); update(); return; }
     if (EV[act] && !moveOk(b.log, s, act)) return;
-    if (act === "per") { const t = tally(b.log); if (done(b)) return; if (periodEnds(t)) { finishBout(b); $("d" + i).value = b.d; } else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
+    if (act === "per") { const t = tally(b.log); if (done(b)) return; if (periodEnds(t, b)) { finishBout(b); $("d" + i).value = b.d; } else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
     if (done(b) && b.w !== "dff" && act !== "undo") return;
     if (act === "undo") logPop(b);
     else if (s === "h" || s === "a") logPush(b, s + act);
     if (b.w === "dff") b.w = "";
     syncD(i);
-    if (act !== "undo" && endReason(tally(b.log)) && finishBout(b)) { const inp = $("d" + i); if (inp) inp.value = b.d; }
+    if (act !== "undo" && endReason(tally(b.log), b) && finishBout(b)) { const inp = $("d" + i); if (inp) inp.value = b.d; }
     touched(); update();
   }
 
@@ -1767,9 +1801,16 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats for Westfield wrestlers, built from every saved meet.
   // Season stats for Westfield wrestlers from every saved dual meet and every tournament.
   // ---- Seasons: July–June, so a winter season like Nov 2026–Feb 2027 is "2026-27". ----
+  // Your own seasons by date (like "Freestyle 2027", Mar 1 – Jul 31) come first; any other date falls in July–June.
+  const SEASONS_KEY = "dualMeetScorer.seasons";
+  const cleanSeasons = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x.n === "string" && x.n.trim() && /^\d{4}-\d\d-\d\d$/.test(x.s) && /^\d{4}-\d\d-\d\d$/.test(x.e) && x.s <= x.e).slice(0, 40).map((x) => ({ id: typeof x.id === "string" ? x.id.slice(0, 20) : Math.random().toString(36).slice(2, 8), n: x.n.trim().slice(0, 40), s: x.s, e: x.e }));
+  let seasons = []; try { seasons = cleanSeasons(JSON.parse(localStorage.getItem(SEASONS_KEY) || "[]")); } catch (e) {}
+  const keepSeasons = () => { try { localStorage.setItem(SEASONS_KEY, JSON.stringify(seasons)); } catch (e) {} };
   function seasonOf(x) {
     const d = typeof x === "string" ? new Date(x + "T12:00:00") : new Date(Number(x) || 0);
     if (isNaN(d) || d.getFullYear() < 2000) return "";
+    const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const cs = seasons.find((z) => ds >= z.s && ds <= z.e); if (cs) return cs.n;
     const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
     return `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
   }
@@ -1785,18 +1826,18 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Which season (or "" for career) and which matches (all, duals, tours) the stats and profiles show.
   const STATSF_KEY = "dualMeetScorer.statsF";
   const stF = { season: curSeason(), kind: "all" };
-  try { const v = JSON.parse(localStorage.getItem(STATSF_KEY) || "null"); if (v) { if (typeof v.season === "string") stF.season = v.season; if (["all", "dual", "tour"].includes(v.kind)) stF.kind = v.kind; } } catch (e) {}
+  try { const v = JSON.parse(localStorage.getItem(STATSF_KEY) || "null"); if (v) { if (typeof v.season === "string") stF.season = v.season; if (["all", "dual", "tour", "free"].includes(v.kind)) stF.kind = v.kind; } } catch (e) {}
   const stFSave = () => { try { localStorage.setItem(STATSF_KEY, JSON.stringify(stF)); } catch (e) {} };
-  const seasonLabel = (x) => x ? `${x} season` : "Career";
+  const seasonLabel = (x) => x ? (/season/i.test(x) ? x : `${x} season`) : "Career";
   function stFiltHTML(id) {
     const ss = allSeasons(); if (stF.season && !ss.includes(stF.season)) ss.unshift(stF.season);
-    return `<div class="stf" id="${id}"><select class="txt" data-stf="season" aria-label="Season">${ss.map((x) => `<option value="${x}"${x === stF.season ? " selected" : ""}>${x} season</option>`).join("")}<option value=""${stF.season ? "" : " selected"}>Career (all seasons)</option></select>` +
-      `<div class="seg" role="group" aria-label="Which matches">${[["all", "All"], ["dual", "Duals"], ["tour", "Tournaments"]].map(([k, l]) => `<button type="button" class="chip" data-stk="${k}" aria-pressed="${stF.kind === k}">${l}</button>`).join("")}</div></div>`;
+    return `<div class="stf" id="${id}"><select class="txt" data-stf="season" aria-label="Season">${ss.map((x) => `<option value="${esc(x)}"${x === stF.season ? " selected" : ""}>${esc(seasonLabel(x))}</option>`).join("")}<option value=""${stF.season ? "" : " selected"}>Career (all seasons)</option></select>` +
+      `<div class="seg" role="group" aria-label="Which matches">${[["all", "All"], ["dual", "Duals"], ["tour", "Tournaments"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-stk="${k}" aria-pressed="${stF.kind === k}">${l}</button>`).join("")}</div></div>`;
   }
   // Team dual-meet record: team points from each saved meet (deductions counted).
   function dualRecord(f) {
     f = f || stF; let W = 0, L = 0, Tt = 0;
-    if (f.kind === "tour") return { W, L, T: Tt };
+    if (f.kind === "tour" || f.kind === "free") return { W, L, T: Tt };
     saved.forEach((r) => {
       if (f.season && seasonOf(meetWhen(r)) !== f.season) return;
       const m = normalize(r && r.meet); if (!m) return;
@@ -1811,9 +1852,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function seasonStats(f) {
     f = f || stF;
     const inS = (x) => !f.season || seasonOf(x) === f.season;
-    const meets = f.kind === "tour" ? [] : saved.filter((r) => inS(meetWhen(r))).map((r) => normalize(r && r.meet)).filter(Boolean);
+    const meets = f.kind === "tour" || f.kind === "free" ? [] : saved.filter((r) => inS(meetWhen(r))).map((r) => normalize(r && r.meet)).filter(Boolean);
     let ts = []; try { ts = tours; } catch (e) {}
-    ts = f.kind === "dual" ? [] : ts.filter((t) => inS(t.date || t.savedAt));
+    // Freestyle tournaments only count under Freestyle; every other view is the high school season.
+    ts = f.kind === "dual" ? [] : ts.filter((t) => inS(t.date || t.savedAt) && (t.style === "free") === (f.kind === "free"));
     const P = new Map();
     const get = (n) => { const key = n.toLowerCase(); let p = P.get(key); if (!p) { p = { n, W: 0, L: 0, dW: 0, dL: 0, tW: 0, tL: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FF: 0, LFF: 0, tp: 0, T: 0, E: 0, R: 0, NF: 0, places: [] }; P.set(key, p); } return p; };
     const addLog = (p, log, side) => { if (log && log.length) { const c = tally(log).c[side]; p.T += c.T; p.E += c.E; p.R += c.R; p.NF += c.NF; } };
@@ -1863,7 +1905,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const when = Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0;
       w.m.forEach((m, k) => {
         const r = resOf(m); if (!r) return;
-        out.push({ kind: "tour", when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
+        out.push({ kind: t.style === "free" ? "free" : "tour", when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
       });
     }));
     out.forEach((m) => { m.season = seasonOf(m.when); });
@@ -1877,7 +1919,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function renderProfile() {
     const el = $("profView"), S = seasonStats(), p = S.rows.find((x) => x.n.toLowerCase() === profName.toLowerCase());
-    const all = profileMatches(profName), ms = all.filter((m) => (!stF.season || m.season === stF.season) && (stF.kind === "all" || m.kind === stF.kind)), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
+    const all = profileMatches(profName), ms = all.filter((m) => (!stF.season || m.season === stF.season) && (stF.kind === "all" ? m.kind !== "free" : m.kind === stF.kind)), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
     // Season by season, with running (career) totals.
     const rec = (list) => { const w = list.filter((m) => !m.bye && m.res === "W").length, l = list.filter((m) => !m.bye && m.res === "L").length; return w + l ? `${w}–${l}` : "–"; };
     const seasons = [...new Set(all.map((m) => m.season).filter(Boolean))].sort();
@@ -1895,13 +1937,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="ptiles">${tile(p.FALL, "Falls")}${tile(p.TF, "Tech falls")}${tile(p.MD, "Majors")}${tile(p.DEC, "Decisions")}${tile(p.FF, "FF / Def")}${tile(bonusPct(p), "Bonus")}</div>` +
       (p.T + p.E + p.R + p.NF ? `<div class="ptiles">${tile(p.T, "Takedowns")}${tile(p.E, "Escapes")}${tile(p.R, "Reversals")}${tile(p.NF, "Near-fall pts")}</div><p class="hint">Moves count only matches with scoring (scored live or imported with scoring).</p>` : "") +
       sTable +
-      `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : "All matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
+      `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : "All matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
       ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div></div>${logChips(m.log, m.us)}</div>`).join("");
   }
   const stRefresh = () => { stFSave(); if (document.body.dataset.view === "profile") renderProfile(); else renderStats(); };
   document.addEventListener("change", (e) => { const x = e.target.closest("[data-stf]"); if (x) { stF.season = x.value; stRefresh(); } });
   document.addEventListener("click", (e) => {
-    const k = e.target.closest("[data-stk]"); if (k) { stF.kind = k.dataset.stk; stRefresh(); return; }
+    const k = e.target.closest("[data-stk]"); if (k) { stF.kind = k.dataset.stk; if (stF.kind === "free" && stF.season && !tours.some((t) => t.style === "free" && seasonOf(t.date || t.savedAt) === stF.season)) { const f = tours.filter((t) => t.style === "free").sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0]; if (f) stF.season = seasonOf(f.date || f.savedAt); } stRefresh(); return; }
     const b = e.target.closest("[data-prof]"); if (b) { e.preventDefault(); e.stopPropagation(); openProfile(b.dataset.prof); return; }
     if (e.target.closest("[data-pf=back]")) setView(profBack || "stats");
   }, true);
@@ -1915,12 +1957,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const onMat = R.reduce((a, p) => a + p.W - p.FF + p.L - p.LFF, 0);
       const t = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
       $("statsSum").innerHTML = W + L || D.W + D.L + D.T ? `<div class="ptiles">` +
-        (stF.kind !== "tour" ? t(D.W + D.L + D.T ? `${D.W}–${D.L}${D.T ? "–" + D.T : ""}` : "–", "Dual meets") : t(bon.MD, "Majors")) +
+        (stF.kind !== "tour" && stF.kind !== "free" ? t(D.W + D.L + D.T ? `${D.W}–${D.L}${D.T ? "–" + D.T : ""}` : "–", "Dual meets") : t(bon.MD, "Majors")) +
         t(`${W}–${L}`, "Matches") + t(pct(W, W + L), "Win %") + t(bon.FALL, "Falls") + t(bon.TF, "Tech falls") + t(pct(bon.FALL + bon.TF + bon.MD, onMat), "Bonus %") + `</div>` : "";
     }
     $("statsNote").textContent = S.meets || S.tours
-      ? `${seasonLabel(stF.season)}: ${stF.kind === "tour" ? "" : `${S.meets} dual meet${S.meets === 1 ? "" : "s"}`}${stF.kind === "all" ? " and " : ""}${stF.kind === "dual" ? "" : `${S.tours} tournament${S.tours === 1 ? "" : "s"}`}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
-      : `No ${stF.kind === "dual" ? "dual meets" : stF.kind === "tour" ? "tournaments" : "meets or tournaments"} ${stF.season ? "in the " + stF.season + " season" : "yet"}. Save meets or add tournaments to build stats for each ${myTeam()} wrestler.`;
+      ? `${seasonLabel(stF.season)}: ${stF.kind === "tour" || stF.kind === "free" ? "" : `${S.meets} dual meet${S.meets === 1 ? "" : "s"}`}${stF.kind === "all" ? " and " : ""}${stF.kind === "dual" ? "" : `${S.tours} ${stF.kind === "free" ? "freestyle " : ""}tournament${S.tours === 1 ? "" : "s"}`}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
+      : `No ${stF.kind === "dual" ? "dual meets" : stF.kind === "tour" ? "tournaments" : stF.kind === "free" ? "freestyle tournaments" : "meets or tournaments"} ${stF.season ? "in the " + stF.season + " season" : "yet"}. Save meets or add tournaments to build stats for each ${myTeam()} wrestler.`;
     $("statsBody").innerHTML = S.rows.map((p) => {
       return `<tr><td class="nm"><button type="button" class="linkb pname" data-prof="${esc(p.n)}">${esc(p.n)}</button><small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
         `<td class="n">${p.W}–${p.L}</td><td class="n">${pct(p.W, p.W + p.L)}</td><td class="n">${p.FALL}</td><td class="n">${p.TF}</td><td class="n">${p.MD}</td><td class="n">${p.DEC}</td><td class="n">${p.FF}</td><td class="n">${bonusPct(p)}</td><td class="n">${p.tp}</td><td class="n">${p.T}</td><td class="n">${p.E}</td><td class="n">${p.R}</td><td class="n">${p.NF}</td></tr>`;
@@ -2407,6 +2449,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Main moves always show; calls and Fall sit behind More.
   const RPAD = [["T", "TD"], ["E", "Esc"], ["R", "Rev"], ["N2", "NF2"], ["N3", "NF3"], ["N4", "NF4"]];
   const RPAD2 = [["S", "Stall", 1], ["C", "Caut", 1], ["P", "Pen", 1], ["fall", "Fall", 1]];
+  const RPADF = [["FT", "TD 2"], ["FX", "Expo 2"], ["FO", "Out 1"], ["FT4", "TD 4"], ["F4", "Throw 4"], ["F5", "Throw 5"], ["FR", "Rev 1"], ["FP", "Pass 1"]];
+  const RPADF2 = [["K1", "Caut +1"], ["K2", "Caut +2"], ["fall", "Fall"]];
   function recBout() { return (REC.file || REC.tour) && REC.tmp ? REC.tmp : meet.bouts[REC.i]; }
   function recTeam(s) { return REC.tour && REC.teams ? REC.teams[s] : s === "h" ? (meet.home.trim() || "Home") : (meet.away.trim() || "Visitor"); }
   function recLabel() { return REC.tour ? REC.label : String(WEIGHTS[meet.division][REC.i]); }
@@ -2437,15 +2481,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function recTmpAct(el) {
     const b = REC.tmp, act = el.dataset.ms, s = el.dataset.s; if (!b) return;
     if (act === "adj") clockAdjust(b, Number(el.dataset.d));
-    else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
-    else if (act === "per") { const t = tally(b.log); if (done(b)) {} else if (periodEnds(t)) finishBout(b); else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
+    else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < perLim(b, tally(b.log).per) * 1000) x.at = Date.now(); }
+    else if (act === "per") { const t = tally(b.log); if (done(b)) {} else if (periodEnds(t, b)) finishBout(b); else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
     else if (done(b) && act !== "undo") {}
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else logPop(b); }
     else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); }
     else if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); }
     else if (EV[act] && !moveOk(b.log, s, act)) return;
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
-    else if (s === "h" || s === "a") { logPush(b, s + act); if (endReason(tally(b.log))) finishBout(b); }
+    else if (s === "h" || s === "a") { logPush(b, s + act); if (endReason(tally(b.log), b)) finishBout(b); }
     recPaintPad();
   }
   function curBout() { const o = order(); const c = o.find((i) => !done(meet.bouts[i])); return c === undefined ? o[0] : c; }
@@ -2524,7 +2568,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       ctx.fillStyle = b.w === "h" ? "#4cc274" : b.w === "a" ? "#f0575e" : "#f2f5f2";
       ctx.font = F(700, u * 4.6); ctx.fillText(fitText(ctx, r, cw - u * 2), x + cw / 2, y + bh * 0.66);
     } else {
-      const lim = PERLEN[t.per] * 1000;
+      const lim = perLim(b, t.per) * 1000;
       ctx.fillStyle = b.tm.m.at ? "#f2f5f2" : "#f0a840";
       ctx.font = F(700, u * 5.8); ctx.fillText(fmt(lim - Math.min(tv(b.tm.m), lim), true), x + cw / 2, y + bh * 0.66);
     }
@@ -2563,7 +2607,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       ctx.fillStyle = b.w === "h" ? "#4cc274" : b.w === "a" ? "#f0575e" : "#f2f5f2";
       ctx.font = F(700, u * 5.4); ctx.fillText(fitText(ctx, r, cw - u * 2), cx + cw / 2, y0 + rh * 1.45);
     } else {
-      const lim = PERLEN[t.per] * 1000;
+      const lim = perLim(b, t.per) * 1000;
       ctx.fillStyle = b.tm.m.at ? "#f2f5f2" : "#f0a840";
       ctx.font = F(700, u * 8); ctx.fillText(fmt(lim - Math.min(tv(b.tm.m), lim), true), cx + cw / 2, y0 + rh * 1.45);
     }
@@ -2584,12 +2628,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return `<div class="rb-log">${rows.reverse().join("")}</div>`;
   }
   function recBoard() {
-    const b = recBout(), t = tally(b.log), ck = b.tm.m, lim = PERLEN[t.per] * 1000, left = Math.max(0, lim - tv(ck)), T = totals();
+    const b = recBout(), t = tally(b.log), ck = b.tm.m, lim = perLim(b, t.per) * 1000, left = Math.max(0, lim - tv(ck)), T = totals();
     const sec = Math.ceil(left / 1000), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     const side = (s) => { const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caution ${c.C}` : "", c.P ? `Penalty ${c.P}` : ""].filter(Boolean).join(" · ");
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
-      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${posWord(posOf(b.log), s).toLowerCase()}">${done(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
-    const html = `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>` +
+      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
+    const html = (REC.tour ? `<div class="rb-team"><span>${esc(REC.label)}${isFree(b) ? " · Freestyle" : ""}</span></div>` : `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>`) +
       `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
       boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
@@ -2816,6 +2860,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   // The choice is due at the start of periods 2 and 3: before the clock has run and before any scoring in that period.
   function choicePending(b, t) {
+    if (isFree(b)) return false;
     if (!(t.per === 2 || t.per === 3) || t.chose[t.per] || done(b) || tv(b.tm.m) > 0) return false;
     const last = b.log.lastIndexOf("|" + t.per);
     return !b.log.slice(last + 1).some((e) => e[0] === "h" || e[0] === "a");
@@ -2828,17 +2873,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const nm = b[s].trim() || (s === "h" ? homeT : awayT);
       const ch = !REC.file && !REC.tour && t.per <= 2 && choiceSide(REC.i) === s ? " · P2 choice" : "";
       const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
-      const pw = posWord(posOf(b.log), s);
+      const pw = isFree(b) ? "" : posWord(posOf(b.log), s);
       $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
-        RPAD.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${l}</button>`).join("") +
-        (REC.more[s] ? RPAD2.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub"${done(b) ? " disabled" : ""}>${l}</button>`).join("") : "") +
+        (isFree(b) ? RPADF : RPAD).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${l}</button>`).join("") +
+        (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub"${done(b) ? " disabled" : ""}>${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
     });
-    const ck = b.tm.m, lim = PERLEN[t.per] * 1000, v = tv(ck), clk = $("rClk");
+    const ck = b.tm.m, lim = perLim(b, t.per) * 1000, v = tv(ck), clk = $("rClk");
     // When the period's time is up, the clock button moves on to the next period.
     const over = !ck.at && v >= lim && !done(b) && t.per < 7;
     clk.dataset.ms = over ? "per" : "clk";
-    clk.textContent = ck.at ? "Stop clock" : over ? (periodEnds(t) ? "End match" : `Start ${PER[t.per + 1]}`) : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
+    clk.textContent = ck.at ? "Stop clock" : over ? (periodEnds(t, b) ? "End match" : `Start ${PER[t.per + 1]}`) : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
     clk.disabled = !ck.at && v >= lim && !over; clk.classList.toggle("run", !!ck.at); clk.classList.toggle("next", over);
     if (choicePending(b, t)) { clk.textContent = "Pick choice first"; clk.disabled = true; }
     // Choice of position at the start of periods 2 and 3.
@@ -2854,7 +2899,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("rPos").innerHTML = [["n", "Neutral"], ["h", pnm("h") + " top"], ["a", pnm("a") + " top"]].map(([v, l]) => `<button type="button" data-ms="pos" data-v="${v}"${pz === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("");
     $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
-    const ep = $("rEndP"); ep.textContent = nextPerLabel(b, t); ep.disabled = (t.per >= 7 && !periodEnds(t)) || done(b) || !!ck.at;
+    const ep = $("rEndP"); ep.textContent = nextPerLabel(b, t); ep.disabled = (t.per >= 7 && !periodEnds(t, b)) || done(b) || !!ck.at;
     const o = order(), k = o.indexOf(REC.i);
     $("rPrev").disabled = !!REC.tour || k <= 0; $("rNext").disabled = !!REC.tour || k >= 13;
   }
@@ -2958,7 +3003,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
   function normTour(x) {
     if (!x || typeof x.id !== "string") return null;
-    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, savedAt: num(x.savedAt), src: typeof x.src === "string" ? x.src.slice(0, 300) : "", wrestlers: [] };
+    const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, style: x.style === "free" ? "free" : "folk", flen: [60, 90, 120, 180].includes(num(x.flen)) ? num(x.flen) : 120, savedAt: num(x.savedAt), src: typeof x.src === "string" ? x.src.slice(0, 300) : "", wrestlers: [] };
     (Array.isArray(x.wrestlers) ? x.wrestlers : []).slice(0, 60).forEach((w) => {
       if (!w || typeof w !== "object") return;
       o.wrestlers.push({
@@ -3030,7 +3075,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="types tt">${Object.entries(TTYPES).map(([k, l]) => `<button type="button" data-ta="t" data-v="${k}" aria-pressed="${m.t === k}">${l}</button>`).join("")}</div></div>` +
       logChips(m.log, "h") +
       `<div class="tmf"><input class="txt" data-mf="d" value="${esc(m.d)}" placeholder="Score / time" aria-label="Score or time">` +
-      `<button type="button" class="btn" data-ta="recm">${x ? `Score ${x.h}–${x.a}` : "Score / record"}</button>` +
+      `<button type="button" class="btn" data-ta="livem">${x ? `Score ${x.h}–${x.a}` : "Live score"}</button><button type="button" class="btn" data-ta="recm">Record</button>` +
       `<button type="button" class="btn danger-o" data-ta="delm" aria-label="Delete match">${tDelArm === m.id ? "Delete?" : "✕"}</button></div></div>`;
   }
   function wrHTML(t, w, wi) {
@@ -3043,18 +3088,22 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     }
     return `<div class="tcard twr" data-wi="${wi}">` + (w.n.trim() ? `<div class="tcl"><button type="button" class="linkb" data-prof="${esc(w.n.trim())}">Season profile ›</button><button type="button" class="linkb" data-ta="exp" aria-expanded="true">Hide matches ‹</button></div>` : "") +
       `<div class="twh"><input class="txt" data-wf="n" data-dl="rosterAll" autocomplete="off" value="${esc(w.n)}" placeholder="Wrestler" aria-label="Wrestler name">` +
-      `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
+      (isFreeT(t) ? `<input class="txt twt" data-wf="w" type="number" inputmode="numeric" min="0" max="400" value="${w.w || ""}" placeholder="Wt" aria-label="Weight">` : `<select class="txt" data-wf="w" aria-label="Weight"><option value="0">Wt</option>${wts.map((x) => `<option value="${x}"${w.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>`) +
       `<span class="twp" data-wp></span></div>` +
       `<div class="tpl"><span class="flabel">Place</span><div class="chips">${Array.from({ length: t.places }, (_, k) => `<button type="button" class="chip sm" data-ta="place" data-v="${k + 1}" aria-pressed="${w.place === k + 1}">${ord(k + 1)}</button>`).join("")}</div></div>` +
       ((mp) => w.m.map((m, mi) => mHTML(m, mi, mp[mi])).join(""))(matchPts(w)) +
       `<div class="tfoot"><button type="button" class="btn" data-ta="addm">Add match</button><button type="button" class="btn danger-o" data-ta="delw">${tDelArm === w.id ? "Tap again to remove" : "Remove wrestler"}</button></div></div>`;
   }
+  // The tournament list shows high school (folkstyle) or freestyle events, kept apart.
+  const TSTY_KEY = "dualMeetScorer.tStyle";
+  let tSty = "folk"; try { if (localStorage.getItem(TSTY_KEY) === "free") tSty = "free"; } catch (e) {}
+  const isFreeT = (t) => t && t.style === "free";
   function renderTour() {
     const el = $("tour");
     if (!tcur) {
-      const rows = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
-      el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` + `<div class="dtop ttop"><button type="button" class="btn tbig gobtn" data-ta="new">+ New tournament</button><button type="button" class="btn tbig" data-ta="tiOpen">Import results</button></div>` +
-        `<div class="saved">${rows.length ? rows.map((t, i) => { const p = tourPts(t), sx = seasonOf(t.date || t.savedAt), prev = i ? seasonOf(rows[i - 1].date || rows[i - 1].savedAt) : null; return (sx !== prev ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "") + `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
+      const rows = tours.filter((t) => (t.style === "free") === (tSty === "free")).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
+      el.innerHTML = `<div class="thead"><h2>Tournaments</h2></div>` + `<div class="seg tsty" role="group" aria-label="Which tournaments">${[["folk", "High school"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-ta="tsty" data-v="${k}" aria-pressed="${tSty === k}">${l}</button>`).join("")}</div>` + `<div class="dtop ttop"><button type="button" class="btn tbig gobtn" data-ta="new">+ New tournament</button><button type="button" class="btn tbig" data-ta="tiOpen">Import results</button></div>` +
+        `<div class="saved">${!rows.length && tSty === "free" ? `<p class="empty">No freestyle tournaments yet. They're kept out of the ${esc(myTeam())} team stats and have their own record under Stats › Freestyle.</p>` : ""}${rows.length ? rows.map((t, i) => { const p = tourPts(t), sx = seasonOf(t.date || t.savedAt), prev = i ? seasonOf(rows[i - 1].date || rows[i - 1].savedAt) : null; return (sx !== prev ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "") + `<div class="srow" data-tid="${esc(t.id)}"><div class="st"><b>${esc(t.name || "Tournament")}</b><span>${esc(t.date || "")} · ${t.wrestlers.length} wrestler${t.wrestlers.length === 1 ? "" : "s"} · ${fpts(p.tot)} team pts</span></div><button type="button" class="btn" data-ta="open">Open</button><button type="button" class="btn danger-o" data-ta="del">${tDelArm === t.id ? "Tap again to delete" : "Delete"}</button></div>`; }).join("") : `<p class="empty" style="padding:14px 14px 0">No tournaments yet.</p>`}</div>` +
         "";
       return;
     }
@@ -3064,7 +3113,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="trow"><input class="txt" type="date" data-tf="date" value="${esc(t.date)}" aria-label="Date">` +
       `<div class="chips">${["boys", "girls"].map((d) => `<button type="button" class="chip" data-ta="div" data-v="${d}" aria-pressed="${t.division === d}">${d === "boys" ? "Boys" : "Girls"}</button>`).join("")}</div>` +
       `<div class="chips">${[4, 6, 8].map((n) => `<button type="button" class="chip" data-ta="places" data-v="${n}" aria-pressed="${t.places === n}">${n} places</button>`).join("")}</div></div>` +
-      `<div class="tscore"><b id="tTot"></b><span id="tBrk"></span></div></div>` +
+      `<div class="trow"><div class="chips">${[["folk", "Folkstyle"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-ta="sty" data-v="${k}" aria-pressed="${t.style === k}">${l}</button>`).join("")}</div>` +
+      (isFreeT(t) ? `<div class="chips"><span class="flabel">Periods</span>${[[60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]].map(([n, l]) => `<button type="button" class="chip" data-ta="flen" data-v="${n}" aria-pressed="${t.flen === n}">${l}</button>`).join("")}</div>` : "") + `</div>` +
+      (isFreeT(t) ? `<input class="txt" data-tf="team" value="${esc(t.team)}" placeholder="Club or team" aria-label="Club or team">` : `<div class="tscore"><b id="tTot"></b><span id="tBrk"></span></div>`) + `</div>` +
       (t.wrestlers.length > 4 ? (() => { const ws = [...new Set(t.wrestlers.map((w) => w.w).filter(Boolean))].sort((a, b) => a - b); return `<div class="tfilt"><input class="txt" type="search" id="tfQ" value="${esc(tFilt.q)}" placeholder="Find a wrestler" aria-label="Find a wrestler" autocomplete="off">` +
         `<select class="txt" id="tfW" aria-label="Weight"><option value="0">All wts</option>${ws.map((x) => `<option value="${x}"${tFilt.w === x ? " selected" : ""}>${x}</option>`).join("")}</select>` +
         `<button type="button" class="chip" data-ta="tfPl" aria-pressed="${tFilt.pl}">Placers</button><span class="tfn" id="tfN"></span>` +
@@ -3073,7 +3124,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<p class="empty" id="tfNone" hidden>No wrestlers match. <button type="button" class="linkb" data-ta="tfClear">Clear filters</button></p>` +
       `<div class="tfoot"><button type="button" class="btn" data-ta="addw">Add wrestler</button><button type="button" class="btn" data-ta="roster">Add from roster</button><button type="button" class="btn" data-ta="copy">Copy results</button><button type="button" class="btn" data-ta="tiOpen">Import results</button></div>` +
       `<textarea class="tcopy" hidden readonly aria-label="Tournament results text"></textarea>` +
-      `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`;
+      (isFreeT(t) ? `<p class="hint">Freestyle: scored with UWW values (takedown 2, exposure 2, step out 1, throws 4 and 5), tech at 10, two periods. Kept out of team stats; the record is under Stats › Freestyle.</p>` : `<p class="hint">Estimated with NFHS tournament scoring: 2 points per championship-bracket win and 1 per consolation win (none for finals or place bouts; a bye counts once the next match is won), bonus +2 for a fall, forfeit, default or DQ, +1.5 for a tech fall, +1 for a major, plus placement points ${PLACE_PTS[t.places].join("-")}. Set a wrestler's place as soon as it's locked in, the way placement points are awarded.</p>`);
     renderTourTotals();
     applyTourFilter();
   }
@@ -3091,7 +3142,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (none) none.hidden = !(f && !n);
   }
   function renderTourTotals() {
-    const tot = $("tTot"); if (!tcur || !tot) return;
+    const tot = $("tTot");
+    if (tcur && isFreeT(tcur)) { $("tour").querySelectorAll(".twr").forEach((c) => { const w = tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; const q = wrPts(w, tcur.places); const el = c.querySelector("[data-wp]"); if (el) el.textContent = `${q.W}–${q.L}`; }); return; }
+    if (!tcur || !tot) return;
     const p = tourPts(tcur);
     tot.textContent = `${tcur.team} ${fpts(p.tot)} pts`;
     $("tBrk").textContent = `Advancement ${fpts(p.adv)} · Bonus ${fpts(p.bonus)} · Placement ${fpts(p.pl)}`;
@@ -3117,12 +3170,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     });
     return `${t.name || "Tournament"}${t.date ? " " + t.date : ""}\n${t.team}: ${fpts(p.tot)} team points (est.)\n\n${lines.join("\n")}`;
   }
-  function openTourRec(w, m) {
+  function openTourRec(w, m, board) {
     REC.tour = { m };
     REC.teams = { h: tcur.team || myTeam(), a: m.ot.trim() || "Opponent" };
     REC.label = `${w.w || ""} ${BR[m.br]}`.trim();
-    REC.tmp = { h: w.n, a: m.opp, w: "", t: "", d: "", log: m.log.slice(), lt: (m.lt || []).slice(), tm: normTm(m.tm) };
-    openRec(-1);
+    REC.tmp = { h: w.n, a: m.opp, w: "", t: "", d: "", log: m.log.slice(), lt: (m.lt || []).slice(), tm: normTm(m.tm), style: tcur.style, flen: tcur.flen };
+    openRec(-1, board);
   }
   // Recorder closed on a tournament match: keep its match score, and fill the result from a fall or the score.
   function tourRecDone() {
@@ -3130,7 +3183,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     REC.tour = null; REC.teams = null; REC.label = "";
     if (!m || !b) return;
     stopT(b.tm.m); m.log = b.log.slice(); m.lt = (b.lt || []).slice(); m.tm = b.tm;
-    if (b.w === "h" || b.w === "a") { m.res = b.w === "h" ? "W" : "L"; m.t = "FALL"; m.d = b.d; }
+    if (b.w === "h" || b.w === "a") { m.res = b.w === "h" ? "W" : "L"; m.t = TTYPES[b.t] ? b.t : "FALL"; m.d = b.d; }
     else if (b.log.length && !m.d.trim()) { const x = tally(b.log); m.d = `${x.h}-${x.a}`; }
     tourChanged(); renderTour();
   }
@@ -3426,7 +3479,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (a === "tfAll" && tcur) { const open = tcur.wrestlers.some((w) => w.n.trim() && tExp.has(w.id)); tcur.wrestlers.forEach((w) => { if (open) tExp.delete(w.id); else tExp.add(w.id); }); renderTour(); return; }
     if (a === "exp" && tcur) { const c = b.closest(".twr"), w = c && tcur.wrestlers[Number(c.dataset.wi)]; if (!w) return; if (tExp.has(w.id)) tExp.delete(w.id); else tExp.add(w.id); renderTour(); const el = $("tour").querySelector(`.twr[data-wi="${c.dataset.wi}"]`); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" }); return; }
     if (a === "list") { tImp.open = false; tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; tcur = null; tDelArm = ""; keepTours(); renderTour(); return; }
+    if (a === "tsty") { tSty = v === "free" ? "free" : "folk"; try { localStorage.setItem(TSTY_KEY, tSty); } catch (e) {} renderTour(); return; }
     if (a === "new") {
+      if (tSty === "free") {
+        // Freestyle: the wrestlers from the last freestyle tournament, no team roster.
+        const last = tours.filter(isFreeT).sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0];
+        tcur = normTour({ id: uid(), date: today(), team: last ? last.team : myTeam(), division: last ? last.division : meet.division, places: 6, style: "free", flen: last ? last.flen : 120 });
+        (last ? last.wrestlers.filter((w) => w.n.trim()) : []).forEach((w) => tcur.wrestlers.push({ id: uid(), n: w.n.trim(), w: w.w, place: 0, m: [blankMatch()] }));
+        if (!tcur.wrestlers.length) tcur.wrestlers.push({ id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] });
+        tcur.wrestlers.forEach((w) => tExp.add(w.id));
+        tours.unshift(tcur); tourChanged(); renderTour(); return;
+      }
       tcur = normTour({ id: uid(), date: today(), team: myTeam(), division: meet.division, places: 6 });
       // Start with the Westfield roster, or one empty wrestler.
       roster.filter((r) => r.n.trim()).forEach((r) => tcur.wrestlers.push({ id: uid(), n: r.n.trim(), w: WEIGHTS[tcur.division].includes(r.w) ? r.w : 0, place: 0, m: [blankMatch()] }));
@@ -3449,6 +3512,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!tcur) return;
     if (a === "copy") { shareText(tcur.name || "Tournament", tourShareText(tcur), b, $("tour").querySelector(".tcopy")); return; }
     if (a === "div") { tcur.division = v === "girls" ? "girls" : "boys"; tcur.wrestlers.forEach((w) => { if (!WEIGHTS[tcur.division].includes(w.w)) w.w = 0; }); }
+    else if (a === "sty") { tcur.style = v === "free" ? "free" : "folk"; tSty = tcur.style; try { localStorage.setItem(TSTY_KEY, tSty); } catch (e) {} }
+    else if (a === "flen") { tcur.flen = Number(v) || 120; }
     else if (a === "places") { tcur.places = Number(v); tcur.wrestlers.forEach((w) => { if (w.place > tcur.places) w.place = 0; }); }
     else if (a === "addw") { const nw = { id: uid(), n: "", w: 0, place: 0, m: [blankMatch()] }; tExp.add(nw.id); tcur.wrestlers.push(nw); tFilt.q = ""; tFilt.w = 0; tFilt.pl = false; }
     else if (a === "roster") {
@@ -3467,6 +3532,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         else if (a === "t") { m.t = m.t === v ? "" : v; if (m.t === "BYE") m.res = "W"; }
         else if (a === "delm") { if (tDelArm !== m.id) { tDelArm = m.id; renderTour(); return; } w.m = w.m.filter((x) => x !== m); }
         else if (a === "recm") { openTourRec(w, m); return; }
+        else if (a === "livem") { openTourRec(w, m, true); return; }
       }
     }
     tDelArm = ""; tourChanged(); renderTour();
@@ -3475,13 +3541,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 83";
+  const APP_VERSION = "Update 84";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#backupPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#seasonPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -3504,7 +3570,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (v === "more") renderMore();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
-    else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
+    else if (v === "settings") { renderSeasons(); $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
     const tab = { home: "home", saved: "saved", dual: "saved", tours: "tours", stats: "stats", profile: "stats" }[v] || "more";
     document.querySelectorAll("#tabbar [data-tab]").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === tab ? "page" : "false"));
     window.scrollTo(0, 0);
@@ -3576,7 +3642,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       return null;
     }
     if (e.k === "duals") { const L = eventDuals(e), W = L.filter((x) => x.r === "W").length, Lo = L.filter((x) => x.r === "L").length; return L.length ? { go: "saved", txt: `${W}–${Lo} in duals`, cls: W > Lo ? "rW" : W < Lo ? "rL" : "" } : null; }
-    const t = tours.find((x) => { const w = Date.parse((x.date || "") + "T12:00:00"); return w >= t0 - 864e5 && w <= t1 + 864e5; });
+    const t = tours.find((x) => { const w = Date.parse((x.date || "") + "T12:00:00"); return x.style !== "free" && w >= t0 - 864e5 && w <= t1 + 864e5; });
     if (!t) {
       // A duals event: the saved duals from those days.
       let W = 0, Lo = 0;
@@ -3666,7 +3732,22 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     scout.text = `${myTeam()} vs ${title} scouting${e ? " (" + e.d + ")" : ""}\nProjected ${us}-${them}, ${toss} toss-ups\n` + W.map((w) => { const r = el.querySelector(`.sr:not(.hd):nth-of-type(${W.indexOf(w) + 2})`); return r ? `${w}: ${r.querySelector(".su b, .su select") ? (r.querySelector(".su select") ? r.querySelector(".su select").value : r.querySelector(".su b").textContent) : ""} vs ${r.querySelector(".st b").textContent} - ${r.querySelector(".pj").textContent.replace(/(\d+%)/, " $1")}` : ""; }).join("\n");
   }
   // ---- Backup: everything in one file; restore merges it in (newer copies win). ----
-  function backupData() { return { app: "MatBook", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched }; }
+  function backupData() { return { app: "MatBook", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched, seasons }; }
+  function renderSeasons() {
+    $("seasonList").innerHTML = seasons.length ? seasons.slice().sort((a, b) => b.s.localeCompare(a.s)).map((z) => `<div class="srow"><div class="st"><b>${esc(z.n)}</b><span>${esc(sDate(z.s, { month: "short", day: "numeric", year: "numeric" }))} – ${esc(sDate(z.e, { month: "short", day: "numeric", year: "numeric" }))}</span></div><button type="button" class="btn danger-o" data-sea="${esc(z.id)}">Remove</button></div>`).join("") : "";
+  }
+  $("seasonPanel").addEventListener("click", (e) => {
+    const d = e.target.closest("[data-sea]");
+    if (d) { seasons = seasons.filter((z) => z.id !== d.dataset.sea); keepSeasons(); renderSeasons(); $("seaMsg").textContent = "Season removed."; return; }
+    if (!e.target.closest("#seaAdd")) return;
+    const n = $("seaN").value.trim(), a = $("seaS").value, b = $("seaE").value;
+    if (!n || !a || !b) { $("seaMsg").textContent = "Give the season a name, a start date and an end date."; return; }
+    if (a > b) { $("seaMsg").textContent = "The start date has to come before the end date."; return; }
+    const clash = seasons.find((z) => a <= z.e && b >= z.s);
+    if (clash) { $("seaMsg").textContent = `That overlaps ${clash.n}. Seasons can't share dates.`; return; }
+    seasons.push({ id: uid(), n: n.slice(0, 40), s: a, e: b }); keepSeasons(); renderSeasons();
+    $("seaN").value = ""; $("seaS").value = ""; $("seaE").value = ""; $("seaMsg").textContent = `Added ${n}.`;
+  });
   async function backupSave() {
     const name = `MatBook backup ${today()}.json`, text = JSON.stringify(backupData()), b = $("bkSave");
     let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) {}
@@ -3689,6 +3770,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     opps = [...om.values()]; keepOpps();
     if (!roster.length && Array.isArray(D.roster)) { roster = cleanRoster(D.roster); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} }
     if (!sched.length && Array.isArray(D.schedule)) { sched = cleanSched(D.schedule); keepSched(true); }
+    if (!seasons.length && Array.isArray(D.seasons)) { seasons = cleanSeasons(D.seasons); keepSeasons(); }
     if (ghOn()) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (e) {} ghSync(true); }
     renderSaved(); fillDatalists();
     $("bkMsg").textContent = `Restored: ${nm} meet${nm === 1 ? "" : "s"}, ${nt} tournament${nt === 1 ? "" : "s"}, ${no} roster${no === 1 ? "" : "s"} added or updated.`;
@@ -3702,7 +3784,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s = ourSide(m), o = s === "h" ? "a" : "h"; let us = 0, th = 0;
       m.bouts.forEach((b) => { if (b.w === s) us += pts(b); else if (b.w === o) th += pts(b); }); us -= m.ded[s]; th -= m.ded[o];
       items.push({ when: meetWhen(r), go: "saved", mid: r.id, k: "Dual", t: `vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, r: us > th ? "W" : us < th ? "L" : "T", sc: `${us}–${th}` }); });
-    tours.forEach((t) => { const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
+    tours.forEach((t) => { if (t.style === "free") return; const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
       items.push({ when: Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0, go: "tours", tid: t.id, k: "Tournament", t: t.name || "Tournament", r: "", sc: `${fpts(p.tot)} pts${pl ? ` · ${pl} placer${pl === 1 ? "" : "s"}` : ""}` }); });
     items.sort((a, b) => b.when - a.when);
     const dt = (w) => { try { return new Date(w).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return ""; } };
@@ -3718,7 +3800,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
     const msg = homeMsg; homeMsg = "";
     const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), DR = dualRecord({ season: cs, kind: "all" });
-    const mW = SS.rows.reduce((a, p) => a + p.W, 0), mL = SS.rows.reduce((a, p) => a + p.L, 0), tCount = tours.filter((t) => seasonOf(t.date || t.savedAt) === cs).length;
+    const mW = SS.rows.reduce((a, p) => a + p.W, 0), mL = SS.rows.reduce((a, p) => a + p.L, 0), tCount = tours.filter((t) => t.style !== "free" && seasonOf(t.date || t.savedAt) === cs).length;
     const tdy = today(), upAll = sched.map((e, i) => [e, i]).filter(([e]) => !e.x && (e.e || e.d) >= tdy);
     const days = (d) => Math.round((Date.parse(d + "T12:00:00") - Date.parse(tdy + "T12:00:00")) / 864e5);
     const away = (n) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
@@ -3749,7 +3831,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s2 = ourSide(m), o2 = s2 === "h" ? "a" : "h"; let a1 = 0, b1 = 0, n = 0;
       m.bouts.forEach((b) => { if (done(b)) n++; if (b.w === s2) a1 += pts(b); else if (b.w === o2) b1 += pts(b); }); if (!n) return; a1 -= m.ded[s2]; b1 -= m.ded[o2];
       items.push({ when: meetWhen(r), mid: r.id, opp: (o2 === "h" ? m.home : m.away).trim() || "opponent", at: s2 === "a", r: a1 > b1 ? "W" : a1 < b1 ? "L" : "T", us: a1, th: b1 }); });
-    tours.forEach((t) => { const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
+    tours.forEach((t) => { if (t.style === "free") return; const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length;
       items.push({ when: Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0, tid: t.id, name: t.name || "Tournament", pts: fpts(p.tot), pl }); });
     items.sort((a, b) => b.when - a.when);
     const row = (attr, title, sub, right) => `<button type="button" class="q-row"${attr}><span><b>${title}</b><small>${sub}</small></span>${right}</button>`;
