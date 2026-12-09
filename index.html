@@ -210,7 +210,9 @@ body[data-view="home"] .appbar { display: none; }
 .q-dl { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .q-dlh { font-size: 13px; font-weight: 600; color: var(--muted); padding: 10px 0 2px; }
 .q-dr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
-.tsty { margin-bottom: 12px; }
+.seg.tsty { margin-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: color-mix(in srgb, var(--fg) 7%, var(--surface)); border-radius: 14px; }
+.seg.tsty .chip { width: 100%; min-height: 44px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; justify-content: center; }
+.seg.tsty .chip[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(22,32,26,.12); }
 .seasonadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .seasonadd #seaN { flex: 1 1 100%; }
 .seadt { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex: 1 1 140px; } .seadt input { flex: 1; min-width: 0; }
 .twt { width: 76px; }
@@ -3620,7 +3622,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 88";
+  const APP_VERSION = "Update 89";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
