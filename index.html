@@ -1395,7 +1395,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const more = msMore.has(i) || ["ih", "ia", "bh", "ba"].some((k) => b.tm[k].at);
     const side = (s) => {
       const c = t.c[s];
-      const pt = Object.entries(EV).map(([k, v]) => `<button type="button" class="pt" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) ? "" : " disabled"}>${v[0]}<small>+${v[1]}</small></button>`).join("");
+      const pt = Object.entries(EV).map(([k, v]) => `<button type="button" class="pt" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${v[0]}<small>+${v[1]}</small></button>`).join("");
       return `<div class="mscol ${s}">${pt}${more ? `<button type="button" data-ms="S" data-s="${s}">Stall<small>${nextStall(c.S)}</small></button><button type="button" data-ms="C" data-s="${s}">Caution<small>${nextCaut(c.C)}</small></button><button type="button" data-ms="P" data-s="${s}">Penalty<small>${nextPen(c.P)}</small></button>` : ""}<button type="button" class="fall" data-ms="fall" data-s="${s}">Fall</button></div>`;
     };
     // What each wrestler has been called for so far.
@@ -1406,7 +1406,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const fin = f ? `Set result: ${esc(f.w === "h" ? homeN : awayN)} ${TYPES[f.t].short}${f.d ? " " + f.d : ""}` : (b.log.length ? "Tied, keep wrestling" : "Set result");
     const lt = b.lt || [];
     const log = t.items.length ? `<em>P1</em>` + t.items.map((x, k) => x.mark ? `<em>${PER[x.mark]}</em>` : x.ch ? `<span class="c">${nm(x.ch)}: ${CHW[x.v]}</span>` : x.fix ? `<span class="c">Set ${x.fix === "n" ? "neutral" : nm(x.fix) + " on top"}</span>` : `<span class="${x.p ? x.to : "w"}">${esc(x.lab)}${lt[k] != null ? ` <small>${fmtLeft(lt[k])}</small>` : ""}</span>`).join("") : "Tap a move to start scoring.";
-    const nextP = t.per < 7 ? `<button type="button" class="btn per" data-ms="per">End ${PER[t.per]} → ${PER[t.per + 1]}</button>` : "";
+    const nextP = done(b) ? "" : periodEnds(t) ? `<button type="button" class="btn per" data-ms="per">End match</button>` : t.per < 7 ? `<button type="button" class="btn per" data-ms="per">End ${PER[t.per]} → ${PER[t.per + 1]}</button>` : "";
     const ck = b.tm.m, ckLim = PERLEN[t.per] * 1000, ckV = tv(ck);
     const clkBtn = `<div class="msclk"><button type="button" class="btn${ck.at ? " run" : ""}" data-ms="clk"${!ck.at && ckV >= ckLim ? " disabled" : ""}>${ck.at ? "Stop clock" : ckV >= ckLim ? "Period over" : ckV > 0 ? "Resume clock" : "Start clock"}</button></div>`;
     const chRow = (t.per === 2 || t.per === 3) && !t.chose[t.per]
@@ -1541,6 +1541,23 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     b.d = `${Math.max(t.h, t.a)}-${Math.min(t.h, t.a)}`;
     const inp = $("d" + i); if (inp) inp.value = b.d;
   }
+  // Bout-ending rules: a 15-point lead is a tech fall, a DQ (5th stall call, 4th penalty) ends it, and the first
+  // point in sudden victory or the ultimate tiebreaker wins.
+  function endReason(t) {
+    if (t.dq) return "dq";
+    if (Math.abs(t.h - t.a) >= 15) return "tf";
+    if ((t.per === 4 || t.per === 7) && t.h !== t.a) return "ot";
+    return "";
+  }
+  function finishBout(b) {
+    const f = finishOf(tally(b.log)); if (!f) return false;
+    const used = clockUsed(b); stopT(b.tm.m);
+    b.w = f.w; b.t = f.t; b.d = f.d + (f.t === "TF" && used ? " " + fallTime(b) : "");
+    return true;
+  }
+  // Ending a period: after period 3 or the second tiebreaker, a match that isn't tied is over; only a tie goes on.
+  function periodEnds(t) { return (t.per === 3 || t.per === 6) && t.h !== t.a; }
+  function nextPerLabel(b, t) { return done(b) ? "Bout over" : periodEnds(t) ? "End match" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; }
   function limOf(b, k) { return k === "m" ? PERLEN[tally(b.log).per] * 1000 : k[0] === "i" ? 90000 : 300000; }
   function clockUsed(b) { return b.tm.m.el > 0 || b.tm.m.at > 0; }
   // Elapsed match time for a fall: full earlier periods plus time run in this one.
@@ -1598,11 +1615,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); touched(); update(); return; }
     if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); touched(); update(); return; }
     if (EV[act] && !moveOk(b.log, s, act)) return;
-    if (act === "per") { const t = tally(b.log); if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
+    if (act === "per") { const t = tally(b.log); if (done(b)) return; if (periodEnds(t)) { finishBout(b); $("d" + i).value = b.d; } else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
+    if (done(b) && b.w !== "dff" && act !== "undo") return;
     if (act === "undo") logPop(b);
     else if (s === "h" || s === "a") logPush(b, s + act);
     if (b.w === "dff") b.w = "";
     syncD(i);
+    if (act !== "undo" && endReason(tally(b.log)) && finishBout(b)) { const inp = $("d" + i); if (inp) inp.value = b.d; }
     touched(); update();
   }
 
@@ -2411,13 +2430,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const b = REC.tmp, act = el.dataset.ms, s = el.dataset.s; if (!b) return;
     if (act === "adj") clockAdjust(b, Number(el.dataset.d));
     else if (act === "clk") { const x = b.tm.m; if (x.at) stopT(x); else if (tv(x) < PERLEN[tally(b.log).per] * 1000) x.at = Date.now(); }
-    else if (act === "per") { const t = tally(b.log); if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
+    else if (act === "per") { const t = tally(b.log); if (done(b)) {} else if (periodEnds(t)) finishBout(b); else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } }
+    else if (done(b) && act !== "undo") {}
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else logPop(b); }
     else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); }
     else if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); }
     else if (EV[act] && !moveOk(b.log, s, act)) return;
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
-    else if (s === "h" || s === "a") logPush(b, s + act);
+    else if (s === "h" || s === "a") { logPush(b, s + act); if (endReason(tally(b.log))) finishBout(b); }
     recPaintPad();
   }
   function curBout() { const o = order(); const c = o.find((i) => !done(meet.bouts[i])); return c === undefined ? o[0] : c; }
@@ -2803,14 +2823,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const pw = posWord(posOf(b.log), s);
       $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
         RPAD.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${l}</button>`).join("") +
-        (REC.more[s] ? RPAD2.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
+        (REC.more[s] ? RPAD2.map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub"${done(b) ? " disabled" : ""}>${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
     });
     const ck = b.tm.m, lim = PERLEN[t.per] * 1000, v = tv(ck), clk = $("rClk");
     // When the period's time is up, the clock button moves on to the next period.
     const over = !ck.at && v >= lim && !done(b) && t.per < 7;
     clk.dataset.ms = over ? "per" : "clk";
-    clk.textContent = ck.at ? "Stop clock" : over ? `Start ${PER[t.per + 1]}` : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
+    clk.textContent = ck.at ? "Stop clock" : over ? (periodEnds(t) ? "End match" : `Start ${PER[t.per + 1]}`) : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
     clk.disabled = !ck.at && v >= lim && !over; clk.classList.toggle("run", !!ck.at); clk.classList.toggle("next", over);
     if (choicePending(b, t)) { clk.textContent = "Pick choice first"; clk.disabled = true; }
     // Choice of position at the start of periods 2 and 3.
@@ -2826,7 +2846,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("rPos").innerHTML = [["n", "Neutral"], ["h", pnm("h") + " top"], ["a", pnm("a") + " top"]].map(([v, l]) => `<button type="button" data-ms="pos" data-v="${v}"${pz === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("");
     $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
-    const ep = $("rEndP"); ep.textContent = done(b) ? "Bout over" : t.per < 7 ? `End ${PER[t.per]}` : "Last period"; ep.disabled = t.per >= 7 || done(b) || !!ck.at;
+    const ep = $("rEndP"); ep.textContent = nextPerLabel(b, t); ep.disabled = (t.per >= 7 && !periodEnds(t)) || done(b) || !!ck.at;
     const o = order(), k = o.indexOf(REC.i);
     $("rPrev").disabled = !!REC.tour || k <= 0; $("rNext").disabled = !!REC.tour || k >= 13;
   }
@@ -3446,7 +3466,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 79";
+  const APP_VERSION = "Update 80";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
