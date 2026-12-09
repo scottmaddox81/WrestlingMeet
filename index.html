@@ -3466,7 +3466,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 80";
+  const APP_VERSION = "Update 81";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -3691,7 +3691,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Home ("Quiet"): date and team, live meet, next event, season line, recent results, what's coming.
   function renderHome() {
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
-    const started = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim()));
+    const started = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim() || (b.log && b.log.length)));
     const us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
     const msg = homeMsg; homeMsg = "";
     const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), DR = dualRecord({ season: cs, kind: "all" });
@@ -3707,7 +3707,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (started) {
       html += `<section class="q-card"><div class="q-kick"><span class="q-g"><i class="hh-dot"></i>Live · ${T.n} of 14 bouts${T.final ? " · Final" : ""}</span></div>` +
         `<div class="q-score"><span>${esc(teamOf(s))}</span><b>${us}–${them}</b><span>${esc(teamOf(o))}</span></div>` +
-        `<div class="q-btns one"><button type="button" class="q-b pri" data-go="dual">Resume scoring</button></div></section>`;
+        `<div class="q-btns"><button type="button" class="q-b pri" data-go="dual">${T.final ? "Open meet" : "Resume scoring"}</button><button type="button" class="q-b" data-go="close">Close meet…</button></div></section>`;
     }
     const oppNow = started ? teamOf(o).toLowerCase().trim() : "";
     if (oppNow && upAll.length && upAll[0][0].k === "dual" && days(upAll[0][0].d) <= 0 && upAll[0][0].n.toLowerCase().includes(oppNow)) upAll.shift();
@@ -3737,7 +3737,6 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const more = upAll.slice(1, 4);
     if (more.length) html += `<section class="q-sec"><div class="q-h"><h3>Coming up</h3><button type="button" class="linkb" data-go="schedule">Schedule</button></div><div class="q-list">${more.map(([e, i]) =>
       row(` data-sch="${i}"`, esc(evName(e)), esc(`${dstr(e.d, { weekday: "short", month: "short", day: "numeric" })} · ${evMeta(e)}`), `<i class="q-x">›</i>`)).join("")}</div></section>`;
-    if (started) html += `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>`;
     $("home").innerHTML = html;
   }
   $("home").addEventListener("click", (e) => {
