@@ -147,6 +147,7 @@ button, input, select { font: inherit; color: inherit; }
 #savedTop { padding-bottom: 12px; } .dtop { display: flex; flex-wrap: wrap; gap: 8px; } .dtop .btn { flex: 1 1 160px; }
 /* ---- Bottom tabs ---- */
 @media (pointer: coarse) { input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; } }
+html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 .tabbar { transform: translateZ(0); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding: 4px max(4px, calc(50vw - 340px)) calc(4px + env(safe-area-inset-bottom, 0px)); }
 .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 5px 0 3px; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -589,7 +590,7 @@ tr:last-child td { border-bottom: 0; }
 /* Spectator (view-only) mode: same layout, controls frozen */
 body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly #dClose, body.readonly .ded button, body.readonly #recBtn, body.readonly #liveBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
 /* GitHub backup settings */
-.ghf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 10px; }
+.ghf { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; padding: 0 14px 10px; }
 .ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ghf .wide { grid-column: 1 / -1; }
 .ghf input { font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--fg); min-width: 0; }
@@ -3396,7 +3397,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 75";
+  const APP_VERSION = "Update 76";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
