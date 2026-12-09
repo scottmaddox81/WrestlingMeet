@@ -207,6 +207,9 @@ body[data-view="home"] .appbar { display: none; }
 .q-b.pri { background: var(--green); color: #fff; }
 @media not all { :root:not([data-theme="light"]) .q-b.pri { color: #0b130e; } }
 :root[data-theme="dark"] .q-b.pri { color: #0b130e; }
+.q-dl { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.q-dlh { font-size: 13px; font-weight: 600; color: var(--muted); padding: 10px 0 2px; }
+.q-dr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .q-season { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 0; border-radius: 16px; padding: 14px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .q-season span { display: flex; flex-direction: column; align-items: center; gap: 2px; } .q-season span + span { border-left: 1px solid var(--line); }
 .q-season b { font-size: 22px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
@@ -2950,6 +2953,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ord = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const fpts = (x) => String(Math.round(x * 10) / 10);
+  function isoLocal(ms) { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
   function normTour(x) {
@@ -3384,7 +3388,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   $("schedView").addEventListener("click", async (e) => {
     const t = e.target.closest("[data-scp],[data-sk],[data-sx],[data-sdel],[data-sch],[data-sedit]"); if (!t) return;
     if (t.dataset.sedit) { sImp.edit = !sImp.edit; renderSchedule(); return; }
-    if (t.dataset.sk) { const x = sched[Number(t.dataset.sk)]; if (x) { x.k = x.k === "dual" ? "tour" : "dual"; keepSched(true); renderSchedule(); } return; }
+    if (t.dataset.sk) { const x = sched[Number(t.dataset.sk)]; if (x) { x.k = x.k === "dual" ? "duals" : x.k === "duals" ? "tour" : "dual"; keepSched(true); renderSchedule(); } return; }
     if (t.dataset.sx) { const x = sched[Number(t.dataset.sx)]; if (x) { x.x = !x.x; keepSched(true); renderSchedule(); } return; }
     if (t.dataset.sdel) { sched.splice(Number(t.dataset.sdel), 1); keepSched(true); renderSchedule(); return; }
     if (t.dataset.sch) { schedClick(Number(t.dataset.sch)); return; }
@@ -3471,7 +3475,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 82";
+  const APP_VERSION = "Update 83";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -3512,13 +3516,25 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   const sImp = { text: "", msg: "", list: null, edit: false };
   function cleanSched(l) {
     const d = (v) => /^\d{4}-\d\d-\d\d$/.test(v || "") ? v : "";
-    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.n === "string" && d(x.d)).slice(0, 80).map((x) => ({ id: typeof x.id === "string" ? x.id.slice(0, 20) : uid(), n: x.n.slice(0, 80), ha: ["H", "A", "N"].includes(x.ha) ? x.ha : "", d: x.d, e: d(x.e) || "", tm: typeof x.tm === "string" ? x.tm.slice(0, 20) : "", k: x.k === "dual" ? "dual" : "tour", x: !!x.x }));
+    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.n === "string" && d(x.d)).slice(0, 80).map((x) => ({ id: typeof x.id === "string" ? x.id.slice(0, 20) : uid(), n: x.n.slice(0, 80), ha: ["H", "A", "N"].includes(x.ha) ? x.ha : "", d: x.d, e: d(x.e) || "", tm: typeof x.tm === "string" ? x.tm.slice(0, 20) : "", k: x.k === "dual" || x.k === "duals" ? x.k : /\bduals\b/i.test(x.n) ? "duals" : "tour", x: !!x.x }));
   }
   function keepSched(dirty) {
     try { localStorage.setItem(SCHED_KEY, JSON.stringify(sched)); if (dirty) localStorage.setItem(SCHED_DIRTY, "1"); } catch (e) {}
     if (dirty && ghOn()) ghQueue(() => ghPut("schedule.json", { list: sched }, "Update schedule").then(() => { try { localStorage.removeItem(SCHED_DIRTY); } catch (e) {} }), "Schedule saved to GitHub");
   }
   const MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  // Event kinds: one dual, a dual tournament (several duals in a day, like the Shamrock Duals), or an individual tournament.
+  const KINDN = { dual: "Dual", duals: "Dual tournament", tour: "Tournament" };
+  const kindName = (k) => KINDN[k] || "Tournament";
+  // The duals saved on an event's days, with each result.
+  function eventDuals(e) {
+    const t0 = Date.parse(e.d + "T00:00:00"), t1 = Date.parse((e.e || e.d) + "T23:59:59"), out = [];
+    saved.forEach((r) => { const w = meetWhen(r); if (w < t0 - 864e5 || w > t1 + 2 * 864e5) return; const m = normalize(r && r.meet); if (!m) return;
+      const s2 = ourSide(m), o2 = s2 === "h" ? "a" : "h"; let us = 0, th = 0, n = 0;
+      m.bouts.forEach((b) => { if (done(b)) n++; if (b.w === s2) us += pts(b); else if (b.w === o2) th += pts(b); }); if (!n) return; us -= m.ded[s2]; th -= m.ded[o2];
+      out.push({ mid: r.id, when: w, opp: (o2 === "h" ? m.home : m.away).trim() || "opponent", us, th, r: us > th ? "W" : us < th ? "L" : "T" }); });
+    return out.sort((a, b) => a.when - b.when);
+  }
   const TOURISH = /invit|classic|duals?\b|tny|tourn|sectional|regional|semi|state\b|championship|open\b|scramble|quad|tri\b|super/i;
   // Reads lines like "Shamrock Duals (H)" / "Sat, Dec. 5 2026" / "9:00 AM EST" (a "Canceled:" line marks the next event).
   function parseSched(text) {
@@ -3533,7 +3549,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       if (d) continue;
       const m = x.match(/^(.*?)\s*\((H|A|N|Home|Away|Neutral)\)\s*$/i), n = (m ? m[1] : x).replace(/^cancel+ed:?\s*/i, "").trim();
       if (!n) continue;
-      cur = { id: uid(), n: n.slice(0, 80), ha: m ? m[2][0].toUpperCase() : "", d: "", e: "", tm: "", k: TOURISH.test(n) ? "tour" : "dual", x: cancel || /^cancel/i.test(x) };
+      cur = { id: uid(), n: n.slice(0, 80), ha: m ? m[2][0].toUpperCase() : "", d: "", e: "", tm: "", k: /\bduals\b/i.test(n) ? "duals" : TOURISH.test(n) ? "tour" : "dual", x: cancel || /^cancel/i.test(x) };
       cancel = false; out.push(cur);
     }
     const list = out.filter((e) => e.d).sort((a, b) => a.d.localeCompare(b.d));
@@ -3559,6 +3575,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       }
       return null;
     }
+    if (e.k === "duals") { const L = eventDuals(e), W = L.filter((x) => x.r === "W").length, Lo = L.filter((x) => x.r === "L").length; return L.length ? { go: "saved", txt: `${W}–${Lo} in duals`, cls: W > Lo ? "rW" : W < Lo ? "rL" : "" } : null; }
     const t = tours.find((x) => { const w = Date.parse((x.date || "") + "T12:00:00"); return w >= t0 - 864e5 && w <= t1 + 864e5; });
     if (!t) {
       // A duals event: the saved duals from those days.
@@ -3573,7 +3590,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function schedRow(e, i) {
     const r = schedResult(e), past = (e.e || e.d) < today();
     const dd = `<span class="sc-d"><b>${sDate(e.d, { day: "numeric" })}</b><span>${sDate(e.d, { month: "short" })}</span></span>`;
-    const sub = [sDate(e.d, { weekday: "short" }) + (e.e ? "–" + sDate(e.e, { weekday: "short" }) : ""), e.tm && e.tm !== "TBD" ? e.tm : "", e.k === "dual" ? "Dual" : "Tournament"].filter(Boolean).join(" · ");
+    const sub = [sDate(e.d, { weekday: "short" }) + (e.e ? "–" + sDate(e.e, { weekday: "short" }) : ""), e.tm && e.tm !== "TBD" ? e.tm : "", kindName(e.k)].filter(Boolean).join(" · ");
     const right = e.x ? `<span class="sc-r x">Canceled</span>` : r ? `<span class="sc-r ${r.cls}">${esc(r.txt)}</span>` : past ? `<span class="sc-r">–</span>` : e.k === "dual" ? `<span class="sc-r go">Scout ›</span>` : "";
     return `<button type="button" class="sc-row${e.x ? " cx" : ""}${past ? " past" : ""}" data-sch="${i}">${dd}<span class="sc-t"><b>${esc(e.n)}</b><small>${e.ha ? `<i class="ha ha${e.ha}">${e.ha === "H" ? "Home" : e.ha === "A" ? "Away" : "Neutral"}</i>` : ""}${sub}</small></span>${right}</button>`;
   }
@@ -3583,6 +3600,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (r && r.go === "tours") { tcur = tours.find((t) => t.id === r.tid) || null; setView("tours"); renderTour(); return; }
     if (r && r.mid) { openSavedMeet(r.mid); return; }
     if (r) { setView(r.go); return; }
+    if (e.k === "duals" && (e.e || e.d) >= today()) { openNewModal({ side: e.ha === "A" ? "a" : "h" }); return; }
     if (e.k === "dual" && (e.e || e.d) >= today()) { scout.ev = i; scout.opp = ""; scout.pick = {}; setView("scout"); return; }
     setView("schedule");
   }
@@ -3590,14 +3608,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const tdy = today(), nextI = sched.findIndex((e) => !e.x && (e.e || e.d) >= tdy);
     let mon = "";
     const list = sched.map((e, i) => { const m = sDate(e.d, { month: "long", year: "numeric" }); const h = m !== mon ? `<div class="shead">${m}</div>` : ""; mon = m;
-      return h + `<div class="sc-item${i === nextI ? " next" : ""}">${schedRow(e, i)}${sImp.edit ? `<div class="sc-ed"><button type="button" class="chip" data-sk="${i}">${e.k === "dual" ? "Dual" : "Tournament"}</button><button type="button" class="chip" data-sx="${i}" aria-pressed="${e.x}">Canceled</button><button type="button" class="linkb" data-sdel="${i}">Remove</button></div>` : ""}</div>`; }).join("");
+      return h + `<div class="sc-item${i === nextI ? " next" : ""}">${schedRow(e, i)}${sImp.edit ? `<div class="sc-ed"><button type="button" class="chip" data-sk="${i}">${kindName(e.k)}</button><button type="button" class="chip" data-sx="${i}" aria-pressed="${e.x}">Canceled</button><button type="button" class="linkb" data-sdel="${i}">Remove</button></div>` : ""}</div>`; }).join("");
     $("schedView").innerHTML = `<div class="thead sc-head"><h2>Schedule</h2>${sched.length ? `<button type="button" class="btn" data-sedit="1">${sImp.edit ? "Done" : "Edit"}</button>` : ""}</div>` +
-      (sched.length ? `<p class="hint">${sched.filter((e) => !e.x).length} events. Tap a dual to scout it, or a past event to see its result.${sImp.edit ? " Switch Dual or Tournament if it guessed wrong, mark a canceled event, or remove one." : ""}</p><div class="sc-list">${list}</div>` : `<p class="hint">No schedule yet. Paste it below.</p>`) +
+      (sched.length ? `<p class="hint">${sched.filter((e) => !e.x).length} events. Tap a dual to scout it, or a past event to see its result.${sImp.edit ? " Tap Dual, Dual tournament or Tournament to change it if it guessed wrong, mark a canceled event, or remove one." : ""}</p><div class="sc-list">${list}</div>` : `<p class="hint">No schedule yet. Paste it below.</p>`) +
       (sched.length && !sImp.edit && !sImp.list ? "" : `<div class="tcard tiCard"><b>${sched.length ? "Replace schedule" : "Import schedule"}</b><p class="hint">Copy the season schedule from the school's athletics page (each event's name with (H) or (A), its date and time) and paste it here.</p>` +
       `<textarea class="txt" id="scText" placeholder="Paste the schedule here" aria-label="Schedule text">${esc(sImp.text)}</textarea>` +
       `<div class="trow"><button type="button" class="btn" data-scp="paste" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Paste</button><button type="button" class="btn" data-scp="read">Read</button></div>` +
       (sImp.msg ? `<p class="hint" role="status">${esc(sImp.msg)}</p>` : "") +
-      (sImp.list ? `<div class="sc-list">${sImp.list.map((e) => `<div class="sc-prev${e.x ? " cx" : ""}"><b>${sDate(e.d, { month: "short", day: "numeric" })}${e.e ? "–" + sDate(e.e, { day: "numeric" }) : ""}</b> ${esc(e.n)} <span>${e.ha || ""} · ${e.tm || "TBD"} · ${e.k === "dual" ? "Dual" : "Tournament"}${e.x ? " · Canceled" : ""}</span></div>`).join("")}</div><div class="trow"><button type="button" class="btn" data-scp="save" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ${sImp.list.length} events</button></div>` : "") + `</div>`);
+      (sImp.list ? `<div class="sc-list">${sImp.list.map((e) => `<div class="sc-prev${e.x ? " cx" : ""}"><b>${sDate(e.d, { month: "short", day: "numeric" })}${e.e ? "–" + sDate(e.e, { day: "numeric" }) : ""}</b> ${esc(e.n)} <span>${e.ha || ""} · ${e.tm || "TBD"} · ${kindName(e.k)}${e.x ? " · Canceled" : ""}</span></div>`).join("")}</div><div class="trow"><button type="button" class="btn" data-scp="save" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ${sImp.list.length} events</button></div>` : "") + `</div>`);
   }
   // ---- Scouting report for an upcoming dual: both lineups, rating projections, toss-ups and past results against them. ----
   const scout = { ev: -1, opp: "", pick: {} };
@@ -3705,7 +3723,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const days = (d) => Math.round((Date.parse(d + "T12:00:00") - Date.parse(tdy + "T12:00:00")) / 864e5);
     const away = (n) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
     const evName = (e) => e.k === "dual" ? (e.ha === "A" ? "at " : e.ha === "H" ? "vs " : "") + e.n : e.n;
-    const evMeta = (e) => [e.k === "dual" ? "Dual" : "Tournament", e.tm && e.tm !== "TBD" ? e.tm : ""].filter(Boolean).join(" · ");
+    const evMeta = (e) => [kindName(e.k), e.tm && e.tm !== "TBD" ? e.tm : ""].filter(Boolean).join(" · ");
     const dstr = (d, o2) => sDate(d, o2);
     let html = msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "";
     html += `<header class="q-head"><div><span class="q-date">${esc(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }))}</span><h1>${esc(myTeam())}</h1></div><span class="q-date">${esc(cs)}</span></header>`;
@@ -3720,7 +3738,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const [n, ni] = upAll[0], dual = n.k === "dual", dd = Math.max(0, days(n.d));
       html += `<section class="q-card"><div class="q-kick"><span class="q-g">Next up · ${esc(dd === 0 ? "Today" : dd === 1 ? "Tomorrow" : dstr(n.d, { weekday: "long" }))}</span><span>${dd > 1 ? away(dd) : esc(dstr(n.d, { month: "short", day: "numeric" }))}</span></div>` +
         `<div class="q-ev"><h2>${esc(evName(n))}</h2><span>${esc(evMeta(n))}${n.e ? ` · through ${esc(dstr(n.e, { weekday: "short" }))}` : ""}</span></div>` +
-        `<div class="q-btns">${dual ? `<button type="button" class="q-b pri" data-sch="${ni}">Scout</button><button type="button" class="q-b" data-start="${ni}">Start dual</button>` : `<button type="button" class="q-b pri" data-go="tours">Tournaments</button><button type="button" class="q-b" data-go="schedule">Schedule</button>`}</div></section>`;
+        (n.k === "duals" ? (() => { const L = eventDuals(n); if (!L.length) return ""; const W = L.filter((x) => x.r === "W").length, Lo = L.filter((x) => x.r === "L").length;
+          return `<div class="q-dl"><div class="q-dlh">${W}–${Lo} so far</div>${L.map((x) => `<button type="button" class="q-dr" data-mid="${esc(x.mid)}"><span>vs ${esc(x.opp)}</span><i class="q-r ${x.r === "W" ? "w" : x.r === "L" ? "l" : ""}">${x.r} ${x.us}–${x.th}</i></button>`).join("")}</div>`; })() : "") +
+        `<div class="q-btns">${n.k === "duals" ? `<button type="button" class="q-b pri" data-start="${ni}">${eventDuals(n).length || started ? "Start next dual" : "Start a dual"}</button><button type="button" class="q-b" data-go="schedule">Schedule</button>` : dual ? `<button type="button" class="q-b pri" data-sch="${ni}">Scout</button><button type="button" class="q-b" data-start="${ni}">Start dual</button>` : `<button type="button" class="q-b pri" data-go="tours">Tournaments</button><button type="button" class="q-b" data-go="schedule">Schedule</button>`}</div></section>`;
     } else if (!sched.length) {
       html += `<section class="q-card"><div class="q-kick"><span class="q-g">Next up</span></div><div class="q-ev"><h2>Add your schedule</h2><span>Paste the season schedule and the next event shows here.</span></div><div class="q-btns one"><button type="button" class="q-b pri" data-go="schedule">Add schedule</button></div></section>`;
     }
@@ -3735,7 +3755,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const row = (attr, title, sub, right) => `<button type="button" class="q-row"${attr}><span><b>${title}</b><small>${sub}</small></span>${right}</button>`;
     const rec = items.slice(0, 3);
     if (rec.length) html += `<section class="q-sec"><div class="q-h"><h3>Recent</h3><button type="button" class="linkb" data-go="saved">All</button></div><div class="q-list">${rec.map((x) => {
-      const dd = esc(dstr(new Date(x.when).toISOString().slice(0, 10), { month: "short", day: "numeric" }));
+      const dd = esc(dstr(isoLocal(x.when), { month: "short", day: "numeric" }));
       return x.mid ? row(` data-mid="${esc(x.mid)}"`, `${x.at ? "at" : "vs"} ${esc(x.opp)}`, `${dd} · Dual`, `<i class="q-r ${x.r === "W" ? "w" : x.r === "L" ? "l" : ""}">${x.r} ${x.us}–${x.th}</i>`)
         : row(` data-go="tours" data-tid="${esc(x.tid)}"`, esc(x.name), `${dd}${x.pl ? ` · ${x.pl} placer${x.pl === 1 ? "" : "s"}` : ""}`, `<i class="q-r">${x.pts}</i>`);
     }).join("")}</div></section>`;
@@ -3746,7 +3766,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   $("home").addEventListener("click", (e) => {
     const sc = e.target.closest("[data-sch]"); if (sc) { schedClick(Number(sc.dataset.sch)); return; }
-    const st = e.target.closest("[data-start]"); if (st) { const ev = sched[Number(st.dataset.start)]; if (ev) openNewModal({ opp: ev.n.replace(/\s+(community\s+)?high school$/i, ""), side: ev.ha === "A" ? "a" : "h" }); return; }
+    const st = e.target.closest("[data-start]"); if (st) { const ev = sched[Number(st.dataset.start)]; if (ev) openNewModal({ opp: ev.k === "duals" ? "" : ev.n.replace(/\s+(community\s+)?high school$/i, ""), side: ev.ha === "A" ? "a" : "h" }); return; }
     const mr = e.target.closest("[data-mid]"); if (mr) { openSavedMeet(mr.dataset.mid); return; }
     const b = e.target.closest("[data-go]"); if (!b) return;
     const g = b.dataset.go;
