@@ -3588,7 +3588,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function backupLoad(text) {
     let D; try { D = JSON.parse(text); } catch (e) { $("bkMsg").textContent = "That isn't a MatBook backup file."; return; }
-    if (!D || D.app !== "MatBook" && D.app !== "MatBook") { $("bkMsg").textContent = "That isn't a MatBook backup file."; return; }
+    if (!D || D.app !== "MatBook" && D.app !== "MatSide") { $("bkMsg").textContent = "That isn't a MatBook backup file."; return; }
     const by = (arr, k) => new Map((arr || []).map((x) => [x[k], x]));
     let nm = 0, nt = 0, no = 0;
     const sm = by(saved, "id"); (D.saved || []).forEach((r) => { if (!r || typeof r.id !== "string" || !normalize(r.meet)) return; const o = sm.get(r.id); if (!o || (Number(r.savedAt) || 0) > (Number(o.savedAt) || 0)) { sm.set(r.id, r); nm++; } });
