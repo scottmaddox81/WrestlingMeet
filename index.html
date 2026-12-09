@@ -145,6 +145,47 @@ button, input, select { font: inherit; color: inherit; }
 .dcur { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--board); color: var(--board-fg); border: 0; font: inherit; text-align: left; cursor: pointer; }
 .dcur span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6fdc94; font-weight: 700; } .dcur b { font-family: var(--display); font-size: 22px; text-transform: uppercase; } .dcur small { color: var(--board-muted); }
 #savedTop { padding-bottom: 12px; } .dtop { display: flex; flex-wrap: wrap; gap: 8px; } .dtop .btn { flex: 1 1 160px; }
+/* ---- Bottom tabs ---- */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding: 4px max(4px, calc(50vw - 340px)) calc(4px + env(safe-area-inset-bottom, 0px)); }
+.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 5px 0 3px; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar [data-tab="more"] svg { fill: currentColor; stroke: none; }
+.tabbar button[aria-current="page"] { color: var(--fg); } .tabbar button[aria-current="page"] svg { color: var(--green); }
+body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+body.readonly .tabbar { display: none; }
+#homeBtn, #setBtn { display: none !important; }
+#moreView { padding-block: 16px 30px; } .mlist { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--fg); font: inherit; text-align: left; cursor: pointer; } .mrow:first-child { border-top: 0; }
+.mrow span { flex: 1; display: flex; flex-direction: column; } .mrow b { font-size: 16px; } .mrow small { color: var(--muted); font-size: 13px; } .mrow i { font-style: normal; color: var(--muted); font-size: 20px; }
+/* ---- Home: scoreboard panels ---- */
+#home { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; }
+.sb-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 2px; }
+.sbp { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; width: 100%; font: inherit; border: 0; border-radius: 6px; padding: 14px 16px; background: #0c100d; color: #eef2ee; box-shadow: inset 0 0 0 1px #1e2721, 0 1px 0 rgba(0,0,0,.04); cursor: pointer; }
+.sb-k { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #7f8c84; }
+.sb-when { color: #0c100d; background: #f0a840; padding: 2px 8px; border-radius: 3px; letter-spacing: .08em; } .sb-when.now { background: #4cc274; }
+.sb-name { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 9vw, 46px); line-height: .98; text-transform: uppercase; letter-spacing: .01em; margin-top: 6px; color: #fff; }
+.sb-meta { color: #a9b4ad; font-size: 14px; }
+.sb-act { display: flex; gap: 8px; margin-top: 10px; }
+.sbb { flex: 1; min-height: 44px; border-radius: 4px; border: 1px solid #36423a; background: transparent; color: #eef2ee; font: inherit; font-weight: 700; font-size: 15px; letter-spacing: .02em; cursor: pointer; }
+.sbb.pri { background: #f0a840; border-color: #f0a840; color: #0c100d; }
+.sb-live { box-shadow: inset 0 0 0 1px #2c6a41; } .sb-live .sb-k { color: #6fdc94; justify-content: flex-start; } .sb-live .hh-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4cc274; box-shadow: none; margin-right: 6px; }
+.sb-score { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto minmax(0,1fr); align-items: center; gap: 10px; margin: 6px 0 2px; }
+.sb-score b { font-family: var(--display); font-weight: 800; font-size: clamp(48px, 15vw, 72px); line-height: 1; color: #f0a840; font-variant-numeric: tabular-nums; }
+.sb-score i { font-style: normal; color: #55625a; font-size: 30px; } .sb-tm { font-family: var(--display); text-transform: uppercase; font-size: 15px; color: #c8d0ca; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sb-score .sb-tm:last-child { text-align: right; }
+.sb-go { color: #6fdc94; font-weight: 700; font-size: 14px; }
+.sb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sb-big { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.05; color: #fff; margin-top: 6px; font-variant-numeric: tabular-nums; } .sb-big.w { color: #6fdc94; } .sb-big.l { color: #ff8a8f; } .sb-big small { font-size: 16px; color: #a9b4ad; }
+.sb-sub { font-size: 14px; color: #dfe5e0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sb-sub.dim { color: #7f8c84; font-size: 12.5px; }
+.sb-none { color: #7f8c84; margin-top: 8px; }
+.sb-line { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; } .sb-line b { font-family: var(--display); font-weight: 800; font-size: 24px; color: #f0a840; min-width: 3.2ch; font-variant-numeric: tabular-nums; } .sb-line span { color: #a9b4ad; font-size: 13px; }
+.sb-empty .sb-name { font-size: 26px; }
+.hl2 { margin-top: 6px; } .hl2-h { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--fg); padding-bottom: 4px; }
+.hl2-h h3 { margin: 0; font-family: var(--display); font-size: 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; } .hl2-h .linkb { font-size: 13px; color: var(--muted); }
+.hl2-r { display: grid; grid-template-columns: 54px minmax(0,1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.hl2-d { display: flex; flex-direction: column; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); } .hl2-d b { font-size: 14px; color: var(--fg); letter-spacing: 0; }
+.hl2-n { display: flex; flex-direction: column; min-width: 0; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hl2-n small { font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.hl2-x { color: var(--muted); font-size: 20px; } .hl2-s { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 14px; } .hl2-s.w { color: var(--green); } .hl2-s.l { color: var(--red); }
+@media (min-width: 760px) { #home { max-width: 720px; margin: 0 auto; } }
 .ssum { margin: 0 0 12px; } .ssum .ptiles { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 @media (min-width: 720px) { .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -237,9 +278,9 @@ button, input, select { font: inherit; color: inherit; }
 /* Views: each part shows only on its own page */
 body[data-view="home"] [data-views]:not([data-views~="home"]), body[data-view="dual"] [data-views]:not([data-views~="dual"]), body[data-view="tours"] [data-views]:not([data-views~="tours"]),
 body[data-view="stats"] [data-views]:not([data-views~="stats"]), body[data-view="rosters"] [data-views]:not([data-views~="rosters"]), body[data-view="saved"] [data-views]:not([data-views~="saved"]),
-body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]), body[data-view="scout"] [data-views]:not([data-views~="scout"]) { display: none !important; }
+body[data-view="settings"] [data-views]:not([data-views~="settings"]), body[data-view="profile"] [data-views]:not([data-views~="profile"]), body[data-view="import"] [data-views]:not([data-views~="import"]), body[data-view="schedule"] [data-views]:not([data-views~="schedule"]), body[data-view="scout"] [data-views]:not([data-views~="scout"]), body[data-view="more"] [data-views]:not([data-views~="more"]) { display: none !important; }
 body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]) #liveBtn, body:not([data-view="dual"]):not([data-view="tours"]) #saveBtn, #menuBtn, #menu { display: none !important; }
-body[data-view="home"] #homeBtn, body:not([data-view="home"]) .brand, body:not([data-view="home"]) #setBtn { display: none; }
+body[data-view="home"] #homeBtn { display: none; } body[data-view="dual"] .brand { visibility: hidden; }
 .setb { display: inline-flex; align-items: center; gap: 6px; } .setb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
 #tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
@@ -712,6 +753,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 
 <main class="wrap">
   <section id="home" aria-label="Home"></section>
+  <section id="moreView" aria-label="More"></section>
   <div class="vhead" id="vhead"><h2 id="vTitle"></h2></div>
   <section id="statsView" aria-label="Season stats"></section>
   <section id="profView" aria-label="Wrestler profile"></section>
@@ -890,6 +932,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     <button type="button" class="btn cmb" id="cmCancel">Cancel</button>
   </div>
 </div>
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <button type="button" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/></svg><span>Home</span></button>
+  <button type="button" data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="M8.5 12h7M8.5 16h5"/></svg><span>Duals</span></button>
+  <button type="button" data-tab="tours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM4 14h5v5H4z"/><path d="M9 7.5h3v9H9M12 12h3"/><path d="M15 9.5h5v5h-5z"/></svg><span>Tournaments</span></button>
+  <button type="button" data-tab="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg><span>Stats</span></button>
+  <button type="button" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg><span>More</span></button>
+</nav>
 <div class="modal" id="newModal" hidden role="dialog" aria-modal="true" aria-labelledby="nmTitle">
   <div class="mbox">
     <h2 id="nmTitle">New dual meet</h2>
@@ -3285,13 +3334,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 71";
+  const APP_VERSION = "Update 72";
   const VIEW_KEY = "dualMeetScorer.view";
-  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "" };
+  const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#backupPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -3311,9 +3360,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else if (v === "import") renderImport();
     else if (v === "schedule") renderSchedule();
     else if (v === "scout") renderScout();
+    else if (v === "more") renderMore();
     else if (v === "rosters") { $("rosterPanel").hidden = false; $("oppPanel").hidden = false; renderRoster(); renderOpps(); }
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
+    const tab = { home: "home", saved: "saved", dual: "saved", tours: "tours", stats: "stats", profile: "stats" }[v] || "more";
+    document.querySelectorAll("#tabbar [data-tab]").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === tab ? "page" : "false"));
     window.scrollTo(0, 0);
   }
   function showTour(on) { setView(on ? "tours" : "home"); }
@@ -3504,46 +3556,59 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     return `<div class="hmore"><section class="hpanel"><div class="hp-h"><h3>Recent results</h3><button type="button" class="linkb" data-go="saved">All duals</button></div>${recent || `<p class="hint">Results show here once you save a meet or add a tournament.</p>`}</section>` +
       `<section class="hpanel"><div class="hp-h"><h3>Up next</h3><button type="button" class="linkb" data-go="schedule">${sched.length ? "Full schedule" : "Add schedule"}</button></div>${up.length ? up.map(([e, i]) => schedRow(e, i)).join("") : `<p class="hint">${sched.length ? "Nothing left on the schedule." : "Paste your season schedule to see what's next here."}</p>`}</section></div>`;
   }
+  // Home: what's live, what's next, how the last one went, the season in a line, then what's coming and what just happened.
   function renderHome() {
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
     const started = !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim()));
     const us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
-    const S = seasonStats(), lastT = tours.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
-    // Eight equal tiles: an icon, a name and one line of what's in it.
-    const I = {
-      dual: '<path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="M8.5 12h7M8.5 16h5"/>',
-      new: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
-      tours: '<path d="M4 5h5v5H4zM4 14h5v5H4z"/><path d="M9 7.5h3v9H9M12 12h3"/><path d="M15 9.5h5v5h-5z"/>',
-      import: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17v2.5h14V17"/>',
-      stats: '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
-      rosters: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.3"/><path d="M15.5 14.2a4.5 4.5 0 0 1 5 4.8"/>',
-      saved: '<path d="M4 6.5h16v3H4z"/><path d="M5.5 9.5V19h13V9.5M10 13h4"/>',
-      settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>'
-    };
-    const tile = (go, icon, title, sub, cls = "") => `<button type="button" class="htile t-${icon} ${cls}" data-go="${go}"><span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24">${I[icon]}</svg></span><b>${title}</b><small>${esc(sub)}</small></button>`;
     const msg = homeMsg; homeMsg = "";
-    const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), DR = dualRecord({ season: cs, kind: "all" }), tCount = tours.filter((t) => seasonOf(t.date || t.savedAt) === cs).length;
-    $("home").innerHTML = (msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "") +
-      `<section class="hhero"><div class="hh-top"><span class="hh-app">${esc(cs)} season</span></div>` +
-      `<div class="hh-team">${esc(myTeam())}<span>Wrestling</span></div>` +
-      (started ? `<button type="button" class="hh-live" data-go="dual"><span class="hh-dot"></span><span>Live · ${esc(teamOf(s))} ${us} – ${them} ${esc(teamOf(o))}</span><b>Resume ›</b></button>` :
-        (() => { const n = sched.find((e) => !e.x && (e.e || e.d) >= today()); return n ? `<button type="button" class="hh-next" data-sch="${sched.indexOf(n)}"><span>Up next</span><b>${esc(n.n)}</b><small>${sDate(n.d, { weekday: "short", month: "short", day: "numeric" })}${n.tm && n.tm !== "TBD" ? " · " + esc(n.tm) : ""}${n.ha ? " · " + (n.ha === "H" ? "Home" : n.ha === "A" ? "Away" : "Neutral") : ""}</small></button>` : ""; })() +
-        `<div class="hh-stats"><div><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "–"}</b><span>Duals</span></div><div><b>${tCount}</b><span>Tournaments</span></div><div><b>${SS.rows.length}</b><span>Wrestlers</span></div></div>`) +
-      `</section>` +
-      `<div class="hgrid">` +
-      tile("saved", "dual", "Duals", started ? `Live · ${teamOf(s)} ${us}–${them}` : `${saved.length} meet${saved.length === 1 ? "" : "s"} · start a new one`, started ? "hlive" : "") +
-      tile("tours", "tours", "Tournaments", lastT ? `${tours.length} · ${lastT.name || "latest"}` : "Matches and team score") +
-      tile("schedule", "new", "Schedule", (() => { const n = sched.find((e) => !e.x && (e.e || e.d) >= today()); return n ? `Next: ${n.n}` : sched.length ? "Season complete" : "Add your season"; })()) +
-      tile("stats", "stats", "Season stats", S.rows.length ? `${S.rows.length} wrestlers` : "Records and profiles") +
-      tile("rosters", "rosters", "Rosters", `${roster.length} ${myTeam()} · ${opps.length} opp.`) +
-      tile("import", "import", "Import results", "Tournaments and duals") +
-      `</div>` +
-      (started ? `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>` : "") +
-      homeMore(cs) +
-      `<p class="hfoot">Version ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+    const cs = curSeason(), SS = seasonStats({ season: cs, kind: "all" }), DR = dualRecord({ season: cs, kind: "all" });
+    const mW = SS.rows.reduce((a, p) => a + p.W, 0), mL = SS.rows.reduce((a, p) => a + p.L, 0), tCount = tours.filter((t) => seasonOf(t.date || t.savedAt) === cs).length;
+    const tdy = today(), upAll = sched.map((e, i) => [e, i]).filter(([e]) => !e.x && (e.e || e.d) >= tdy);
+    const ha = (x) => x === "H" ? "Home" : x === "A" ? "Away" : x === "N" ? "Neutral" : "";
+    const days = (d) => Math.round((Date.parse(d + "T12:00:00") - Date.parse(tdy + "T12:00:00")) / 864e5);
+    const when = (d) => { const n = days(d); return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : n < 7 ? `In ${n} days` : sDate(d, { month: "short", day: "numeric" }); };
+    let html = msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "";
+    html += `<div class="sb-top"><span>${esc(myTeam())} wrestling</span><span>${esc(cs)}</span></div>`;
+    if (started) {
+      html += `<button type="button" class="sbp sb-live" data-go="dual"><span class="sb-k"><i class="hh-dot"></i>Live · ${T.n} of 14 bouts${T.final ? " · Final" : ""}</span>` +
+        `<span class="sb-score"><span class="sb-tm">${esc(teamOf(s))}</span><b>${us}</b><i>–</i><b>${them}</b><span class="sb-tm">${esc(teamOf(o))}</span></span><span class="sb-go">Resume scoring ›</span></button>`;
+    }
+    const oppNow = started ? teamOf(o).toLowerCase().trim() : "";
+    if (oppNow && upAll.length && upAll[0][0].k === "dual" && days(upAll[0][0].d) <= 0 && upAll[0][0].n.toLowerCase().includes(oppNow)) upAll.shift();
+    if (upAll.length) {
+      const [n, ni] = upAll[0], dual = n.k === "dual", live = days(n.d) <= 0;
+      html += `<section class="sbp sb-next"><div class="sb-k"><span>Next up</span><span class="sb-when${live ? " now" : ""}">${when(n.d)}</span></div>` +
+        `<div class="sb-name">${esc(n.n)}</div><div class="sb-meta">${[sDate(n.d, { weekday: "long", month: "short", day: "numeric" }) + (n.e ? "–" + sDate(n.e, { day: "numeric" }) : ""), n.tm && n.tm !== "TBD" ? n.tm : "", ha(n.ha), dual ? "Dual" : "Tournament"].filter(Boolean).map(esc).join(" · ")}</div>` +
+        `<div class="sb-act">${dual ? `<button type="button" class="sbb pri" data-sch="${ni}">Scout</button><button type="button" class="sbb" data-start="${ni}">Start dual</button>` : `<button type="button" class="sbb" data-go="schedule">Schedule</button><button type="button" class="sbb" data-go="tours">Tournaments</button>`}</div></section>`;
+    } else if (!sched.length) {
+      html += `<button type="button" class="sbp sb-empty" data-go="schedule"><span class="sb-k">Next up</span><span class="sb-name">Add your schedule</span><span class="sb-meta">Paste the season schedule to see what's next here.</span></button>`;
+    }
+    // Last result and the season line.
+    const items = [];
+    saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s2 = ourSide(m), o2 = s2 === "h" ? "a" : "h"; let a1 = 0, b1 = 0, n = 0;
+      m.bouts.forEach((b) => { if (done(b)) n++; if (b.w === s2) a1 += pts(b); else if (b.w === o2) b1 += pts(b); }); if (!n) return; a1 -= m.ded[s2]; b1 -= m.ded[o2];
+      items.push({ when: meetWhen(r), mid: r.id, opp: (o2 === "h" ? m.home : m.away).trim() || "opponent", r: a1 > b1 ? "W" : a1 < b1 ? "L" : "T", us: a1, th: b1 }); });
+    tours.forEach((t) => { const p = tourPts(t), pl = t.wrestlers.filter((w) => w.place).length, ch = t.wrestlers.filter((w) => w.place === 1).length;
+      items.push({ when: Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0, tid: t.id, name: t.name || "Tournament", pts: fpts(p.tot), pl, ch }); });
+    items.sort((a, b) => b.when - a.when);
+    const L = items[0];
+    const lastHTML = !L ? `<div class="sb-k">Last result</div><div class="sb-none">Nothing yet</div>` : L.mid
+      ? `<div class="sb-k">Last result</div><div class="sb-big ${L.r === "W" ? "w" : L.r === "L" ? "l" : ""}">${L.r} ${L.us}–${L.th}</div><div class="sb-sub">vs ${esc(L.opp)}</div><div class="sb-sub dim">${sDate(new Date(L.when).toISOString().slice(0, 10), { month: "short", day: "numeric" })}</div>`
+      : `<div class="sb-k">Last result</div><div class="sb-big">${L.pts}<small> pts</small></div><div class="sb-sub">${esc(L.name)}</div><div class="sb-sub dim">${L.pl ? `${L.pl} placer${L.pl === 1 ? "" : "s"}${L.ch ? ` · ${L.ch} champ${L.ch === 1 ? "" : "s"}` : ""}` : "No placers"}</div>`;
+    html += `<div class="sb-row"><button type="button" class="sbp sb-last"${L ? (L.mid ? ` data-mid="${esc(L.mid)}"` : ` data-go="tours" data-tid="${esc(L.tid)}"`) : ` data-go="saved"`}>${lastHTML}</button>` +
+      `<button type="button" class="sbp sb-season" data-go="stats"><div class="sb-k">Season</div><div class="sb-line"><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "–"}</b><span>Duals</span></div><div class="sb-line"><b>${mW}–${mL}</b><span>Matches</span></div><div class="sb-line"><b>${tCount}</b><span>Tournaments</span></div></button></div>`;
+    // Coming up after the next one, and the latest results.
+    const more = upAll.slice(1, 4);
+    if (more.length) html += `<section class="hl2"><div class="hl2-h"><h3>Coming up</h3><button type="button" class="linkb" data-go="schedule">Schedule</button></div>${more.map(([e, i]) => `<button type="button" class="hl2-r" data-sch="${i}"><span class="hl2-d">${sDate(e.d, { weekday: "short" })}<b>${sDate(e.d, { month: "short", day: "numeric" })}</b></span><span class="hl2-n">${esc(e.n)}<small>${[e.tm && e.tm !== "TBD" ? e.tm : "", ha(e.ha), e.k === "dual" ? "Dual" : "Tournament"].filter(Boolean).map(esc).join(" · ")}</small></span><span class="hl2-x">›</span></button>`).join("")}</section>`;
+    const rec = items.slice(1, 5);
+    if (rec.length) html += `<section class="hl2"><div class="hl2-h"><h3>Recent</h3><button type="button" class="linkb" data-go="saved">All duals</button></div>${rec.map((x) => `<button type="button" class="hl2-r"${x.mid ? ` data-mid="${esc(x.mid)}"` : ` data-go="tours" data-tid="${esc(x.tid)}"`}><span class="hl2-d">${sDate(new Date(x.when).toISOString().slice(0, 10), { weekday: "short" })}<b>${sDate(new Date(x.when).toISOString().slice(0, 10), { month: "short", day: "numeric" })}</b></span><span class="hl2-n">${x.mid ? `vs ${esc(x.opp)}` : esc(x.name)}<small>${x.mid ? "Dual" : `Tournament${x.pl ? ` · ${x.pl} placer${x.pl === 1 ? "" : "s"}` : ""}`}</small></span><span class="hl2-s ${x.r === "W" ? "w" : x.r === "L" ? "l" : ""}">${x.mid ? `${x.r} ${x.us}–${x.th}` : `${x.pts} pts`}</span></button>`).join("")}</section>`;
+    if (started) html += `<button type="button" class="linkb hclose" data-go="close">Close this meet…</button>`;
+    $("home").innerHTML = html;
   }
   $("home").addEventListener("click", (e) => {
     const sc = e.target.closest("[data-sch]"); if (sc) { schedClick(Number(sc.dataset.sch)); return; }
+    const st = e.target.closest("[data-start]"); if (st) { const ev = sched[Number(st.dataset.start)]; if (ev) openNewModal({ opp: ev.n.replace(/\s+(community\s+)?high school$/i, ""), side: ev.ha === "A" ? "a" : "h" }); return; }
     const mr = e.target.closest("[data-mid]"); if (mr) { openSavedMeet(mr.dataset.mid); return; }
     const b = e.target.closest("[data-go]"); if (!b) return;
     const g = b.dataset.go;
@@ -3555,6 +3620,18 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
+  $("tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; if (b.dataset.tab === "saved" && document.body.dataset.view === "saved") return; setView(b.dataset.tab); });
+  function renderMore() {
+    const row = (go, t, sub) => `<button type="button" class="mrow" data-go="${go}"><span><b>${t}</b><small>${esc(sub)}</small></span><i>›</i></button>`;
+    const n = sched.find((e) => !e.x && (e.e || e.d) >= today());
+    $("moreView").innerHTML = `<div class="thead"><h2>More</h2></div><div class="mlist">` +
+      row("schedule", "Schedule", n ? `Next: ${n.n}` : sched.length ? `${sched.length} events` : "Add your season") +
+      row("rosters", "Rosters", `${roster.length} ${myTeam()} · ${opps.length} opponents`) +
+      row("import", "Import results", "Tournaments and duals from USA Bracketing or Flo") +
+      row("settings", "Settings", $("ghBtn").hidden ? `Team: ${myTeam()}` : `Team, backup, GitHub ${ghOn() ? (ghLastSync ? "synced " + new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "connected") : "not set up"}`) +
+      `</div><p class="hfoot">MatSide · ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+  }
+  $("moreView").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "reload") $("reloadBtn").click(); else if (b.dataset.go === "import") { tImp.target = ""; setView("import"); } else setView(b.dataset.go); });
   $("setBtn").addEventListener("click", () => setView("settings"));
   function paintTeam() { document.querySelectorAll(".myteam").forEach((el) => { el.textContent = myTeam(); }); }
   function saveTeam() {
