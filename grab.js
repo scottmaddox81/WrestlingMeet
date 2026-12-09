@@ -1,5 +1,5 @@
 (async()=>{
-const V=9,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=10,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -73,8 +73,12 @@ const docs=await pool(list,async x=>x.u===location.href||(cur&&x.u===cur.value)?
 const ws=list.map((x,i)=>docs[i]?parse(docs[i],x.label):null);
 const ev=document.querySelector("h1 a");
 const ALL=ws.filter(Boolean);let team="";try{team=localStorage.getItem("grabResultsTeam")||""}catch(e){}
-team=prompt("Grab results: get the move-by-move scoring for which team's matches? (as the bracket spells it; leave blank to skip)",team||"Westfield");team=C(team);try{localStorage.setItem("grabResultsTeam",team)}catch(e){}
-if(team){const T=team.toLowerCase(),todo=[];ALL.forEach(w=>w.bouts.forEach(b=>{if(b.bid&&b.t!=="FORF"&&(C(b.at).toLowerCase()===T||C(b.bt).toLowerCase()===T))todo.push(b)}));
+/* Scoring for a team, or for wrestlers by name (events like nationals list states, not clubs). */
+const findU=q=>{const ks=q.split(",").map(x=>C(x).toLowerCase()).filter(Boolean),out=[];ALL.forEach(w=>w.bouts.forEach(b=>{if(!b.bid||b.t==="FORF")return;const hit=ks.some(k=>[b.at,b.bt,b.a,b.b].some(v=>C(v).toLowerCase()===k));if(hit)out.push(b)}));return out};
+team=C(prompt("Grab results: also get the move-by-move scoring? Type your team as this bracket spells it, or wrestlers' full names separated by commas. Leave blank to skip.",team||"Westfield"));
+let todoU=team?findU(team):[];for(let n=0;team&&!todoU.length&&n<3;n++){team=C(prompt("No matches found for \""+team+"\". This event may list wrestlers by state or club, not school. Type a wrestler's full name (or several, separated by commas), or leave blank to skip.",""));if(team)todoU=findU(team)}
+try{if(team)localStorage.setItem("grabResultsTeam",team)}catch(e){}
+if(team){const todo=todoU;
 const tok=(document.querySelector("meta[name=csrf-token]")||{}).content||"";
 const post=id=>window.jQuery&&jQuery.post?new Promise((ok,no)=>jQuery.post("/api/dashboard/score_summary",{bout_id:id}).done(ok).fail(no)):fetch("/api/dashboard/score_summary",{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded","X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest"},body:"bout_id="+encodeURIComponent(id)}).then(r=>r.json());
 let got=0;await pool(todo,async b=>{const j=await post(b.bid);if(!j||j.status!=="success"||!Array.isArray(j.scores)||!j.bout)return;
