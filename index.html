@@ -772,6 +772,33 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 #scoutView .scout-h { background: var(--surface); border-color: transparent; }
 .dcur { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
 .dcur span { color: var(--green); }
+/* ---- Home columns: one column on phones (live, next, season, recent, coming), two on wide screens ---- */
+.q-colL, .q-colR { display: contents; }
+.q-live { order: 1; } .q-next { order: 2; } .q-season { order: 3; } .q-rec { order: 4; } .q-com { order: 5; } #home .hmsg, .q-head { order: 0; }
+.q-sh, .q-season .q-wide, .q-new { display: none; }
+.sidenav { display: none; }
+@media (min-width: 1000px) {
+  .tabbar { display: none; }
+  body { padding-bottom: 0; padding-left: 232px; }
+  .sidenav { display: flex; flex-direction: column; gap: 2px; position: fixed; left: 0; top: 0; bottom: 0; width: 232px; box-sizing: border-box; padding: 26px 16px 20px; background: #f9faf8; border-right: 1px solid var(--line); z-index: 31; overflow-y: auto; }
+  .sn-brand { font-size: 20px; font-weight: 700; letter-spacing: -.01em; padding: 0 12px 20px; } .sn-brand b { color: var(--green); font-weight: 700; }
+  .sidenav button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: #3d4a42; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+  .sidenav button:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .sidenav button[aria-current="page"] { background: color-mix(in srgb, var(--green) 12%, var(--surface)); color: var(--green); }
+  .sidenav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sidenav hr { border: 0; height: 1px; background: var(--line); margin: 12px; width: auto; }
+  .sn-ver { margin-top: auto; padding: 20px 12px 0; font-size: 12px; color: var(--muted); }
+  .appbar .brand { visibility: hidden; }
+  #home { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 22px; align-items: start; max-width: 1120px; margin: 0 auto; padding: 36px 8px 48px; }
+  #home .hmsg, .q-head { grid-column: 1 / -1; }
+  .q-colL, .q-colR { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .q-head h1 { font-size: 38px; } .q-head .q-date { font-size: 14px; } .q-head > .q-cs { display: none; }
+  .q-head { align-items: flex-end; } .q-new { display: flex; gap: 10px; } .q-new .q-b { background: var(--surface); border: 1px solid var(--line); padding: 0 18px; height: 42px; font-size: 14px; }
+  .q-next { padding: 24px; gap: 18px; } .q-next .q-ev h2 { font-size: 40px; } .q-next .q-ev span { font-size: 16px; } .q-next .q-btns, .q-live .q-btns { display: flex; } .q-next .q-b, .q-live .q-b { padding: 0 28px; }
+  .q-season { grid-template-columns: 1fr 1fr; gap: 18px; padding: 22px; text-align: left; } .q-season span { align-items: flex-start; } .q-season span + span { border-left: 0; }
+  .q-season b { font-size: 28px; letter-spacing: -.02em; } .q-season .q-wide { display: flex; }
+  .q-sh { display: flex; grid-column: 1 / -1; justify-content: space-between; font-style: normal; font-size: 13px; font-weight: 600; } .q-sh span:last-child { color: var(--green); }
+}
 </style>
 
 <nav class="appbar" aria-label="App">
@@ -1026,6 +1053,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <button type="button" class="btn cmb" id="cmCancel">Cancel</button>
   </div>
 </div>
+<nav class="sidenav" id="sidenav" aria-label="Sections"><div class="sn-brand">Mat<b>Book</b></div><button type="button" data-side="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/></svg>Home</button><button type="button" data-side="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="1.5"/><path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/></svg>Duals</button><button type="button" data-side="tours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM4 14h5v5H4zM9 7.5h3v9H9M12 12h3M15 9.5h5v5h-5z"/></svg>Tournaments</button><button type="button" data-side="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Stats</button><hr><button type="button" data-side="schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Schedule</button><button type="button" data-side="rosters"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 7a3 3 0 0 1 0 6M17.5 19a5 5 0 0 0-2-4"/></svg>Rosters</button><button type="button" data-side="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>Import results</button><button type="button" data-side="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>Settings</button><span class="sn-ver" id="snVer"></span></nav>
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <button type="button" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/></svg><span>Home</span></button>
   <button type="button" data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="M8.5 12h7M8.5 16h5"/></svg><span>Duals</span></button>
@@ -3580,7 +3608,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 85";
+  const APP_VERSION = "Update 86";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -3611,6 +3639,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (v === "saved") { $("savedPanel").hidden = false; delArm = ""; renderSaved(); }
     else if (v === "settings") { renderSeasons(); $("ghPanel").hidden = $("ghBtn").hidden; if (!$("ghR").value.trim()) $("ghR").value = "WrestlingMeetData"; $("teamName").value = myTeam(); $("teamMsg").textContent = ""; }
     const tab = { home: "home", saved: "saved", dual: "saved", tours: "tours", stats: "stats", profile: "stats" }[v] || "more";
+    document.querySelectorAll("#sidenav [data-side]").forEach((x) => x.setAttribute("aria-current", x.dataset.side === ({ dual: "saved", profile: "stats", scout: "schedule" }[v] || v) ? "page" : "false"));
     document.querySelectorAll("#tabbar [data-tab]").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === tab ? "page" : "false"));
     window.scrollTo(0, 0);
   }
@@ -3847,9 +3876,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const evMeta = (e) => [kindName(e.k), e.tm && e.tm !== "TBD" ? e.tm : ""].filter(Boolean).join(" · ");
     const dstr = (d, o2) => sDate(d, o2);
     let html = msg ? `<p class="hmsg" role="status">${esc(msg)}</p>` : "";
-    html += `<header class="q-head"><div><span class="q-date">${esc(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }))}</span><h1>${esc(myTeam())}</h1></div><span class="q-date">${esc(cs)}</span></header>`;
+    html += `<header class="q-head"><div><span class="q-date">${esc(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }))}</span><h1>${esc(myTeam())}</h1></div><span class="q-date q-cs">${esc(cs)}</span><span class="q-new"><button type="button" class="q-b" data-go="new">+ New dual</button><button type="button" class="q-b" data-go="tours" data-tid="new">+ New tournament</button></span></header>`;
+    html += `<div class="q-colL">`;
     if (started) {
-      html += `<section class="q-card"><div class="q-kick"><span class="q-g"><i class="hh-dot"></i>Live · ${T.n} of 14 bouts${T.final ? " · Final" : ""}</span></div>` +
+      html += `<section class="q-card q-live"><div class="q-kick"><span class="q-g"><i class="hh-dot"></i>Live · ${T.n} of 14 bouts${T.final ? " · Final" : ""}</span></div>` +
         `<div class="q-score"><span>${esc(teamOf(s))}</span><b>${us}–${them}</b><span>${esc(teamOf(o))}</span></div>` +
         `<div class="q-btns"><button type="button" class="q-b pri" data-go="dual">${T.final ? "Open meet" : "Resume scoring"}</button><button type="button" class="q-b" data-go="close">Close meet…</button></div></section>`;
     }
@@ -3857,15 +3887,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (oppNow && upAll.length && upAll[0][0].k === "dual" && days(upAll[0][0].d) <= 0 && upAll[0][0].n.toLowerCase().includes(oppNow)) upAll.shift();
     if (upAll.length) {
       const [n, ni] = upAll[0], dual = n.k === "dual", dd = Math.max(0, days(n.d));
-      html += `<section class="q-card"><div class="q-kick"><span class="q-g">Next up · ${esc(dd === 0 ? "Today" : dd === 1 ? "Tomorrow" : dstr(n.d, { weekday: "long" }))}</span><span>${dd > 1 ? away(dd) : esc(dstr(n.d, { month: "short", day: "numeric" }))}</span></div>` +
+      html += `<section class="q-card q-next"><div class="q-kick"><span class="q-g">Next up · ${esc(dd === 0 ? "Today" : dd === 1 ? "Tomorrow" : dstr(n.d, { weekday: "long" }))}</span><span>${dd > 1 ? away(dd) : esc(dstr(n.d, { month: "short", day: "numeric" }))}</span></div>` +
         `<div class="q-ev"><h2>${esc(evName(n))}</h2><span>${esc(evMeta(n))}${n.e ? ` · through ${esc(dstr(n.e, { weekday: "short" }))}` : ""}</span></div>` +
         (n.k === "duals" ? (() => { const L = eventDuals(n); if (!L.length) return ""; const W = L.filter((x) => x.r === "W").length, Lo = L.filter((x) => x.r === "L").length;
           return `<div class="q-dl"><div class="q-dlh">${W}–${Lo} so far</div>${L.map((x) => `<button type="button" class="q-dr" data-mid="${esc(x.mid)}"><span>vs ${esc(x.opp)}</span><i class="q-r ${x.r === "W" ? "w" : x.r === "L" ? "l" : ""}">${x.r} ${x.us}–${x.th}</i></button>`).join("")}</div>`; })() : "") +
         `<div class="q-btns">${n.k === "duals" ? `<button type="button" class="q-b pri" data-start="${ni}">${eventDuals(n).length || started ? "Start next dual" : "Start a dual"}</button><button type="button" class="q-b" data-go="schedule">Schedule</button>` : dual ? `<button type="button" class="q-b pri" data-sch="${ni}">Scout</button><button type="button" class="q-b" data-start="${ni}">Start dual</button>` : `<button type="button" class="q-b pri" data-go="tours">Tournaments</button><button type="button" class="q-b" data-go="schedule">Schedule</button>`}</div></section>`;
     } else if (!sched.length) {
-      html += `<section class="q-card"><div class="q-kick"><span class="q-g">Next up</span></div><div class="q-ev"><h2>Add your schedule</h2><span>Paste the season schedule and the next event shows here.</span></div><div class="q-btns one"><button type="button" class="q-b pri" data-go="schedule">Add schedule</button></div></section>`;
+      html += `<section class="q-card q-next"><div class="q-kick"><span class="q-g">Next up</span></div><div class="q-ev"><h2>Add your schedule</h2><span>Paste the season schedule and the next event shows here.</span></div><div class="q-btns one"><button type="button" class="q-b pri" data-go="schedule">Add schedule</button></div></section>`;
     }
-    html += `<button type="button" class="q-season" data-go="stats"><span><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "0–0"}</b>Duals</span><span><b>${mW}–${mL}</b>Matches</span><span><b>${tCount}</b>Tournaments</span></button>`;
+    const seasonHTML = `<button type="button" class="q-season" data-go="stats"><i class="q-sh"><span>Season</span><span>Stats</span></i><span><b>${DR.W + DR.L + DR.T ? `${DR.W}–${DR.L}${DR.T ? "–" + DR.T : ""}` : "0–0"}</b>Duals</span><span><b>${mW}–${mL}</b>Matches</span><span><b>${tCount}</b>Tournaments</span><span class="q-wide"><b>${mW + mL ? Math.round(100 * mW / (mW + mL)) + "%" : "–"}</b>Win %</span></button>`;
     const items = [];
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s2 = ourSide(m), o2 = s2 === "h" ? "a" : "h"; let a1 = 0, b1 = 0, n = 0;
       m.bouts.forEach((b) => { if (done(b)) n++; if (b.w === s2) a1 += pts(b); else if (b.w === o2) b1 += pts(b); }); if (!n) return; a1 -= m.ded[s2]; b1 -= m.ded[o2];
@@ -3875,14 +3905,16 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     items.sort((a, b) => b.when - a.when);
     const row = (attr, title, sub, right) => `<button type="button" class="q-row"${attr}><span><b>${title}</b><small>${sub}</small></span>${right}</button>`;
     const rec = items.slice(0, 3);
-    if (rec.length) html += `<section class="q-sec"><div class="q-h"><h3>Recent</h3><button type="button" class="linkb" data-go="saved">All</button></div><div class="q-list">${rec.map((x) => {
+    if (rec.length) html += `<section class="q-sec q-rec"><div class="q-h"><h3>Recent</h3><button type="button" class="linkb" data-go="saved">All</button></div><div class="q-list">${rec.map((x) => {
       const dd = esc(dstr(isoLocal(x.when), { month: "short", day: "numeric" }));
       return x.mid ? row(` data-mid="${esc(x.mid)}"`, `${x.at ? "at" : "vs"} ${esc(x.opp)}`, `${dd} · Dual`, `<i class="q-r ${x.r === "W" ? "w" : x.r === "L" ? "l" : ""}">${x.r} ${x.us}–${x.th}</i>`)
         : row(` data-go="tours" data-tid="${esc(x.tid)}"`, esc(x.name), `${dd}${x.pl ? ` · ${x.pl} placer${x.pl === 1 ? "" : "s"}` : ""}`, `<i class="q-r">${x.pts}</i>`);
     }).join("")}</div></section>`;
+    html += `</div><div class="q-colR">` + seasonHTML;
     const more = upAll.slice(1, 4);
-    if (more.length) html += `<section class="q-sec"><div class="q-h"><h3>Coming up</h3><button type="button" class="linkb" data-go="schedule">Schedule</button></div><div class="q-list">${more.map(([e, i]) =>
+    if (more.length) html += `<section class="q-sec q-com"><div class="q-h"><h3>Coming up</h3><button type="button" class="linkb" data-go="schedule">Schedule</button></div><div class="q-list">${more.map(([e, i]) =>
       row(` data-sch="${i}"`, esc(evName(e)), esc(`${dstr(e.d, { weekday: "short", month: "short", day: "numeric" })} · ${evMeta(e)}`), `<i class="q-x">›</i>`)).join("")}</div></section>`;
+    html += `</div>`;
     $("home").innerHTML = html;
   }
   $("home").addEventListener("click", (e) => {
@@ -3894,11 +3926,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (g === "new") openNewModal();
     else if (g === "close") closeMeet();
     else if (g === "reload") $("reloadBtn").click();
+    else if (g === "tours" && b.dataset.tid === "new") { tcur = null; tSty = "folk"; setView("tours"); renderTour(); const nb = $("tour").querySelector('[data-ta="new"]'); if (nb) nb.click(); }
     else if (g === "tours" && b.dataset.tid) { tcur = tours.find((t) => t.id === b.dataset.tid) || null; setView("tours"); renderTour(); }
     else if (g === "import") { tImp.target = ""; setView("import"); }
     else setView(g);
   });
   $("homeBtn").addEventListener("click", () => setView("home"));
+  $("snVer").textContent = APP_VERSION;
+  $("sidenav").addEventListener("click", (e) => { const b = e.target.closest("[data-side]"); if (!b) return; const v = b.dataset.side; if (v === "import") tImp.target = ""; if (v === "saved" && document.body.dataset.view === "saved") return; setView(v); });
   $("tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; if (b.dataset.tab === "saved" && document.body.dataset.view === "saved") return; setView(b.dataset.tab); });
   function renderMore() {
     const row = (go, t, sub) => `<button type="button" class="mrow" data-go="${go}"><span><b>${t}</b><small>${esc(sub)}</small></span><i>›</i></button>`;
