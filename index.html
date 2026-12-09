@@ -3262,7 +3262,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function impLogFree(x, sd) {
     // Folkstyle scoring (3-point takedowns, near fall, escapes) at a club event: keep it as folkstyle moves.
     if (x.some((e) => Array.isArray(e) && (/near ?fall|escape|choice/i.test(String(e[3] || "") + " " + String(e[0] || "")) || (/take ?down/i.test(String(e[3] || "")) && Number(e[4]) === 3)))) return impLog(x, sd, false);
-    const log = [], want = { h: 0, a: 0 }; let per = 1;
+    const log = [], want = { h: 0, a: 0 }; let per = 1, last = null;
     for (const e of x) {
       if (!Array.isArray(e)) continue;
       const [pn, , side, name, pts] = e, P = String(pn || ""), nm = String(name || ""), n = Number(pts) || 0; let m;
@@ -3278,9 +3278,11 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       else if (/reversal/i.test(nm)) k = n === 1 ? "FR" : "";
       else if (/passiv|activity|shot clock/i.test(nm)) k = n === 1 ? "FP" : "";
       else if (/throw|amplitude|lift|feet to back/i.test(nm)) k = n === 5 ? "F5" : n === 4 ? "F4" : "";
-      if (!k) k = { 1: "FO", 2: "FX", 4: "F4", 5: "F5" }[n] || "";
+      // Bare points ("+2 Points"): a 2 is a takedown unless the same wrestler just scored (then it's a turn/exposure);
+      // a 4 is a big takedown, a 5 a throw, a 1 a step out.
+      if (!k) { const t0 = Number(e[1]), same = last && last.s === s && last.per === per && (isNaN(t0) || isNaN(last.t) || Math.abs(last.t - t0) <= 12); k = n === 2 ? (same ? "FX" : "FT") : { 1: "FO", 4: "FT4", 5: "F5" }[n] || ""; }
       if (!k) return [];
-      log.push(s + k);
+      log.push(s + k); last = { s, per, t: Number(e[1]) };
     }
     const t = tally(log);
     return t.h === want.h && t.a === want.a ? log.slice(0, 300) : [];
@@ -3618,7 +3620,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 87";
+  const APP_VERSION = "Update 88";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
