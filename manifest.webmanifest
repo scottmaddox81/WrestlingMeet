@@ -1,6 +1,6 @@
 {
-  "name": "MatSide",
-  "short_name": "MatSide",
+  "name": "MatBook",
+  "short_name": "MatBook",
   "description": "Wrestling scoring, tournaments, scouting and season stats.",
   "start_url": "./",
   "scope": "./",

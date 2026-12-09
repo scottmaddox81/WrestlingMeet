@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>MatSide</title><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef0ed"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MatSide"><meta name="theme-color" content="#eef0ed"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>MatBook</title><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef0ed"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MatBook"><meta name="theme-color" content="#eef0ed"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"></head><body>
 <style>
 /* Layout: dark scoreboard band on top, then the bout sheet in weight order, one row per weight class. */
 :root {
@@ -760,7 +760,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 <nav class="appbar" aria-label="App">
   <div class="wrap appbar-in">
     <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
-    <span class="brand"><span class="bl">Mat</span><b>Side</b></span>
+    <span class="brand"><span class="bl">Mat</span><b>Book</b></span>
     <button class="abtn setb" type="button" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></svg><span>Settings</span></button>
     <button class="abtn" type="button" id="liveBtn">Live score</button>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
@@ -3399,7 +3399,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 77";
+  const APP_VERSION = "Update 78";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -3576,9 +3576,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     scout.text = `${myTeam()} vs ${title} scouting${e ? " (" + e.d + ")" : ""}\nProjected ${us}-${them}, ${toss} toss-ups\n` + W.map((w) => { const r = el.querySelector(`.sr:not(.hd):nth-of-type(${W.indexOf(w) + 2})`); return r ? `${w}: ${r.querySelector(".su b, .su select") ? (r.querySelector(".su select") ? r.querySelector(".su select").value : r.querySelector(".su b").textContent) : ""} vs ${r.querySelector(".st b").textContent} - ${r.querySelector(".pj").textContent.replace(/(\d+%)/, " $1")}` : ""; }).join("\n");
   }
   // ---- Backup: everything in one file; restore merges it in (newer copies win). ----
-  function backupData() { return { app: "MatSide", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched }; }
+  function backupData() { return { app: "MatBook", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched }; }
   async function backupSave() {
-    const name = `MatSide backup ${today()}.json`, text = JSON.stringify(backupData()), b = $("bkSave");
+    const name = `MatBook backup ${today()}.json`, text = JSON.stringify(backupData()), b = $("bkSave");
     let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) {}
     if (dl) { try { await dl.save({ filename: name, data: text }); $("bkMsg").textContent = "Backup saved."; } catch (e) {} return; }
     const file = new File([text], name, { type: "application/json" });
@@ -3587,8 +3587,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("bkMsg").textContent = `Downloaded ${name}.`; b.blur();
   }
   function backupLoad(text) {
-    let D; try { D = JSON.parse(text); } catch (e) { $("bkMsg").textContent = "That isn't a MatSide backup file."; return; }
-    if (!D || D.app !== "MatSide") { $("bkMsg").textContent = "That isn't a MatSide backup file."; return; }
+    let D; try { D = JSON.parse(text); } catch (e) { $("bkMsg").textContent = "That isn't a MatBook backup file."; return; }
+    if (!D || D.app !== "MatBook" && D.app !== "MatBook") { $("bkMsg").textContent = "That isn't a MatBook backup file."; return; }
     const by = (arr, k) => new Map((arr || []).map((x) => [x[k], x]));
     let nm = 0, nt = 0, no = 0;
     const sm = by(saved, "id"); (D.saved || []).forEach((r) => { if (!r || typeof r.id !== "string" || !normalize(r.meet)) return; const o = sm.get(r.id); if (!o || (Number(r.savedAt) || 0) > (Number(o.savedAt) || 0)) { sm.set(r.id, r); nm++; } });
@@ -3696,7 +3696,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       row("rosters", "Rosters", `${roster.length} ${myTeam()} · ${opps.length} opponents`) +
       row("import", "Import results", "Tournaments and duals from USA Bracketing or Flo") +
       row("settings", "Settings", $("ghBtn").hidden ? `Team: ${myTeam()}` : `Team, backup, GitHub ${ghOn() ? (ghLastSync ? "synced " + new Date(ghLastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "connected") : "not set up"}`) +
-      `</div><p class="hfoot">MatSide · ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
+      `</div><p class="hfoot">MatBook · ${APP_VERSION}${$("reloadBtn").hidden ? "" : ` · <button type="button" class="linkb" data-go="reload">Reload app</button>`}</p>`;
   }
   $("moreView").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "reload") $("reloadBtn").click(); else if (b.dataset.go === "import") { tImp.target = ""; setView("import"); } else setView(b.dataset.go); });
   $("setBtn").addEventListener("click", () => setView("settings"));
