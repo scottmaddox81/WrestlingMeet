@@ -3260,6 +3260,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // USA Bracketing's score summary → the scorer's match log, our wrestler as "h". Kept only if it adds up to the site's own totals.
   // Freestyle scoring from the site: each entry becomes the freestyle move worth those points (cautions go against the other wrestler).
   function impLogFree(x, sd) {
+    // Folkstyle scoring (3-point takedowns, near fall, escapes) at a club event: keep it as folkstyle moves.
+    if (x.some((e) => Array.isArray(e) && (/near ?fall|escape|choice/i.test(String(e[3] || "") + " " + String(e[0] || "")) || (/take ?down/i.test(String(e[3] || "")) && Number(e[4]) === 3)))) return impLog(x, sd, false);
     const log = [], want = { h: 0, a: 0 }; let per = 1;
     for (const e of x) {
       if (!Array.isArray(e)) continue;
@@ -3478,8 +3480,16 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         nt.wrestlers.forEach((w) => {
           const ow = old.wrestlers.find((x) => lc(x.n) === lc(w.n));
           if (!ow) { old.wrestlers.push(w); return; }
-          w.m.forEach((m) => { const om = ow.m.find((x) => lc(x.opp) && lc(x.opp) === lc(m.opp) && x.log.length); if (om) { m.log = om.log; m.tm = om.tm; } });
-          ow.w = w.w || ow.w; ow.place = w.place; ow.m = w.m;
+          // Matches merge by opponent: a match in this grab replaces the same one already saved (keeping a score recorded by hand),
+          // and matches only in the saved tournament stay. Events split over several brackets (pools, then a championship bracket)
+          // can be grabbed one bracket at a time into the same tournament.
+          w.m.forEach((m) => {
+            const i = ow.m.findIndex((x) => lc(x.opp) && lc(x.opp) === lc(m.opp));
+            if (i < 0) { const e = ow.m.findIndex((x) => !resOf(x) && !lc(x.opp)); if (e >= 0) ow.m.splice(e, 1, m); else ow.m.push(m); return; }
+            const om = ow.m[i]; if (!m.log.length && om.log.length) { m.log = om.log; m.tm = om.tm; }
+            ow.m[i] = m;
+          });
+          ow.w = w.w || ow.w; if (w.place) ow.place = w.place;
         });
         // Wrestlers with no results yet (an empty starter row, roster names who didn't enter) drop off.
         old.wrestlers = old.wrestlers.filter((w) => w.m.some((m) => resOf(m)));
@@ -3608,7 +3618,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 86";
+  const APP_VERSION = "Update 87";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
