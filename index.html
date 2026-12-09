@@ -3018,7 +3018,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return o;
   }
   let tours = [], tcur = null, tDelArm = "", tourGhT = null;
-  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1, target: "" };
+  const tImp = { open: false, text: "", D: null, team: "", msg: "", us: -1, target: "", sty: "" };
+  // Freestyle or folkstyle for an imported tournament: your pick, else the tournament being updated, else the event's name, else the Tournaments tab you're on.
+  function impStyle(D) {
+    if (tImp.sty) return tImp.sty;
+    const tg = tImp.target && tours.find((t) => t.id === tImp.target); if (tg) return tg.style || "folk";
+    if (/freestyle|greco|\bFS\b|\bUWW\b/i.test(`${D && D.event || ""} ${D && D.division || ""}`)) return "free";
+    return tSty === "free" ? "free" : "folk";
+  }
   // Tournament page filters (name, weight, placers) and which wrestlers' matches are open.
   const tFilt = { q: "", w: 0, pl: false }, tExp = new Set();
   try { const r = JSON.parse(localStorage.getItem(T_KEY) || "[]"); if (Array.isArray(r)) tours = r.map(normTour).filter(Boolean); } catch (e) {}
@@ -3223,8 +3230,34 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return hit ? hit.t : impMineCount(D) ? MINE : "";
   }
   // USA Bracketing's score summary → the scorer's match log, our wrestler as "h". Kept only if it adds up to the site's own totals.
-  function impLog(x, sd) {
+  // Freestyle scoring from the site: each entry becomes the freestyle move worth those points (cautions go against the other wrestler).
+  function impLogFree(x, sd) {
+    const log = [], want = { h: 0, a: 0 }; let per = 1;
+    for (const e of x) {
+      if (!Array.isArray(e)) continue;
+      const [pn, , side, name, pts] = e, P = String(pn || ""), nm = String(name || ""), n = Number(pts) || 0; let m;
+      if (m = P.match(/period\s*(\d)/i)) { const g = Math.min(2, Number(m[1])); while (per < g) { per++; log.push("|" + per); } }
+      if (!side || n <= 0) continue;
+      const s = side === sd ? "h" : "a", o = s === "h" ? "a" : "h";
+      want[s] += n;
+      if (/caution|penalty|illegal|fleeing|false start/i.test(nm) && (n === 1 || n === 2)) { log.push(o + "K" + n); continue; }
+      let k = "";
+      if (/take ?down/i.test(nm)) k = n === 4 ? "FT4" : n === 2 ? "FT" : "";
+      else if (/exposure|turn|gut|lace|roll|danger/i.test(nm)) k = n === 2 ? "FX" : "";
+      else if (/step ?out|out of bounds|push ?out|\bout\b/i.test(nm)) k = n === 1 ? "FO" : "";
+      else if (/reversal/i.test(nm)) k = n === 1 ? "FR" : "";
+      else if (/passiv|activity|shot clock/i.test(nm)) k = n === 1 ? "FP" : "";
+      else if (/throw|amplitude|lift|feet to back/i.test(nm)) k = n === 5 ? "F5" : n === 4 ? "F4" : "";
+      if (!k) k = { 1: "FO", 2: "FX", 4: "F4", 5: "F5" }[n] || "";
+      if (!k) return [];
+      log.push(s + k);
+    }
+    const t = tally(log);
+    return t.h === want.h && t.a === want.a ? log.slice(0, 300) : [];
+  }
+  function impLog(x, sd, free) {
     if (!Array.isArray(x) || !x.length) return [];
+    if (free) return impLogFree(x, sd);
     const log = [], want = { h: 0, a: 0 }, cnt = { h: { S: 0, C: 0, P: 0 }, a: { S: 0, C: 0, P: 0 } }; let per = 1;
     const nextPts = (k, n) => k === "S" ? (n === 0 ? 0 : n <= 2 ? 1 : n === 3 ? 2 : -1) : k === "C" ? (n < 2 ? 0 : 1) : (n <= 1 ? 1 : n === 2 ? 2 : -1);
     const call = (off, k) => { cnt[off][k]++; log.push(off + k); };
@@ -3282,6 +3315,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   // One tournament for the chosen team: each wrestler's matches in bout order, with places from the placement bouts.
   function impBuild(D, team) {
+    const free = impStyle(D) === "free";
     const T = lc(team), mine = team === MINE ? knownMine() : null, places = D.places > 6 ? 8 : D.places > 4 ? 6 : D.places > 0 ? 4 : 6;
     const byKey = new Map();
     D.weights.forEach((wt) => {
@@ -3293,15 +3327,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
           const o = sd === "a" ? "b" : "a", key = lc(n) + "|" + wt.w;
           if (!byKey.has(key)) byKey.set(key, { id: uid(), n, w: wn, place: 0, m: [] });
           const w = byKey.get(key), won = b.win === sd;
-          const t2 = TTYPES[b.t] ? b.t : "";
-          if (w.m.length < 12) w.m.push({ id: uid(), br: BR[b.br] ? b.br : "champ", opp: String(b[o] || "").slice(0, 80), ot: String(b[o + "t"] || "").slice(0, 80), res: won ? "W" : "L", t: t2, d: String(b.d || "").slice(0, 80), log: impLog(b.x, sd), tm: blankTm() });
+          let t2 = TTYPES[b.t] ? b.t : "";
+          // Freestyle has no majors: a win is a fall, tech (10+), decision, forfeit, default or DQ.
+          if (free && (!t2 || t2 === "MD" || t2 === "DEC")) { const sc = String(b.d || "").match(/(\d+)\s*-\s*(\d+)/); if (sc) t2 = Math.abs(Number(sc[1]) - Number(sc[2])) >= 10 ? "TF" : "DEC"; else if (t2 === "MD") t2 = "DEC"; }
+          if (w.m.length < 12) w.m.push({ id: uid(), br: BR[b.br] ? b.br : "champ", opp: String(b[o] || "").slice(0, 80), ot: String(b[o + "t"] || "").slice(0, 80), res: won ? "W" : "L", t: t2, d: String(b.d || "").slice(0, 80), log: impLog(b.x, sd, free), tm: blankTm() });
           const pl = Number(b.pl) || 0;
           if (pl) { const p = won ? pl : pl + 1; if (p <= places && (!w.place || p < w.place)) w.place = p; }
         });
       });
     });
     const wrestlers = [...byKey.values()].sort((a, b) => (a.w || 999) - (b.w || 999) || a.n.localeCompare(b.n));
-    return normTour({ id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team: mine ? myTeam() : team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
+    return normTour({ style: free ? "free" : "folk", id: uid(), name: String(D.event || "Tournament").slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(D.date || "") ? D.date : today(), team: mine ? myTeam() : team, division: /girl|women/i.test(D.division || "") ? "girls" : "boys", places, src: D.source || "", wrestlers });
   }
   // ---- Dual meet grabbed from USA Bracketing: becomes a saved meet, our team as home. ----
   function dualUs(D) {
@@ -3350,10 +3386,11 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (D) {
       const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && impOld(t);
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
+        `<label class="flabel">Style</label><div class="seg" role="group" aria-label="Style">${[["folk", "High school (folkstyle)"], ["free", "Freestyle"]].map(([k, l]) => `<button type="button" class="chip" data-ta="tiSty" data-v="${k}" aria-pressed="${impStyle(D) === k}">${l}</button>`).join("")}</div>` +
         `<label class="flabel" for="tiTeam">Team</label><select class="txt" id="tiTeam"><option value="">Pick a team</option>${(() => { const n = impMineCount(D); return n ? `<option value="${MINE}"${tImp.team === MINE ? " selected" : ""}>${esc(myTeam())} wrestlers, found by name (${n})</option>` : ""; })()}${ts.map((x) => `<option value="${esc(x.t)}"${x.t === tImp.team ? " selected" : ""}>${esc(x.t)} (${x.n})</option>`).join("")}</select>` +
         (t ? (t.wrestlers.length
-          ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""} · ${fpts(q.tot)} pts</span></div>`; }).join("")}</div>` +
-            `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>` +
+          ? `<div class="tiList">${t.wrestlers.map((w) => { const q = wrPts(w, t.places); return `<div><b>${w.w || "?"}</b> ${esc(w.n)} <span>${q.W}–${q.L}${w.place ? " · " + ord(w.place) : ""}${isFreeT(t) ? "" : ` · ${fpts(q.tot)} pts`}</span></div>`; }).join("")}</div>` +
+            (isFreeT(t) ? "" : `<p class="tiTot"><b>${esc(t.team)} ${fpts(p.tot)} pts</b> <span>(est.: advancement ${fpts(p.adv)}, bonus ${fpts(p.bonus)}, placement ${fpts(p.pl)}; ${t.places} places)</span></p>`) +
             `<div class="trow">${old ? `<button type="button" class="btn" data-ta="tiUpd" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Update ${esc(old.name || "tournament")}</button><button type="button" class="btn" data-ta="tiNew">Save as a new tournament</button>` : `<button type="button" class="btn" data-ta="tiNew" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save tournament</button>`}</div>`
           : `<p class="hint">No ${esc(tImp.team === MINE ? myTeam() : tImp.team)} wrestlers found.</p>`) : `<p class="hint">${ts.length ? `Pick ${esc(myTeam())}'s name as the site spells it. If the event lists states or clubs instead of schools, save your roster on the Rosters page so your wrestlers can be found by name.` : "No teams found in this grab."}</p>`) +
         (tImp.team === MINE ? `<p class="hint">Matched to names on your roster, duals and tournaments. A wrestler whose name is spelled differently here won't be found.</p>` : "");
@@ -3376,11 +3413,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     tImp.text = text.length > 400000 ? "" : text; tImp.D = impParse(text);
     if (!tImp.D) { tImp.msg = /team-matchup|"heads"/.test(text) ? "That's a lineup grab. Import it on the Rosters page." : "Couldn't read that. Use the Grab results button on a USA Bracketing or FloWrestling bracket page, then Copy."; tImp.team = ""; }
     else if (tImp.D.kind === "dualResults") { tImp.msg = ""; tImp.us = dualUs(tImp.D); }
-    else { tImp.msg = ""; tImp.team = impGuessTeam(tImp.D); }
+    else { tImp.msg = ""; tImp.sty = ""; tImp.team = impGuessTeam(tImp.D); }
     impRender();
   }
   async function impAction(a, b) {
     if (a === "tiNoTarget") { tImp.target = ""; impRender(); return; }
+    if (a === "tiSty") { tImp.sty = b.dataset.v === "free" ? "free" : "folk"; impRender(); return; }
     if (/^tiUs[01]$/.test(a)) { tImp.us = Number(a.slice(4)); impRender(); return; }
     if (a === "tiDual" && tImp.D && tImp.D.kind === "dualResults" && tImp.us >= 0) {
       const D = tImp.D, m = dualBuild(D, tImp.us), old = saved.find((r) => r.src && r.src === D.source), P = dualPts(m);
@@ -3418,10 +3456,11 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         // Wrestlers with no results yet (an empty starter row, roster names who didn't enter) drop off.
         old.wrestlers = old.wrestlers.filter((w) => w.m.some((m) => resOf(m)));
         old.wrestlers.sort((x, y) => (x.w || 999) - (y.w || 999));
-        old.places = nt.places; old.team = nt.team; old.src = nt.src; if (!old.name) old.name = nt.name; if (!old.date) old.date = nt.date;
+        old.places = nt.places; old.team = nt.team; old.src = nt.src; old.style = nt.style; if (!old.name) old.name = nt.name; if (!old.date) old.date = nt.date;
         tcur = old;
       } else { tours.unshift(nt); tcur = nt; }
-      tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = "";
+      tImp.open = false; tImp.text = ""; tImp.D = null; tImp.msg = ""; tImp.sty = "";
+      tSty = tcur.style === "free" ? "free" : "folk"; try { localStorage.setItem(TSTY_KEY, tSty); } catch (e) {}
       tImp.target = ""; tourChanged(); setView("tours"); renderTour(); window.scrollTo(0, 0);
     }
   }
@@ -3541,7 +3580,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 84";
+  const APP_VERSION = "Update 85";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
