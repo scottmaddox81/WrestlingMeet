@@ -1,5 +1,5 @@
 (async()=>{
-const V=11,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=12,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -61,9 +61,10 @@ if(va==="bottom"&&al!=="right"){const e={p,id};if(id&&!/,/.test(p[0])){ent=id;le
 {const rc=n.search(/\s*\(\d+-\d+\)/);n=rc>=0?n.slice(0,rc):n.replace(/\s+(Fr|So|Jr|Sr)\.$/,"");if(!ppl[id]||!ppl[id].t)ppl[id]={n:C(n),t:C(t)}}}L[col+"|"+(r+rs)]=e}
 else if(va==="center"&&plNum(p[0])){const k=plNum(p[0]);X.push({g:gi,pl:k,id,res:p.slice(3).join(" ")||""});maxPl=Math.max(maxPl,k)}
 else if(va==="top"&&al==="center"){const k=plNum(p[0]);if(k){P[col+"|"+r]=k;maxPl=Math.max(maxPl,k)}else R[col+"|"+r]=p.join(" ")}
-else if(al==="right"&&/^(\d+|_)$/.test(p[0])){const oc=x.querySelector("[onclick*=boutClicked]"),bm=oc&&oc.getAttribute("onclick").match(/boutClicked\('([^']+)'/);N.push({n:p[0],r,c,rs,cs,bid:bm?bm[1]:""})}});c+=cs})});
-N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(A&&!B)XB.push({g:gi,n:b.n,bid:b.bid,A,col});if(!A||!B)return;let W=null,wy=0;for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[(col+1)+"|"+y]){W=L[(col+1)+"|"+y];wy=y;break}
-bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[(col+1)+"|"+wy]||W.p[2]||""):"",pl:W?P[(col+1)+"|"+wy]||0:0})})});
+else if((al==="right"||(al==="left"&&va==="center"))&&/^(\d+|_)$/.test(p[0])){const oc=x.querySelector("[onclick*=boutClicked]"),bm=oc&&oc.getAttribute("onclick").match(/boutClicked\('([^']+)'/);N.push({n:p[0],r,c,rs,cs,bid:bm?bm[1]:"",dir:al==="left"?-1:1})}});c+=cs})});
+N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(A&&!B)XB.push({g:gi,n:b.n,bid:b.bid,A,col});if(!A||!B)return;/* The winner's line is the nearest one past the box: to the right, or to the left on the mirrored half of a placement bracket (numbers aligned left). */
+let W=null,wy=0,wx=0;for(let d=1;d<=3&&!W;d++){const x=col+d*(b.dir||1);for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[x+"|"+y]){W=L[x+"|"+y];wy=y;wx=x;break}}
+bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[wx+"|"+wy]||W.p[2]||""):"",pl:W?P[wx+"|"+wy]||0:0})})});
 X.forEach(lab=>{const xb=XB.find(q=>q.g===lab.g),PL=GL[lab.g^1];if(!xb||!PL)return;
 const B=Object.entries(PL).filter(([k])=>+k.split("|")[0]===xb.col).map(([k,v])=>({r:+k.split("|")[1],v})).sort((x,y)=>x.r-y.r)[0];if(!B)return;
 const W=lab.id&&xb.A.id===lab.id?xb.A:lab.id&&B.v.id===lab.id?B.v:null;bouts.push({g:lab.g,n:xb.n,bid:xb.bid,A:xb.A,B:B.v,W,res:lab.res,pl:lab.pl})});
