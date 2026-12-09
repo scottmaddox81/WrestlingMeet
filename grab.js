@@ -1,5 +1,5 @@
 (async()=>{
-const V=10,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=11,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -50,17 +50,23 @@ const ppl={};
 const parts=td=>{const a=[""];const walk=n=>{n.childNodes.forEach(c=>{if(c.nodeType===3)a[a.length-1]+=c.nodeValue;else if(c.nodeName==="BR")a.push("");else walk(c)})};walk(td);return a.map(C).filter(Boolean)};
 const grids=[...doc.querySelectorAll("table")].filter(t=>t.getAttribute("cellpadding")==="0"&&!t.parentElement.closest("table[cellpadding='0']"));
 const bouts=[];let maxPl=0;
+/* Finals (1st and 3rd place) can straddle two grids: one finalist in each half, the place label with the winner beside them. */
+const X=[],XB=[],GL=[];
 grids.forEach((g,gi)=>{
-const occ=new Set(),L={},R={},P={},N=[];
+const occ=new Set(),L={},R={},P={},N=[];GL[gi]=L;
 [...g.rows].forEach((tr,r)=>{let c=0;[...tr.cells].forEach(td=>{while(occ.has(r+","+c))c++;const rs=td.rowSpan||1,cs=td.colSpan||1;for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)occ.add((r+i)+","+(c+j));
 let ent="";td.querySelectorAll("table td").forEach(x=>{const al=x.getAttribute("align"),va=x.getAttribute("valign"),p=parts(x);if(!p.length)return;const sp=x.querySelector("span[class^='my-']"),id=sp?sp.className.replace(/^my-/,"").split(" ")[0]:"";const col=c+cs-1;
 if(va!=="center"&&al!=="right"&&!id&&ent&&!/^(bye|_|loser of)/i.test(p[0])&&!plNum(p[0])&&!/^(F|Fall|TF|MD|Dec|SV|TB|UTB|OT|M?FF|DFF|Inj|DEF|DQ|NC)\b/i.test(p[0])&&!/^\d+$/.test(p[0])&&ppl[ent]&&!ppl[ent].t){ppl[ent].t=p[0];return}
 if(va==="bottom"&&al!=="right"){const e={p,id};if(id&&!/,/.test(p[0])){ent=id;let t="",n=p[0].replace(/^\(\d+\)\s*/,"");const tm=n.match(/\s*\(([^()]*[A-Za-z][^()]*)\)\s*$/);if(tm&&!/^\d+-\d+$/.test(tm[1])){t=tm[1];n=n.slice(0,tm.index)}else if(p[1]&&!/^[A-Z0-9 .&'-]{2,6}$/.test(p[1]))t=p[1];
 {const rc=n.search(/\s*\(\d+-\d+\)/);n=rc>=0?n.slice(0,rc):n.replace(/\s+(Fr|So|Jr|Sr)\.$/,"");if(!ppl[id]||!ppl[id].t)ppl[id]={n:C(n),t:C(t)}}}L[col+"|"+(r+rs)]=e}
+else if(va==="center"&&plNum(p[0])){const k=plNum(p[0]);X.push({g:gi,pl:k,id,res:p.slice(3).join(" ")||""});maxPl=Math.max(maxPl,k)}
 else if(va==="top"&&al==="center"){const k=plNum(p[0]);if(k){P[col+"|"+r]=k;maxPl=Math.max(maxPl,k)}else R[col+"|"+r]=p.join(" ")}
 else if(al==="right"&&/^(\d+|_)$/.test(p[0])){const oc=x.querySelector("[onclick*=boutClicked]"),bm=oc&&oc.getAttribute("onclick").match(/boutClicked\('([^']+)'/);N.push({n:p[0],r,c,rs,cs,bid:bm?bm[1]:""})}});c+=cs})});
-N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(!A||!B)return;let W=null,wy=0;for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[(col+1)+"|"+y]){W=L[(col+1)+"|"+y];wy=y;break}
+N.forEach(b=>{const col=b.c+b.cs-1,A=L[col+"|"+b.r],B=L[col+"|"+(b.r+b.rs)];if(A&&!B)XB.push({g:gi,n:b.n,bid:b.bid,A,col});if(!A||!B)return;let W=null,wy=0;for(let y=b.r+1;y<=b.r+b.rs;y++)if(L[(col+1)+"|"+y]){W=L[(col+1)+"|"+y];wy=y;break}
 bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[(col+1)+"|"+wy]||W.p[2]||""):"",pl:W?P[(col+1)+"|"+wy]||0:0})})});
+X.forEach(lab=>{const xb=XB.find(q=>q.g===lab.g),PL=GL[lab.g^1];if(!xb||!PL)return;
+const B=Object.entries(PL).filter(([k])=>+k.split("|")[0]===xb.col).map(([k,v])=>({r:+k.split("|")[1],v})).sort((x,y)=>x.r-y.r)[0];if(!B)return;
+const W=lab.id&&xb.A.id===lab.id?xb.A:lab.id&&B.v.id===lab.id?B.v:null;bouts.push({g:lab.g,n:xb.n,bid:xb.bid,A:xb.A,B:B.v,W,res:lab.res,pl:lab.pl})});
 const who=e=>{if(!e)return{n:"",t:""};if(e.id&&ppl[e.id])return /forfeit/i.test(ppl[e.id].n)?{n:"Forfeit",t:ppl[e.id].t}:ppl[e.id];let s=e.p[0].replace(/^\(\d+\)\s*/,"");const k=s.lastIndexOf(",");if(k>0)s=s.slice(0,k);return{n:/forfeit/i.test(s)?"Forfeit":C(s),t:""}};
 const same=(x,y)=>x&&y&&(x.id&&y.id?x.id===y.id:C(x.p[0]).split(",")[0]===C(y.p[0]).split(",")[0]);
 const isBye=e=>!!e&&/^bye$/i.test(C(e.p[0]));const out=bouts.map(b=>{const a=who(b.A),c=who(b.B);if(isBye(b.A)!==isBye(b.B)&&b.W){const me=isBye(b.A)?b.B:b.A,x=who(me);return{n:"",br:b.g?"cons":"champ",a:x.n,at:x.t,b:"",bt:"",win:"a",t:"BYE",d:"",pl:0,k:0,next:1}}if(isBye(b.A)||isBye(b.B)||b.n==="_")return{win:""};const win=!b.W||/forfeit/i.test(who(b.W).n)?"":same(b.W,b.A)?"a":same(b.W,b.B)?"b":"";const r=RES(b.res)||{t:"",d:""};return{n:b.n,bid:b.bid,br:b.pl?"place":b.g?"cons":"champ",a:a.n,at:a.t,b:c.n,bt:c.t,win,t:r.t,d:r.d,pl:b.pl,k:+b.n}}).filter(b=>b.win);
