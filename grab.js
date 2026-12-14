@@ -1,5 +1,5 @@
 (async()=>{
-const V=14,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=15,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -133,13 +133,16 @@ const isWin=(x,s,i,o)=>{const b=deepKey(s,/^(is_?)?(winner|won|win|victor)$|^isW
 const ps=prims(s,0,new Set),po=prims(o,0,new Set);for(const[k,v]of Object.entries(x)){if(!/winner|winning|victor/i.test(k)||/type|method|label|name$/i.test(k))continue;if(v==null)continue;
 if(typeof v==="object"){const vs=[...prims(v,1,new Set)];if(vs.some(z=>ps.has(z)&&!po.has(z)))return true;continue}const z=String(v),zl=z.toLowerCase();
 if(zl===(i?"bottom":"top")||zl===(i?"away":"home")||zl===String(i+1))return true;if(ps.has(z)&&!po.has(z))return true}return false};
-const scoreOf=(x,s,i)=>{const v=deepKey(s,/^(score|points|matchScore|finalScore|totalPoints|totalScore)$/i,0);if(v!=null&&v!==""&&!isNaN(+v))return +v;const k=Object.keys(x).find(k=>new RegExp("^"+(i?"bottom|away":"top|home")+".*score$","i").test(k));if(k&&!isNaN(+x[k]))return +x[k];return null};
+const scoreOf=(x,s,i)=>{const P=i?"(bottom|away)":"(top|home)";for(const re of[new RegExp("^"+P+"(Wrestler|Athlete|Participant)?Score$","i"),new RegExp("^"+P+"(?!.*team).*score$","i")]){const k=Object.keys(x).find(k=>re.test(k));if(k&&x[k]!=null&&x[k]!==""&&!isNaN(+x[k]))return +x[k]}const v=deepKey(s,/^(score|points|matchScore|finalScore|totalPoints|totalScore)$/i,0);if(v!=null&&v!==""&&!isNaN(+v))return +v;return null};
 const boutsIn=t=>{let best=null;const vis=new Set();const walk=(o,d)=>{if(!o||typeof o!=="object"||d>14||vis.has(o))return;vis.add(o);if(Array.isArray(o)){const ok=o.filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&sidesOf(x)&&wtOf(x,0));if(ok.length>=3&&(!best||ok.length>best.length))best=ok;o.forEach(x=>walk(x,d+1));return}Object.values(o).forEach(v=>walk(v,d+1))};roots(t).forEach(r=>walk(r,0));return best};
 const rowOf=(x,d)=>{const sd=sidesOf(x);let[a,b]=sd;let ia=0;const ta=tmOf(a),tb=tmOf(b);if((ta&&isT(ta,d.B.toLowerCase())&&!isT(ta,d.A.toLowerCase()))||(tb&&isT(tb,d.A.toLowerCase())&&!isT(tb,d.B.toLowerCase()))){[a,b]=[b,a];ia=1}
-const wa=isWin(x,a,ia,b),wb=isWin(x,b,1-ia,a);let lab=x.winType||x.resultLabel||x.result||x.resultType||x.decisionType||x.victoryType||"";if(lab&&typeof lab==="object")lab=lab.abbreviation||lab.shortName||lab.name||lab.code||"";lab=C(lab).toUpperCase();
+const sideOfId=v=>{if(v==null||v==="")return -1;for(const[k,z]of Object.entries(x)){if(/winner/i.test(k)||z!==v)continue;if(/^(top|home)/i.test(k))return 0;if(/^(bottom|away)/i.test(k))return 1}return -1};
+let wi=-1;for(const[k,v]of Object.entries(x))if(/^winner.*id$/i.test(k)&&wi<0)wi=sideOfId(v);
+if(wi<0){const tp=+x.topTeamScore,bp=+x.bottomTeamScore;if(!isNaN(tp)&&!isNaN(bp)&&tp!==bp&&(tp===0||bp===0))wi=tp>bp?0:1}
+let wa,wb;if(wi>=0){wa=(wi===0)!==!!ia;wb=!wa}else{wa=isWin(x,a,ia,b);wb=isWin(x,b,1-ia,a)}let lab=x.winType||x.resultLabel||x.result||x.resultType||x.decisionType||x.victoryType||"";if(lab&&typeof lab==="object")lab=lab.abbreviation||lab.shortName||lab.name||lab.code||"";lab=C(lab).toUpperCase();
 const r=RES(lab==="F"?"F":lab)||{t:"",d:""};const ck=x.clock&&typeof x.clock==="object"?x.clock:{};let tm=C(ck.time||x.time||x.fallTime||"");if(!/^\d+:\d\d$/.test(tm)){const tv=deepKey(x,/^(fallTime|time|clockTime|resultTime|elapsed)$/i,0);tm=/^\d+:\d\d$/.test(C(tv))?C(tv):""}
-let sa=scoreOf(x,a,ia),sb=scoreOf(x,b,1-ia);if(sa==null||sb==null){const sm=String(x.score||x.matchScore||x.result||"").match(/(\d+)\s*-\s*(\d+)/);if(sm){sa=+sm[1];sb=+sm[2]}}sa=+sa||0;sb=+sb||0;
-let win=wa&&!wb?"a":wb&&!wa?"b":"";if(!win&&/^DFF/.test(lab))win="dff";if(!win&&r.t==="FORF"){const na=nmOf(a),nb=nmOf(b);if(!na&&nb)win="b";else if(na&&!nb)win="a"}if(!win&&["DEC","MD","TF"].includes(r.t)&&sa!==sb)win=sa>sb?"a":"b";
+let sa=scoreOf(x,a,ia),sb=scoreOf(x,b,1-ia);const resSc=String(x.result||"").match(/(\d+)\s*-\s*(\d+)/);sa=+sa||0;sb=+sb||0;
+let win=wa&&!wb?"a":wb&&!wa?"b":"";if(win&&!sa&&!sb&&resSc){const hi=+resSc[1],lo=+resSc[2];if(win==="a"){sa=hi;sb=lo}else{sa=lo;sb=hi}}if(!win&&/^DFF/.test(lab))win="dff";if(!win&&r.t==="FORF"){const na=nmOf(a),nb=nmOf(b);if(!na&&nb)win="b";else if(na&&!nb)win="a"}if(!win&&["DEC","MD","TF"].includes(r.t)&&sa!==sb)win=sa>sb?"a":"b";
 let dd="";const W=win==="a"?[sa,sb]:[sb,sa];if(["DEC","MD","TF"].includes(r.t)&&(sa||sb))dd=W[0]+"-"+W[1];if((r.t==="FALL"||r.t==="TF")&&tm)dd=C(dd+" "+tm);if(r.t==="DEC"&&/^(SV|TB|UTB|OT)/i.test(ck.period||""))dd=C(dd+" "+ck.period);if(!dd&&r.d&&r.t!=="DEC")dd=r.d;
 return{id:String(x.id||x.boutId||""),w:String(wtOf(x,0)),n1:nmOf(a),n2:nmOf(b),win,t:win==="dff"?"":(r.t||"DEC"),d:dd,p:[0,0],txt:lab}};
 /* Backup: read the dual that's open on screen, row by row. */
