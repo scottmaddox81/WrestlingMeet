@@ -1,5 +1,5 @@
 (async()=>{
-const V=13,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=14,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -127,13 +127,19 @@ const nmOf=o=>{if(!o||typeof o!=="object")return"";let s=o.displayName||o.name||
 const tmOf=o=>{if(!o||typeof o!=="object")return"";const t=o.team||o.teamName||o.displayTeamName||o.schoolName||"";if(typeof t==="string")return C(t);if(t&&typeof t==="object")return C(t.name||t.displayName||"");for(const k of["athlete","wrestler","participant","entry"])if(o[k]){const x=tmOf(o[k]);if(x)return x}return""};
 const num3=v=>{const m=String(v==null?"":v).match(/\b(\d{2,3})\b/);return m&&+m[1]>=60&&+m[1]<=300?+m[1]:0};
 const wtOf=(x,d)=>{if(!x||typeof x!=="object"||d>2)return 0;for(const[k,v]of Object.entries(x)){if(!/weight/i.test(k))continue;if(typeof v==="number"||typeof v==="string"){const w=num3(v);if(w)return w}else if(v&&typeof v==="object"){const w=num3(v.name||v.text||v.label||v.displayName||v.value||v.weight)||wtOf(v,d+1);if(w)return w}}return 0};
-const isWin=(x,s,i)=>{if(s.winner===true||s.isWinner===true||s.won===true)return true;const wi=x.winnerId||x.winnerParticipantId||x.winningParticipantId;if(wi&&(wi===s.id||wi===s.participantId))return true;const ws=String(x.winner||x.winnerSide||"").toLowerCase();return ws===(i?"bottom":"top")};
+const prims=(o,d,out)=>{if(o==null||d>3)return out;if(typeof o!=="object"){if(typeof o==="string"&&o.length<60||typeof o==="number")out.add(String(o));return out}Object.values(o).forEach(v=>prims(v,d+1,out));return out};
+const deepKey=(o,re,d)=>{if(!o||typeof o!=="object"||d>2)return undefined;for(const[k,v]of Object.entries(o))if(re.test(k)&&(typeof v!=="object"||v===null))return v;for(const v of Object.values(o))if(v&&typeof v==="object"&&!Array.isArray(v)){const r=deepKey(v,re,d+1);if(r!==undefined)return r}return undefined};
+const isWin=(x,s,i,o)=>{const b=deepKey(s,/^(is_?)?(winner|won|win|victor)$|^isWinning$|^winning$/i,0);if(b===true||b==="true"||b===1)return true;if(b===false||b==="false"||b===0)return false;
+const ps=prims(s,0,new Set),po=prims(o,0,new Set);for(const[k,v]of Object.entries(x)){if(!/winner|winning|victor/i.test(k)||/type|method|label|name$/i.test(k))continue;if(v==null)continue;
+if(typeof v==="object"){const vs=[...prims(v,1,new Set)];if(vs.some(z=>ps.has(z)&&!po.has(z)))return true;continue}const z=String(v),zl=z.toLowerCase();
+if(zl===(i?"bottom":"top")||zl===(i?"away":"home")||zl===String(i+1))return true;if(ps.has(z)&&!po.has(z))return true}return false};
+const scoreOf=(x,s,i)=>{const v=deepKey(s,/^(score|points|matchScore|finalScore|totalPoints|totalScore)$/i,0);if(v!=null&&v!==""&&!isNaN(+v))return +v;const k=Object.keys(x).find(k=>new RegExp("^"+(i?"bottom|away":"top|home")+".*score$","i").test(k));if(k&&!isNaN(+x[k]))return +x[k];return null};
 const boutsIn=t=>{let best=null;const vis=new Set();const walk=(o,d)=>{if(!o||typeof o!=="object"||d>14||vis.has(o))return;vis.add(o);if(Array.isArray(o)){const ok=o.filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&sidesOf(x)&&wtOf(x,0));if(ok.length>=3&&(!best||ok.length>best.length))best=ok;o.forEach(x=>walk(x,d+1));return}Object.values(o).forEach(v=>walk(v,d+1))};roots(t).forEach(r=>walk(r,0));return best};
 const rowOf=(x,d)=>{const sd=sidesOf(x);let[a,b]=sd;let ia=0;const ta=tmOf(a),tb=tmOf(b);if((ta&&isT(ta,d.B.toLowerCase())&&!isT(ta,d.A.toLowerCase()))||(tb&&isT(tb,d.A.toLowerCase())&&!isT(tb,d.B.toLowerCase()))){[a,b]=[b,a];ia=1}
-const wa=isWin(x,a,ia),wb=isWin(x,b,1-ia);let lab=x.winType||x.resultLabel||x.result||x.resultType||x.decisionType||x.victoryType||"";if(lab&&typeof lab==="object")lab=lab.abbreviation||lab.shortName||lab.name||lab.code||"";lab=C(lab).toUpperCase();
-const r=RES(lab==="F"?"F":lab)||{t:"",d:""};const ck=x.clock&&typeof x.clock==="object"?x.clock:{};const tm=C(ck.time||x.time||x.fallTime||"");
-const sa=+(a.score!=null?a.score:a.points!=null?a.points:0)||0,sb=+(b.score!=null?b.score:b.points!=null?b.points:0)||0;
-let win=wa?"a":wb?"b":"";if(!win&&/^DFF/.test(lab))win="dff";if(!win&&["DEC","MD","TF"].includes(r.t)&&sa!==sb)win=sa>sb?"a":"b";
+const wa=isWin(x,a,ia,b),wb=isWin(x,b,1-ia,a);let lab=x.winType||x.resultLabel||x.result||x.resultType||x.decisionType||x.victoryType||"";if(lab&&typeof lab==="object")lab=lab.abbreviation||lab.shortName||lab.name||lab.code||"";lab=C(lab).toUpperCase();
+const r=RES(lab==="F"?"F":lab)||{t:"",d:""};const ck=x.clock&&typeof x.clock==="object"?x.clock:{};let tm=C(ck.time||x.time||x.fallTime||"");if(!/^\d+:\d\d$/.test(tm)){const tv=deepKey(x,/^(fallTime|time|clockTime|resultTime|elapsed)$/i,0);tm=/^\d+:\d\d$/.test(C(tv))?C(tv):""}
+let sa=scoreOf(x,a,ia),sb=scoreOf(x,b,1-ia);if(sa==null||sb==null){const sm=String(x.score||x.matchScore||x.result||"").match(/(\d+)\s*-\s*(\d+)/);if(sm){sa=+sm[1];sb=+sm[2]}}sa=+sa||0;sb=+sb||0;
+let win=wa&&!wb?"a":wb&&!wa?"b":"";if(!win&&/^DFF/.test(lab))win="dff";if(!win&&r.t==="FORF"){const na=nmOf(a),nb=nmOf(b);if(!na&&nb)win="b";else if(na&&!nb)win="a"}if(!win&&["DEC","MD","TF"].includes(r.t)&&sa!==sb)win=sa>sb?"a":"b";
 let dd="";const W=win==="a"?[sa,sb]:[sb,sa];if(["DEC","MD","TF"].includes(r.t)&&(sa||sb))dd=W[0]+"-"+W[1];if((r.t==="FALL"||r.t==="TF")&&tm)dd=C(dd+" "+tm);if(r.t==="DEC"&&/^(SV|TB|UTB|OT)/i.test(ck.period||""))dd=C(dd+" "+ck.period);if(!dd&&r.d&&r.t!=="DEC")dd=r.d;
 return{id:String(x.id||x.boutId||""),w:String(wtOf(x,0)),n1:nmOf(a),n2:nmOf(b),win,t:win==="dff"?"":(r.t||"DEC"),d:dd,p:[0,0],txt:lab}};
 /* Backup: read the dual that's open on screen, row by row. */
@@ -153,7 +159,10 @@ let dd="";const W=win==="a"?[sa,sb]:[sb,sa];if(["DEC","MD","TF"].includes(rr.t)&
 return{w:C(bd.textContent).replace(/\D/g,""),n1:names[0]||"",n2:names[1]||"",win,t:win==="dff"?"":(rr.t||"DEC"),d:dd,p:[0,0],txt:lab,how:s0!==s1?"style":"score"}});
 return{n,rows}};
 const PTS={FALL:6,FORF:6,DEF:6,DQ:6,TF:5,MD:4,DEC:3};
-const mk=(d,rows,how)=>{rows.forEach(r=>{const q=PTS[r.t]||0;r.p=r.win==="a"?[q,0]:r.win==="b"?[0,q]:[0,0]});const tot=rows.reduce((s,r)=>[s[0]+r.p[0],s[1]+r.p[1]],[0,0]);
+const mk=(d,rows,how)=>{/* Any match still missing a winner: if only one way of filling them in gives Flo's final team score, use it. */
+const unk=rows.filter(r=>!r.win&&PTS[r.t]);if(unk.length&&unk.length<=16){const kn=[0,0];rows.forEach(r=>{const q=PTS[r.t]||0;if(r.win==="a")kn[0]+=q;else if(r.win==="b")kn[1]+=q});let sol=null,cnt=0;for(let m=0;m<(1<<unk.length)&&cnt<2;m++){let A=kn[0],B=kn[1];unk.forEach((r,k)=>{if(m>>k&1)B+=PTS[r.t];else A+=PTS[r.t]});if(A===d.fa&&B===d.fb){cnt++;sol=m}}
+if(cnt===1)unk.forEach((r,k)=>{r.win=sol>>k&1?"b":"a";r.how="team score"})}
+rows.forEach(r=>{const q=PTS[r.t]||0;r.p=r.win==="a"?[q,0]:r.win==="b"?[0,q]:[0,0]});const tot=rows.reduce((s,r)=>[s[0]+r.p[0],s[1]+r.p[1]],[0,0]);
 return{v:V,kind:"dualResults",site:"FloWrestling",source:location.origin+location.pathname+"#dual-"+(d.id||d.n),event:EVN+(d.round?" · "+d.round:""),date:EVD,teams:[d.A,d.B],abbr:[d.A,d.B],rows:rows.filter(r=>r.w),final:[d.fa,d.fb],scoring:null,how,adds:tot[0]===d.fa&&tot[1]===d.fb,saved:new Date().toISOString()}};
 /* Watch what the page loads when a dual opens. */
 const of=window.fetch;let done;const got=new Promise(r=>done=r);
@@ -169,7 +178,7 @@ const inReq=d=>!!d.id&&(bodyT.includes(d.id)||cap.url.includes(d.id));let d0=dua
 if(!d0){await new Promise(r=>setTimeout(r,800));const dr=domRows();if(dr)d0=duals.find(x=>x.n===dr.n)}
 if(!d0&&mine.length===1)d0=mine[0];
 if(!d0){say("<b>Grab results v"+V+"</b><br>Got the matches but couldn't tell which dual they belong to. Close the dual, tap the bookmark again, and use the one that's open.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
-outD.push(mk(d0,cap.bs.map(x=>rowOf(x,d0)),"data"));
+outD.push(mk(d0,cap.bs.map(x=>rowOf(x,d0)),"data"));try{const rx=cap.bs.find(x=>!/FOR/i.test(JSON.stringify(x).slice(0,0)+String(x.winType||"")))||cap.bs[0];outD[0].raw=JSON.stringify(rx).slice(0,4000)}catch(e){}
 const rest=mine.filter(d=>d.id!==d0.id);
 if(rest.length&&inReq(d0)){await pool(rest,async d=>{const sw=s=>s.split(d0.id).join(d.id);let body=null;if(cap.body!=null){body=sw(bodyT);if(form){const fd=new FormData;JSON.parse(body).forEach(([k,v])=>fd.append(k,v));body=fd}}
 const r=await of(sw(cap.url),{method:cap.meth,credentials:"include",headers:cap.h,body:cap.meth==="GET"?undefined:body});const bs=boutsIn(await r.text());if(!bs){fails.push(d);return}outD.push(mk(d,bs.map(x=>rowOf(x,d)),"data"))},3,"Getting duals")}
