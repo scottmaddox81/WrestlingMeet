@@ -661,6 +661,20 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rb-hint { font-size: 12px; color: #7f8c84; min-height: 1.2em; }
 .rb-log { display: flex; flex-direction: column; gap: 2px; max-height: 24cqh; overflow-y: auto; margin: 0 auto; width: min(100%, 520px); background: rgba(255,255,255,.04); border-radius: 12px; padding: 6px 10px; }
 .rb-log.empty { color: #7f8c84; font-size: 13px; text-align: center; padding: 10px; }
+/* Each wrestler's scoring sits on their own side; tap one to fix it. */
+.rb-mv { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; width: 100%; max-height: 17cqh; overflow-y: auto; }
+.rb-mv button { border: 0; border-radius: 8px; padding: 4px 8px; min-height: 34px; font: 600 clamp(12px, 1.8cqw, 15px)/1.15 var(--body); color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
+.rb-mv button small { display: block; font-size: 10px; font-weight: 500; opacity: .75; }
+.rb-s.h .rb-mv button { background: rgba(76,194,116,.24); } .rb-s.a .rb-mv button { background: rgba(240,87,94,.24); }
+.rb-mv button.c { background: rgba(255,255,255,.08) !important; color: #cfd8d2; }
+.rb-mv button[aria-pressed="true"] { box-shadow: 0 0 0 2px #f0a840; }
+.rb-ed { margin: 0 auto; width: min(100%, 560px); background: #1b221e; border: 1px solid #f0a840; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.rb-ed .rb-edt { font-weight: 600; font-size: 14px; text-align: center; }
+.rb-ed .rb-edt.h { color: #6fdc94; } .rb-ed .rb-edt.a { color: #ff8a8f; }
+.rb-ed .rb-edr { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.rb-ed button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #333d37; background: #222a25; color: #f2f5f2; font-weight: 600; cursor: pointer; }
+.rb-ed button.del { border-color: #f0575e; color: #ff8a8f; }
+.rb-ed button.swap { border-color: #f0a840; color: #f0a840; }
 .rl { display: grid; grid-template-columns: 74px minmax(0,1fr) auto 52px; gap: 8px; align-items: baseline; font-size: 14px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .rl:last-child { border-bottom: 0; } .rl:first-child { font-weight: 700; }
 .rl-t { color: #8f9c94; font-variant-numeric: tabular-nums; font-size: 12.5px; }
@@ -2684,15 +2698,65 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     });
     return `<div class="rb-log">${rows.reverse().join("")}</div>`;
   }
+  // One wrestler's scoring, oldest first, as buttons on their side of the board. Penalty points show on the side that got them.
+  function boardMoves(b, t, s) {
+    let per = 1; const lt = b.lt || [], out = [];
+    t.items.forEach((it, k) => {
+      if (it.mark) { per = it.mark; return; }
+      if (it.fix) return;
+      const on = REC.ed === k ? ' aria-pressed="true"' : "";
+      if (it.ch) { if (it.ch === s) out.push(`<button type="button" class="c" data-ed="${k}"${on}>Chose ${CHW[it.v]}<small>${PER[per]}</small></button>`); return; }
+      const who = it.p ? it.to : it.s; if (who !== s) return;
+      const tm = fmtLeft(lt[k]);
+      out.push(`<button type="button"${it.p ? "" : ' class="c"'} data-ed="${k}"${on}>${esc(it.lab)}<small>${PER[per]}${tm ? " " + tm : ""}</small></button>`);
+    });
+    return out.length ? `<div class="rb-mv">${out.join("")}</div>` : "";
+  }
+  // Fixing one scoring entry: change the move, give it to the other wrestler, or delete it.
+  function boardEditor(b, t) {
+    const k = REC.ed, e = b.log[k], it = t.items[k];
+    if (e == null || !it || it.mark || it.fix) { REC.ed = -1; return ""; }
+    const nm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
+    let per = 1; t.items.slice(0, k).forEach((x) => { if (x.mark) per = x.mark; });
+    if (it.ch) {
+      const o = it.ch === "h" ? "a" : "h";
+      return `<div class="rb-ed"><span class="rb-edt ${it.ch}">${PER[per]} · ${nm(it.ch)} chose ${CHW[it.v]}</span><div class="rb-edr">` +
+        Object.keys(CHW).filter((v) => v !== it.v).map((v) => `<button type="button" data-edact="to:${v}">${CHW[v][0].toUpperCase() + CHW[v].slice(1)}</button>`).join("") +
+        `<button type="button" class="swap" data-edact="swap">${nm(o)}'s choice</button><button type="button" class="del" data-edact="del">Delete</button><button type="button" data-edact="x">Cancel</button></div></div>`;
+    }
+    const sd = e[0], o = sd === "h" ? "a" : "h", key = e.slice(1), free = isFree(b);
+    const opts = (free ? RPADF.concat(RPADF2) : RPAD.concat(RPAD2)).filter(([q]) => q !== "fall" && q !== key);
+    const tm = fmtLeft((b.lt || [])[k]), who = it.p ? it.to : it.s;
+    return `<div class="rb-ed"><span class="rb-edt ${who}">${PER[per]}${tm ? " " + tm : ""} · ${nm(sd)} · ${esc(it.lab)}${it.to !== sd ? ` (point to ${nm(it.to)})` : ""}</span>` +
+      `<div class="rb-edr">${opts.map(([q, l]) => `<button type="button" data-edact="to:${q}">${esc(l)}</button>`).join("")}</div>` +
+      `<div class="rb-edr"><button type="button" class="swap" data-edact="swap">Give to ${nm(o)}</button><button type="button" class="del" data-edact="del">Delete</button><button type="button" data-edact="x">Cancel</button></div></div>`;
+  }
+  function recEdit(act) {
+    const b = recBout(), k = REC.ed, e = b.log[k];
+    if (e == null) { REC.ed = -1; REC.boardHTML = ""; return; }
+    let n = e;
+    if (act === "x") n = e;
+    else if (act === "del") n = null;
+    else if (act === "swap") n = e[0] === "c" ? "c" + (e[1] === "h" ? "a" : "h") + e.slice(2) : (e[0] === "h" ? "a" : "h") + e.slice(1);
+    else if (act.startsWith("to:")) n = e[0] === "c" ? "c" + e[1] + act.slice(3) : e[0] + act.slice(3);
+    if (n === null) { b.log.splice(k, 1); if (Array.isArray(b.lt)) b.lt.splice(k, 1); }
+    else if (LOGRE.test(n)) b.log[k] = n;
+    REC.ed = -1; REC.boardHTML = "";
+    if (act === "x") return;
+    if (!REC.file && !REC.tour) { const bb = meet.bouts[REC.i]; if (bb.w === "dff") bb.w = ""; syncD(REC.i); const inp = $("d" + REC.i); if (inp) inp.value = bb.d; touched(); update(); }
+    recPaintPad();
+  }
   function recBoard() {
     const b = recBout(), t = tally(b.log), ck = b.tm.m, lim = perLim(b, t.per) * 1000, left = Math.max(0, lim - tv(ck)), T = totals();
+    if (REC.ed == null) REC.ed = -1;
+    const moves = (s) => boardMoves(b, t, s);
     const sec = Math.ceil(left / 1000), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     const side = (s) => { const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caution ${c.C}` : "", c.P ? `Penalty ${c.P}` : ""].filter(Boolean).join(" · ");
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
-      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
+      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b>${moves(s)}<span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = (REC.tour ? `<div class="rb-team"><span>${esc(REC.label)}${isFree(b) ? " · Freestyle" : ""}</span></div>` : `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>`) +
       `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
-      boardLog(b, t) + `<div class="rb-wt">${esc(recLabel())}</div>`;
+      (REC.ed >= 0 ? boardEditor(b, t) : "") + `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
   function recDraw() {
@@ -2932,7 +2996,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
       const pw = isFree(b) ? "" : posWord(posOf(b.log), s);
       $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
-        (isFree(b) ? RPADF : RPAD).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}"${moveOk(b.log, s, k) && !done(b) ? "" : " disabled"}>${l}</button>`).join("") +
+        (isFree(b) ? RPADF : RPAD).filter(([k]) => moveOk(b.log, s, k) && !done(b)).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>`).join("") +
         (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub"${done(b) ? " disabled" : ""}>${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
     });
@@ -2962,7 +3026,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function openRec(i, board) {
     if (!canWrite) return;
-    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false;
+    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false; REC.ed = -1;
     // Live score: the same scoring pad with a big scoreboard instead of the camera, for scoring a real dual at the table.
     REC.board = !!board; $("rec").classList.toggle("boardmode", REC.board); $("rBoard").hidden = !REC.board; REC.boardHTML = "";
     $("rec").setAttribute("aria-label", REC.board ? "Live score" : "Record video");
@@ -3026,9 +3090,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     recForget(REC.rid); REC.blob = null; REC.saved = false; REC.closeArm = false; $("rDone").hidden = true; recUI(); recCheckRecover();
   });
   [["rPrev", -1], ["rNext", 1]].forEach(([id, d]) => $(id).addEventListener("click", () => {
-    const o = order(), k = Math.min(13, Math.max(0, o.indexOf(REC.i) + d)); REC.i = o[k]; if (REC.file) REC.tmp = freshTmp(); recPaintPad();
+    const o = order(), k = Math.min(13, Math.max(0, o.indexOf(REC.i) + d)); REC.i = o[k]; REC.ed = -1; if (REC.file) REC.tmp = freshTmp(); recPaintPad();
   }));
   $("rec").addEventListener("click", (e) => {
+    const ed = e.target.closest("[data-ed]");
+    if (ed && canWrite) { const k = Number(ed.dataset.ed); REC.ed = REC.ed === k ? -1 : k; REC.boardHTML = ""; return; }
+    const ea = e.target.closest("[data-edact]");
+    if (ea && canWrite) { recEdit(ea.dataset.edact); return; }
     const tg = e.target.closest("[data-rmore]");
     if (tg) { const s = tg.dataset.rmore; REC.more[s] = !REC.more[s]; recPaintPad(); return; }
     if (e.target.closest("#rMore")) { const sh = $("rSheet"); sh.hidden = !sh.hidden; $("rMore").setAttribute("aria-expanded", String(!sh.hidden)); return; }
@@ -3680,7 +3748,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 95";
+  const APP_VERSION = "Update 96";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
