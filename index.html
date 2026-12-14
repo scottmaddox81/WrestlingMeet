@@ -3259,7 +3259,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // ---- Import a tournament's results grabbed from USA Bracketing or FloWrestling (tools.html "Grab results"). ----
   const lc = (s) => String(s || "").trim().toLowerCase();
   function impParse(text) {
-    try { const D = JSON.parse(String(text || "").trim()); if (D && ((D.kind === "bracketResults" && Array.isArray(D.weights)) || (D.kind === "dualResults" && Array.isArray(D.rows) && Array.isArray(D.teams)))) return D; } catch (e) {}
+    try { const D = JSON.parse(String(text || "").trim()); if (D && ((D.kind === "bracketResults" && Array.isArray(D.weights)) || (D.kind === "dualResults" && Array.isArray(D.rows) && Array.isArray(D.teams)))) return D;
+      if (D && D.kind === "dualSet" && Array.isArray(D.duals)) { D.duals = D.duals.filter((x) => x && Array.isArray(x.rows) && Array.isArray(x.teams) && Array.isArray(x.final)); if (D.duals.length) return D; } } catch (e) {}
     return null;
   }
   // Teams in the grab, most wrestlers first.
@@ -3445,10 +3446,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="tiList">${m.bouts.map((b, i) => b.w ? `<div><b>${wl[i]}</b> ${b.w === "dff" ? "Double forfeit" : `${esc(b.h || "—")} <span class="${b.w === "h" ? "w" : "l"}">${b.w === "h" ? "W" : "L"} ${TYPES[b.t] ? TYPES[b.t].short : ""} ${esc(b.d)} ${b.w === "h" ? "over" : "to"} ${esc(b.a || "—")}</span>`}</div>` : "").join("")}</div>` +
       (us >= 0 ? `<div class="trow"><button type="button" class="btn" data-ta="tiDual" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">${old ? "Update saved meet" : "Save to Saved meets"}</button></div>` : "");
   }
+  function dualSetHTML(S) {
+    const rows = S.duals.map((D) => {
+      const us = dualUs(D), u = us < 0 ? 0 : us, m = dualBuild(D, u), P = dualPts(m), fu = D.final[u], ft = D.final[1 - u], old = saved.find((r) => r.src && r.src === D.source);
+      const ok = P.h === fu && P.a === ft;
+      return `<div><b>${esc(m.home)} ${P.h}</b> – ${P.a} ${esc(m.away)} <span class="${us < 0 ? "l" : P.h > P.a ? "w" : "l"}">${us < 0 ? `neither team is ${esc(myTeam())}` : ok ? "matches Flo" : `Flo says ${fu}–${ft}`}${old ? " · already saved, will update" : ""}</span></div>`;
+    }).join("");
+    const n = S.duals.filter((D) => dualUs(D) >= 0).length;
+    return `<p class="hint">${esc(S.event || "Duals")}${S.date ? " · " + esc(S.date) : ""} · ${esc(S.site || "")} · ${S.duals.length} dual${S.duals.length === 1 ? "" : "s"}</p><div class="tiList">${rows}</div>` +
+      (n ? `<div class="trow"><button type="button" class="btn" data-ta="tiDualAll" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ${n === 1 ? "this dual" : "all " + n + " duals"} to Saved meets</button></div>` : "");
+  }
   function impHTML() {
     const D = tImp.D, ts = D && D.kind === "bracketResults" ? impTeams(D) : [];
     let prev = "";
     if (D && D.kind === "dualResults") prev = dualHTML(D);
+    else if (D && D.kind === "dualSet") prev = dualSetHTML(D);
     else if (D) {
       const t = tImp.team ? impBuild(D, tImp.team) : null, p = t && tourPts(t), old = t && impOld(t);
       prev = `<p class="hint">${esc(D.event || "Tournament")}${D.division ? " · " + esc(D.division) : ""} · ${esc(D.site || "")} · ${D.weights.length} weight${D.weights.length === 1 ? "" : "s"}${D.missed ? ` · ${D.missed} weight${D.missed === 1 ? "" : "s"} couldn't be read` : ""}</p>` +
@@ -3480,15 +3492,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     tImp.text = text.length > 400000 ? "" : text; tImp.D = impParse(text);
     if (!tImp.D) { tImp.msg = /team-matchup|"heads"/.test(text) ? "That's a lineup grab. Import it on the Rosters page." : "Couldn't read that. Use the Grab results button on a USA Bracketing or FloWrestling bracket page, then Copy."; tImp.team = ""; }
     else if (tImp.D.kind === "dualResults") { tImp.msg = ""; tImp.us = dualUs(tImp.D); }
+    else if (tImp.D.kind === "dualSet") { tImp.msg = ""; tImp.team = ""; }
     else { tImp.msg = ""; tImp.sty = ""; tImp.date = ""; tImp.team = impGuessTeam(tImp.D); }
     impRender();
   }
-  async function impAction(a, b) {
-    if (a === "tiNoTarget") { tImp.target = ""; impRender(); return; }
-    if (a === "tiSty") { const v = b.dataset.v; tImp.sty = v === "free" || v === "club" ? v : "hs"; impRender(); return; }
-    if (/^tiUs[01]$/.test(a)) { tImp.us = Number(a.slice(4)); impRender(); return; }
-    if (a === "tiDual" && tImp.D && tImp.D.kind === "dualResults" && tImp.us >= 0) {
-      const D = tImp.D, m = dualBuild(D, tImp.us), old = saved.find((r) => r.src && r.src === D.source), P = dualPts(m);
+  // Save one grabbed dual as a saved meet (updates the one from the same source if it's already there).
+  function dualSave(D, us) {
+    const m = dualBuild(D, us), old = saved.find((r) => r.src && r.src === D.source), P = dualPts(m);
       const when = Date.parse((D.date || "") + "T12:00:00") || Date.now(), id = old ? old.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       m.sid = id;
       const rec = { id, title: `${m.home} ${P.h}, ${m.away} ${P.a}`, bouts: m.bouts.filter((b) => b.w).length, created: old ? old.created : when, savedAt: Date.now(), src: D.source || "", meet: JSON.parse(JSON.stringify(m)) };
@@ -3496,6 +3506,20 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       saved = [rec].concat(saved.filter((r) => r.id !== id)); keepLocal(); renderSaved();
       if (savedCol) { const { id: _i, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
       ghSaveMeet(rec);
+    return rec;
+  }
+  async function impAction(a, b) {
+    if (a === "tiDualAll" && tImp.D && tImp.D.kind === "dualSet") {
+      const recs = tImp.D.duals.map((d) => { const us = dualUs(d); return us >= 0 ? dualSave(d, us) : null; }).filter(Boolean), skip = tImp.D.duals.length - recs.length;
+      tImp.D = null; tImp.text = "";
+      tImp.msg = `Saved ${recs.length} dual${recs.length === 1 ? "" : "s"} to Saved meets${skip ? `; ${skip} skipped because neither team is ${myTeam()}` : ""}. They count in season stats and profiles.`;
+      impRender(); return;
+    }
+    if (a === "tiNoTarget") { tImp.target = ""; impRender(); return; }
+    if (a === "tiSty") { const v = b.dataset.v; tImp.sty = v === "free" || v === "club" ? v : "hs"; impRender(); return; }
+    if (/^tiUs[01]$/.test(a)) { tImp.us = Number(a.slice(4)); impRender(); return; }
+    if (a === "tiDual" && tImp.D && tImp.D.kind === "dualResults" && tImp.us >= 0) {
+      const rec = dualSave(tImp.D, tImp.us);
       tImp.D = null; tImp.text = ""; tImp.msg = `Saved ${rec.title} to Saved meets. It counts in season stats and profiles.`;
       impRender(); return;
     }
@@ -3656,7 +3680,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 92";
+  const APP_VERSION = "Update 93";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.

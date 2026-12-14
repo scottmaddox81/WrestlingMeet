@@ -1,5 +1,5 @@
 (async()=>{
-const V=12,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=13,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -108,6 +108,98 @@ Object.entries(opts).forEach(([dv,arr])=>{if(Array.isArray(arr)&&arr.some(o=>o.b
 if(!list.length&&selId)list=[{bracketId:selId,text:(curT.match(/"bracketName":"([^"]+)"/)||[])[1]||""}];
 const base=location.origin+location.pathname;
 const texts=await pool(list,async o=>o.bracketId===selId?curT:flight(await getDoc(base+"?bracket="+encodeURIComponent(o.bracketId))),4);
+/* Flo dual meet events: each bracket "bout" is a whole dual between two teams. Its 14 matches only load when you open the dual, so watch for that once, then ask the same way for the team's other duals. */
+if(/"participantType":"team"/.test(curT)){
+const EVm=curT.match(/"eventName":"((?:[^"\\]|\\.)*)"/),EVd=curT.match(/"eventStartDate":"(\d{4}-\d\d-\d\d)/);let EVN=C(document.title.split(" - ")[0]);try{if(EVm)EVN=C(JSON.parse('"'+EVm[1]+'"'))}catch(e){}const EVD=EVd?EVd[1]:"";
+const seen={},duals=[];list.forEach((o,i)=>{const bs=grab(texts[i]||"","bouts");if(Array.isArray(bs))bs.forEach(b=>{if(!b||!b.top||!b.bottom||seen[b.id])return;seen[b.id]=1;duals.push({id:String(b.id||""),n:C(b.matchNumber),round:C(b.roundName),mat:C(o.text),A:C(b.top.name||b.top.displayName),B:C(b.bottom.name||b.bottom.displayName),fa:+b.top.score||0,fb:+b.bottom.score||0,done:!!(b.top.winner||b.bottom.winner)||b.state==="completed"})})});
+const teams=[...new Set(duals.flatMap(d=>[d.A,d.B]).filter(Boolean))].sort();
+let who="";try{who=localStorage.getItem("grabResultsTeam")||""}catch(e){}
+const isT=(t,k)=>{t=C(t).toLowerCase();return !!k&&(t===k||t.startsWith(k+" "))};
+who=C(prompt("Grab results: this is a dual meet event. Which team's duals? Type the team as Flo spells it.",who||"Westfield"));
+let mine=duals.filter(d=>d.done&&(isT(d.A,who.toLowerCase())||isT(d.B,who.toLowerCase())));
+if(!who||!mine.length){say("<b>Grab results v"+V+"</b><br>"+(who?"No finished duals found for "+who+".":"No team typed.")+"<br><span style='font-size:14px;color:#5d6a62'>Teams here: "+teams.join(", ")+"</span><br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
+try{localStorage.setItem("grabResultsTeam",who)}catch(e){}
+/* Reading one dual's matches from whatever the page loads: any list of bouts that each carry a weight and two sides. */
+const roots=t=>{const out=[];t=String(t||"");try{out.push(JSON.parse(t))}catch(e){t.split("\n").forEach(line=>{const i=line.indexOf(":");if(i<0)return;try{out.push(JSON.parse(line.slice(i+1)))}catch(e2){}})}return out};
+const SK=[["top","bottom"],["topParticipant","bottomParticipant"],["topAthlete","bottomAthlete"],["topWrestler","bottomWrestler"],["home","away"],["participant1","participant2"],["wrestler1","wrestler2"],["athlete1","athlete2"]];
+const sidesOf=x=>{for(const[a,b]of SK)if(x[a]&&x[b]&&typeof x[a]==="object"&&typeof x[b]==="object")return[x[a],x[b]];return null};
+const nmOf=o=>{if(!o||typeof o!=="object")return"";let s=o.displayName||o.name||o.fullName||"";if(!s&&(o.firstName||o.lastName))s=(o.firstName||"")+" "+(o.lastName||"");if(s&&typeof s==="string")return C(s);for(const k of["athlete","wrestler","participant","entry","person"])if(o[k]){const x=nmOf(o[k]);if(x)return x}return""};
+const tmOf=o=>{if(!o||typeof o!=="object")return"";const t=o.team||o.teamName||o.displayTeamName||o.schoolName||"";if(typeof t==="string")return C(t);if(t&&typeof t==="object")return C(t.name||t.displayName||"");for(const k of["athlete","wrestler","participant","entry"])if(o[k]){const x=tmOf(o[k]);if(x)return x}return""};
+const num3=v=>{const m=String(v==null?"":v).match(/\b(\d{2,3})\b/);return m&&+m[1]>=60&&+m[1]<=300?+m[1]:0};
+const wtOf=(x,d)=>{if(!x||typeof x!=="object"||d>2)return 0;for(const[k,v]of Object.entries(x)){if(!/weight/i.test(k))continue;if(typeof v==="number"||typeof v==="string"){const w=num3(v);if(w)return w}else if(v&&typeof v==="object"){const w=num3(v.name||v.text||v.label||v.displayName||v.value||v.weight)||wtOf(v,d+1);if(w)return w}}return 0};
+const isWin=(x,s,i)=>{if(s.winner===true||s.isWinner===true||s.won===true)return true;const wi=x.winnerId||x.winnerParticipantId||x.winningParticipantId;if(wi&&(wi===s.id||wi===s.participantId))return true;const ws=String(x.winner||x.winnerSide||"").toLowerCase();return ws===(i?"bottom":"top")};
+const boutsIn=t=>{let best=null;const vis=new Set();const walk=(o,d)=>{if(!o||typeof o!=="object"||d>14||vis.has(o))return;vis.add(o);if(Array.isArray(o)){const ok=o.filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&sidesOf(x)&&wtOf(x,0));if(ok.length>=3&&(!best||ok.length>best.length))best=ok;o.forEach(x=>walk(x,d+1));return}Object.values(o).forEach(v=>walk(v,d+1))};roots(t).forEach(r=>walk(r,0));return best};
+const rowOf=(x,d)=>{const sd=sidesOf(x);let[a,b]=sd;let ia=0;const ta=tmOf(a),tb=tmOf(b);if((ta&&isT(ta,d.B.toLowerCase())&&!isT(ta,d.A.toLowerCase()))||(tb&&isT(tb,d.A.toLowerCase())&&!isT(tb,d.B.toLowerCase()))){[a,b]=[b,a];ia=1}
+const wa=isWin(x,a,ia),wb=isWin(x,b,1-ia);let lab=x.winType||x.resultLabel||x.result||x.resultType||x.decisionType||x.victoryType||"";if(lab&&typeof lab==="object")lab=lab.abbreviation||lab.shortName||lab.name||lab.code||"";lab=C(lab).toUpperCase();
+const r=RES(lab==="F"?"F":lab)||{t:"",d:""};const ck=x.clock&&typeof x.clock==="object"?x.clock:{};const tm=C(ck.time||x.time||x.fallTime||"");
+const sa=+(a.score!=null?a.score:a.points!=null?a.points:0)||0,sb=+(b.score!=null?b.score:b.points!=null?b.points:0)||0;
+let win=wa?"a":wb?"b":"";if(!win&&/^DFF/.test(lab))win="dff";if(!win&&["DEC","MD","TF"].includes(r.t)&&sa!==sb)win=sa>sb?"a":"b";
+let dd="";const W=win==="a"?[sa,sb]:[sb,sa];if(["DEC","MD","TF"].includes(r.t)&&(sa||sb))dd=W[0]+"-"+W[1];if((r.t==="FALL"||r.t==="TF")&&tm)dd=C(dd+" "+tm);if(r.t==="DEC"&&/^(SV|TB|UTB|OT)/i.test(ck.period||""))dd=C(dd+" "+ck.period);if(!dd&&r.d&&r.t!=="DEC")dd=r.d;
+return{id:String(x.id||x.boutId||""),w:String(wtOf(x,0)),n1:nmOf(a),n2:nmOf(b),win,t:win==="dff"?"":(r.t||"DEC"),d:dd,p:[0,0],txt:lab}};
+/* Backup: read the dual that's open on screen, row by row. */
+const domRows=()=>{const leaf=[...document.querySelectorAll("body *")].filter(e=>!e.children.length);const tag=leaf.find(e=>/^Dual\s*#\s*\d+$/i.test(C(e.textContent)));if(!tag)return null;const n=C(tag.textContent).replace(/\D/g,"");
+let p=tag;while(p&&p!==document.body&&(String(p.innerText||"").match(/\b\d{2,3}\s*lbs\b/gi)||[]).length<3)p=p.parentElement;if(!p||p===document.body)return null;
+const badges=[...p.querySelectorAll("*")].filter(e=>!e.children.length&&/^\d{2,3}\s*lbs$/i.test(C(e.textContent)));const cnt=e=>badges.filter(x=>e.contains(x)).length;
+const resRe=/^(F|FALL|PIN|TF|MD|DEC|M?FF|FOR|DFF|INJ|DEF|DQ|NC|SV|TB|UTB|OT|BYE)\b/i;
+const sat=bx=>{let best=0;[bx,...bx.querySelectorAll("*")].forEach(e=>{const cn=String(e.className&&e.className.baseVal!=null?e.className.baseVal:e.className||"");if(/winner/i.test(cn)){best=2;return}const cs=getComputedStyle(e);const bl=parseFloat(cs.borderLeftWidth)>0&&cs.borderLeftStyle!=="none",bt=parseFloat(cs.borderTopWidth)>0&&cs.borderTopStyle!=="none";for(const c of[bl?cs.borderLeftColor:"",bt?cs.borderTopColor:"",cs.backgroundColor]){const m=String(c).match(/\d+(\.\d+)?/g);if(!m||m.length<3||(m[3]!=null&&+m[3]<0.2))continue;const v=m.slice(0,3).map(Number);if(Math.max(...v)-Math.min(...v)>70)best=Math.max(best,1)}});return best};
+const rows=badges.map(bd=>{let r=bd;while(r.parentElement&&r.parentElement!==p&&cnt(r.parentElement)===1)r=r.parentElement;
+const lines=[...r.querySelectorAll("*")].filter(e=>!e.children.length).map(e=>C(e.textContent)).filter(Boolean);const rest=lines.filter(x=>x!=="-"&&!/^\d{2,3}\s*lbs$/i.test(x));const lab=C(rest.find(x=>resRe.test(x))||"");const names=rest.filter(x=>x!==lab&&!/^\d+$/.test(x)&&!/^(w|winner)$/i.test(x));const sc=rest.filter(x=>/^\d+$/.test(x)).map(Number);
+const els=names.slice(0,2).map(nm=>[...r.querySelectorAll("*")].find(e=>!e.children.length&&C(e.textContent)===nm));
+const box=(e,o)=>{let q=e;while(q&&q.parentElement&&q.parentElement!==r&&!(o&&q.parentElement.contains(o)))q=q.parentElement;return q};
+const bx=[els[0]&&box(els[0],els[1]),els[1]&&box(els[1],els[0])];const s0=bx[0]?sat(bx[0]):0,s1=bx[1]?sat(bx[1]):0;
+const rr=RES(lab)||{t:"",d:""};const sa=sc[0]||0,sb=sc[1]||0;
+let win=s0>s1?"a":s1>s0?"b":"";if(!win&&/^DFF/i.test(lab))win="dff";if(!win&&sa!==sb)win=sa>sb?"a":"b";
+let dd="";const W=win==="a"?[sa,sb]:[sb,sa];if(["DEC","MD","TF"].includes(rr.t)&&(sa||sb))dd=W[0]+"-"+W[1];if((rr.t==="FALL"||rr.t==="TF")&&rr.d)dd=C(dd+" "+rr.d);
+return{w:C(bd.textContent).replace(/\D/g,""),n1:names[0]||"",n2:names[1]||"",win,t:win==="dff"?"":(rr.t||"DEC"),d:dd,p:[0,0],txt:lab,how:s0!==s1?"style":"score"}});
+return{n,rows}};
+const PTS={FALL:6,FORF:6,DEF:6,DQ:6,TF:5,MD:4,DEC:3};
+const mk=(d,rows,how)=>{rows.forEach(r=>{const q=PTS[r.t]||0;r.p=r.win==="a"?[q,0]:r.win==="b"?[0,q]:[0,0]});const tot=rows.reduce((s,r)=>[s[0]+r.p[0],s[1]+r.p[1]],[0,0]);
+return{v:V,kind:"dualResults",site:"FloWrestling",source:location.origin+location.pathname+"#dual-"+(d.id||d.n),event:EVN+(d.round?" · "+d.round:""),date:EVD,teams:[d.A,d.B],abbr:[d.A,d.B],rows:rows.filter(r=>r.w),final:[d.fa,d.fb],scoring:null,how,adds:tot[0]===d.fa&&tot[1]===d.fb,saved:new Date().toISOString()}};
+/* Watch what the page loads when a dual opens. */
+const of=window.fetch;let done;const got=new Promise(r=>done=r);
+window.fetch=function(u,o){const pr=of.apply(this,arguments);try{const url=typeof u==="string"?u:(u&&u.url)||String(u);const h={};const hs=(o&&o.headers)||(u&&u.headers);if(hs)new Headers(hs).forEach((v,k)=>{h[k]=v});const body=o&&o.body!=null?o.body:null;const meth=(o&&o.method)||(u&&u.method)||"GET";
+pr.then(r=>r.clone().text().then(t=>{const bs=boutsIn(t);if(bs)done({url,h,body,meth,bs})},()=>{}),()=>{})}catch(e){}return pr};
+say("<b>Grab results v"+V+"</b><br>Found "+mine.length+" "+who+" dual"+(mine.length===1?"":"s")+": "+mine.map(d=>"#"+d.n+" vs "+(isT(d.A,who.toLowerCase())?d.B:d.A)).join(", ")+".<br><b>Now tap one of them on the bracket</b> so its matches open (switch mats if you need to). If one is already open, close it and tap it again.<br><button style='"+btn+"' id='grO'>Use the one that's open</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grS'>Cancel</button>");box.style.top="auto";box.style.bottom="10px";
+const cap=await Promise.race([got,new Promise(r=>{box.querySelector("#grO").onclick=()=>r("dom");box.querySelector("#grS").onclick=()=>r(null)})]);window.fetch=of;box.style.top="10px";box.style.bottom="auto";
+if(!cap){box.remove();return}
+const outD=[],fails=[];let info="";
+if(cap==="dom"){const dr=domRows();const d=dr&&mine.find(x=>x.n===dr.n)||dr&&duals.find(x=>x.n===dr.n);if(!dr||!dr.rows.length||!d){say("<b>Grab results v"+V+"</b><br>Couldn't find an open dual on the page. Tap a dual so its matches show, then tap the bookmark again.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}outD.push(mk(d,dr.rows,"screen"));info="Read from the screen."}
+else{let bodyT=typeof cap.body==="string"?cap.body:"",form=0;if(!bodyT&&cap.body&&cap.body.forEach){const f=[];cap.body.forEach((v,k)=>f.push([k,String(v)]));bodyT=JSON.stringify(f);form=1}
+const inReq=d=>!!d.id&&(bodyT.includes(d.id)||cap.url.includes(d.id));let d0=duals.find(inReq);
+if(!d0){await new Promise(r=>setTimeout(r,800));const dr=domRows();if(dr)d0=duals.find(x=>x.n===dr.n)}
+if(!d0&&mine.length===1)d0=mine[0];
+if(!d0){say("<b>Grab results v"+V+"</b><br>Got the matches but couldn't tell which dual they belong to. Close the dual, tap the bookmark again, and use the one that's open.<br><button style='"+btn+"' id='grX'>Close</button>");box.querySelector("#grX").onclick=()=>box.remove();return}
+outD.push(mk(d0,cap.bs.map(x=>rowOf(x,d0)),"data"));
+const rest=mine.filter(d=>d.id!==d0.id);
+if(rest.length&&inReq(d0)){await pool(rest,async d=>{const sw=s=>s.split(d0.id).join(d.id);let body=null;if(cap.body!=null){body=sw(bodyT);if(form){const fd=new FormData;JSON.parse(body).forEach(([k,v])=>fd.append(k,v));body=fd}}
+const r=await of(sw(cap.url),{method:cap.meth,credentials:"include",headers:cap.h,body:cap.meth==="GET"?undefined:body});const bs=boutsIn(await r.text());if(!bs){fails.push(d);return}outD.push(mk(d,bs.map(x=>rowOf(x,d)),"data"))},3,"Getting duals")}
+else fails.push(...rest)}
+/* Move-by-move scoring: Flo loads it when a match is opened. Watch for that once (you tap a match in the open dual), then ask the same way for every other match. */
+const scR=[];outD.forEach(D=>D.rows.forEach(r=>{if(r.id&&(r.win==="a"||r.win==="b")&&r.t!=="FORF")scR.push(r)}));let SCD=null;
+if(scR.length){const rsc=t=>{for(const line of String(t).split("\n")){const i=line.indexOf(":");if(i<0)continue;try{const j=JSON.parse(line.slice(i+1));if(j&&j.bout&&Array.isArray(j.transcript))return j}catch(e){}}return null};
+const of2=window.fetch;let dn;const gt=new Promise(r=>dn=r);
+window.fetch=function(u,o){const pr=of2.apply(this,arguments);try{const h={};if(o&&o.headers)new Headers(o.headers).forEach((v,k)=>{h[k]=v});if(o&&o.body!=null)pr.then(r=>r.clone().text().then(t=>{const j=rsc(t);if(j)dn({url:typeof u==="string"?u:u.url,h,body:o.body,meth:o.method||"POST",j})},()=>{}),()=>{})}catch(e){}return pr};
+say("<b>Grab results v"+V+"</b><br>Got "+outD.length+" dual"+(outD.length===1?"":"s")+". <b>For takedowns, escapes and near falls, tap any finished match in the open dual</b> so its scoring shows. The rest will follow.<br><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grS'>Skip scoring</button>");box.style.top="auto";box.style.bottom="10px";
+const c2=await Promise.race([gt,new Promise(r=>box.querySelector("#grS").onclick=()=>r(null))]);window.fetch=of2;box.style.top="10px";box.style.bottom="auto";
+SCD={asked:scR.length,ok:0,tapped:!!c2};
+if(c2){const cid=String(c2.j.bout.id||"");let bodyT=typeof c2.body==="string"?c2.body:"",form=0;if(!bodyT&&c2.body&&c2.body.forEach){const f=[];c2.body.forEach((v,k)=>f.push([k,String(v)]));bodyT=JSON.stringify(f);form=1}
+const key=[cid,...scR.map(r=>r.id)].find(k=>k&&(bodyT.includes(k)||c2.url.includes(k)))||"";SCD.key=key?(key===cid?"result id":"dual match id"):"none";
+const last=n=>C(n).toLowerCase().split(" ").pop();
+if(key)await pool(scR,async r=>{let j;if(r.id===key||r.id===cid)j=c2.j;else{const sw=x=>x.split(key).join(r.id);let body=sw(bodyT);if(form){const fd=new FormData;JSON.parse(body).forEach(([k,v])=>fd.append(k,v));body=fd}
+const rs=await of2(sw(c2.url),{method:c2.meth,credentials:"include",headers:c2.h,body});j=rsc(await rs.text());if(!j)return;const jid=String(j.bout.id||"");if(key===cid?jid!==r.id:jid===cid)return}
+const ta=j.topAthlete||{},tl=C(ta.lastName||"").toLowerCase()||last((ta.firstName||"")+" "+(ta.lastName||""));const top=tl&&last(r.n2)===tl&&last(r.n1)!==tl?"b":"a",bot=top==="a"?"b":"a";
+const x=[];j.transcript.forEach(e=>{[[e.topEventParticipantEntry,top],[e.bottomEventParticipantEntry,bot]].forEach(([en,sd])=>{if(!en||en.isNotice)return;const id=String(en.entryTypeId||"");let nm=C(en.entryTypeName);const nf=id.match(/near-?fall-(\d)/i);if(nf)nm="Nearfall "+nf[1];
+const pm=String(e.periodType||"").match(/^period-(\d)$/);x.push([en.isChoice&&pm?"Choice "+pm[1]:C(e.periodName),e.clock==null?null:+e.clock,sd,nm,+en.points||0])})});
+r.x=x;SCD.ok++},4,"Getting scoring")}}
+outD.forEach(D=>{D.scoring=SCD});
+outD.sort((a,b)=>a.source.localeCompare(b.source));
+const T=JSON.stringify(outD.length===1?outD[0]:{v:V,kind:"dualSet",site:"FloWrestling",event:EVN,date:EVD,duals:outD,saved:new Date().toISOString()});
+const line=x=>x.teams[0]+" "+x.final[0]+", "+x.teams[1]+" "+x.final[1]+" · "+x.rows.length+" bouts"+(x.adds?"":" <span style='color:#a86400'>(points don't add up, check it)</span>");
+say("<b>Grab results v"+V+"</b><br>"+outD.map(line).join("<br>")+(fails.length?"<br><span style='color:#a86400'>Couldn't get: "+fails.map(d=>"#"+d.n).join(", ")+". Open each one and grab it on its own.</span>":"")+(SCD?"<br>Scoring: "+(SCD.tapped?SCD.ok+" of "+SCD.asked+" matches":"skipped"):"")+(info?"<br><span style='font-size:14px;color:#5d6a62'>"+info+"</span>":"")+"<br><span style='font-size:14px;color:#5d6a62'>In the scorer: Import results, Paste.</span><br><button style='"+btn+"' id='grC'>Copy</button><button style='"+btn+"' id='grF'>Save file</button><button style='"+btn.replace("#1d7a3e","#5d6a62")+"' id='grX'>Close</button><div id='grM' style='font-size:14px;margin-top:6px'></div>");
+const msg=t=>box.querySelector("#grM").textContent=t;const name="duals-"+(EVN.replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event")+".json";
+box.querySelector("#grC").onclick=()=>{const ok2=()=>msg("Copied. Now paste it in the scorer.");const fb=()=>{const ta=document.createElement("textarea");ta.value=T;ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok2()}catch(e){msg("Couldn't copy. Use Save file.")}ta.remove()};navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(T).then(ok2,fb):fb()};
+box.querySelector("#grF").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([T],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg("Saved "+name+".")};
+box.querySelector("#grX").onclick=()=>box.remove();return}
 let maxPl=0;
 const ws=list.map((o,i)=>{const t=texts[i];if(!t)return null;const bouts=grab(t,"bouts");if(!Array.isArray(bouts))return null;
 const by={};bouts.forEach(b=>by[b.id]=b);const cons=new Set();bouts.forEach(b=>{if(b.loserTo)cons.add(b.loserTo)});let ch=true;while(ch){ch=false;bouts.forEach(b=>{if(cons.has(b.id)&&b.winnerTo&&!cons.has(b.winnerTo)){cons.add(b.winnerTo);ch=true}})}
