@@ -752,6 +752,23 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rpos { font-style: normal; color: #f0a840; font-weight: 700; }
 #rPos button[aria-pressed="true"] { background: #f0a840; color: #000; border-color: #f0a840; }
 #rH button:disabled, #rA button:disabled { opacity: .28; }
+/* Each wrestler's scoring, under their buttons. Tap one to fix it; + adds a missed one. */
+.rmv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; max-height: 80px; overflow-y: auto; padding-top: 2px; }
+.rcol.a .rmv { justify-content: flex-end; }
+.rcol .rmv button { flex: none; min-height: 32px; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rcol.h .rmv button { background: rgba(76,194,116,.26); } .rcol.a .rmv button { background: rgba(240,87,94,.26); }
+.rcol .rmv button small { display: block; font-size: 10px; font-weight: 500; opacity: .75; }
+.rcol .rmv button.c { background: #222a25; color: #cfd8d2; }
+.rcol .rmv button.add { background: transparent; border: 1px dashed #5d6a62; color: #c8d0ca; }
+.rcol .rmv button[aria-pressed="true"] { box-shadow: 0 0 0 2px #f0a840; }
+.rfix { margin: 0 10px 10px; background: #1b221e; border: 1px solid #f0a840; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.rfix .rfx-t { font-weight: 600; font-size: 14px; text-align: center; }
+.rfix .rfx-t.h, .rfix .rfx-r span.h { color: #6fdc94; } .rfix .rfx-t.a, .rfix .rfx-r span.a { color: #ff8a8f; }
+.rfix .rfx-r { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.rfix .rfx-r span { font-weight: 700; font-size: 13px; width: 100%; text-align: center; }
+.rfix button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #333d37; background: #222a25; color: #f2f5f2; font-weight: 600; cursor: pointer; }
+.rfix .rfx-r.h button { border-color: #1d7a3e; } .rfix .rfx-r.a button { border-color: #c4262e; }
+.rfix button.del { border-color: #f0575e; color: #ff8a8f; } .rfix button.swap { border-color: #f0a840; color: #f0a840; }
 /* ==== Quiet light theme, everywhere but Live score ==== */
 :root { --board: #ffffff; --board-fg: #16201a; --board-muted: #5d6a62; }
 #rec { --board: #070a08; --board-fg: #f2f5f2; --board-muted: #7f8c84; }
@@ -1155,6 +1172,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         </div>
         <div class="rcol a" id="rA"></div>
       </div>
+      <div class="rfix" id="rFix" hidden></div>
     </div>
   </div>
 </div>
@@ -2698,8 +2716,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     });
     return `<div class="rb-log">${rows.reverse().join("")}</div>`;
   }
-  // One wrestler's scoring, oldest first, as buttons on their side of the board. Penalty points show on the side that got them.
-  function boardMoves(b, t, s) {
+  // One wrestler's scoring, oldest first, under their buttons. Penalty points show on the side that got them. + adds a missed score.
+  function padMoves(b, t, s) {
     let per = 1; const lt = b.lt || [], out = [];
     t.items.forEach((it, k) => {
       if (it.mark) { per = it.mark; return; }
@@ -2710,53 +2728,75 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const tm = fmtLeft(lt[k]);
       out.push(`<button type="button"${it.p ? "" : ' class="c"'} data-ed="${k}"${on}>${esc(it.lab)}<small>${PER[per]}${tm ? " " + tm : ""}</small></button>`);
     });
-    return out.length ? `<div class="rb-mv">${out.join("")}</div>` : "";
+    const addOn = REC.ins && REC.ins.s === s ? ' aria-pressed="true"' : "";
+    out.push(`<button type="button" class="add" data-ins="${s}"${addOn} aria-label="Add a missed score">+ Missed<small>score</small></button>`);
+    return `<div class="rmv">${out.join("")}</div>`;
   }
-  // Fixing one scoring entry: change the move, give it to the other wrestler, or delete it.
-  function boardEditor(b, t) {
+  const padOpts = (b) => (isFree(b) ? RPADF.concat(RPADF2) : RPAD.concat(RPAD2)).filter(([q]) => q !== "fall");
+  const recNm = (b, x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
+  // The panel under the pad: fixing one entry, or adding a missed one.
+  function fixHTML(b, t) {
+    if (REC.ins) {
+      const at = Math.max(0, Math.min(b.log.length, REC.ins.at)), sides = REC.ins.s ? [REC.ins.s] : ["h", "a"];
+      let per = 1; t.items.slice(0, at).forEach((x) => { if (x.mark) per = x.mark; });
+      const nx = t.items[at], where = at < b.log.length && nx && !nx.mark ? `before ${esc(nx.lab || (nx.ch ? "the choice" : "the next score"))}` : `in ${PER[per]}`;
+      return `<span class="rfx-t">Add a missed score ${where}</span>` +
+        sides.map((x) => `<div class="rfx-r ${x}"><span class="${x}">${recNm(b, x)}</span>${padOpts(b).map(([q, l]) => `<button type="button" data-insmv="${x}${q}">${esc(l)}</button>`).join("")}</div>`).join("") +
+        `<div class="rfx-r"><button type="button" data-edact="x">Cancel</button></div>`;
+    }
     const k = REC.ed, e = b.log[k], it = t.items[k];
     if (e == null || !it || it.mark || it.fix) { REC.ed = -1; return ""; }
-    const nm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
     let per = 1; t.items.slice(0, k).forEach((x) => { if (x.mark) per = x.mark; });
+    const before = `<button type="button" data-edact="before">Add a missed score before this</button>`;
     if (it.ch) {
       const o = it.ch === "h" ? "a" : "h";
-      return `<div class="rb-ed"><span class="rb-edt ${it.ch}">${PER[per]} · ${nm(it.ch)} chose ${CHW[it.v]}</span><div class="rb-edr">` +
-        Object.keys(CHW).filter((v) => v !== it.v).map((v) => `<button type="button" data-edact="to:${v}">${CHW[v][0].toUpperCase() + CHW[v].slice(1)}</button>`).join("") +
-        `<button type="button" class="swap" data-edact="swap">${nm(o)}'s choice</button><button type="button" class="del" data-edact="del">Delete</button><button type="button" data-edact="x">Cancel</button></div></div>`;
+      return `<span class="rfx-t ${it.ch}">${PER[per]} · ${recNm(b, it.ch)} chose ${CHW[it.v]}</span><div class="rfx-r">` +
+        Object.keys(CHW).filter((v) => v !== it.v).map((v) => `<button type="button" data-edact="to:${v}">${CHW[v][0].toUpperCase() + CHW[v].slice(1)}</button>`).join("") + `</div>` +
+        `<div class="rfx-r"><button type="button" class="swap" data-edact="swap">${recNm(b, o)}'s choice</button><button type="button" class="del" data-edact="del">Delete</button>${before}<button type="button" data-edact="x">Cancel</button></div>`;
     }
-    const sd = e[0], o = sd === "h" ? "a" : "h", key = e.slice(1), free = isFree(b);
-    const opts = (free ? RPADF.concat(RPADF2) : RPAD.concat(RPAD2)).filter(([q]) => q !== "fall" && q !== key);
-    const tm = fmtLeft((b.lt || [])[k]), who = it.p ? it.to : it.s;
-    return `<div class="rb-ed"><span class="rb-edt ${who}">${PER[per]}${tm ? " " + tm : ""} · ${nm(sd)} · ${esc(it.lab)}${it.to !== sd ? ` (point to ${nm(it.to)})` : ""}</span>` +
-      `<div class="rb-edr">${opts.map(([q, l]) => `<button type="button" data-edact="to:${q}">${esc(l)}</button>`).join("")}</div>` +
-      `<div class="rb-edr"><button type="button" class="swap" data-edact="swap">Give to ${nm(o)}</button><button type="button" class="del" data-edact="del">Delete</button><button type="button" data-edact="x">Cancel</button></div></div>`;
+    const sd = e[0], o = sd === "h" ? "a" : "h", key = e.slice(1), tm = fmtLeft((b.lt || [])[k]), who = it.p ? it.to : it.s;
+    return `<span class="rfx-t ${who}">${PER[per]}${tm ? " " + tm : ""} · ${recNm(b, sd)} · ${esc(it.lab)}${it.to !== sd ? ` (point to ${recNm(b, it.to)})` : ""}</span>` +
+      `<div class="rfx-r">${padOpts(b).filter(([q]) => q !== key).map(([q, l]) => `<button type="button" data-edact="to:${q}">${esc(l)}</button>`).join("")}</div>` +
+      `<div class="rfx-r"><button type="button" class="swap" data-edact="swap">Give to ${recNm(b, o)}</button><button type="button" class="del" data-edact="del">Delete</button>${before}<button type="button" data-edact="x">Cancel</button></div>`;
+  }
+  // After any fix: the score box, team score and everyone watching update.
+  function recFixed() {
+    if (!REC.file && !REC.tour) { const bb = meet.bouts[REC.i]; if (bb.w === "dff") bb.w = ""; syncD(REC.i); const inp = $("d" + REC.i); if (inp) inp.value = bb.d; touched(); update(); }
+    recPaintPad();
   }
   function recEdit(act) {
     const b = recBout(), k = REC.ed, e = b.log[k];
-    if (e == null) { REC.ed = -1; REC.boardHTML = ""; return; }
+    if (act === "x") { REC.ed = -1; REC.ins = null; recPaintPad(); return; }
+    if (act === "before") { REC.ins = { at: k, s: "" }; REC.ed = -1; recPaintPad(); return; }
+    if (e == null) { REC.ed = -1; recPaintPad(); return; }
     let n = e;
-    if (act === "x") n = e;
-    else if (act === "del") n = null;
+    if (act === "del") n = null;
     else if (act === "swap") n = e[0] === "c" ? "c" + (e[1] === "h" ? "a" : "h") + e.slice(2) : (e[0] === "h" ? "a" : "h") + e.slice(1);
     else if (act.startsWith("to:")) n = e[0] === "c" ? "c" + e[1] + act.slice(3) : e[0] + act.slice(3);
     if (n === null) { b.log.splice(k, 1); if (Array.isArray(b.lt)) b.lt.splice(k, 1); }
     else if (LOGRE.test(n)) b.log[k] = n;
-    REC.ed = -1; REC.boardHTML = "";
-    if (act === "x") return;
-    if (!REC.file && !REC.tour) { const bb = meet.bouts[REC.i]; if (bb.w === "dff") bb.w = ""; syncD(REC.i); const inp = $("d" + REC.i); if (inp) inp.value = bb.d; touched(); update(); }
-    recPaintPad();
+    REC.ed = -1; recFixed();
+  }
+  // A missed score goes in where it happened (before the tag you picked), or at the end of the match so far.
+  function recInsert(e) {
+    const b = recBout(); if (!REC.ins || !LOGRE.test(e)) return;
+    const at = Math.max(0, Math.min(b.log.length, REC.ins.at));
+    if (!Array.isArray(b.lt)) b.lt = [];
+    while (b.lt.length < b.log.length) b.lt.push(null);
+    b.lt.length = b.log.length;
+    b.log.splice(at, 0, e); b.lt.splice(at, 0, null);
+    REC.ins = null; REC.ed = -1; recFixed();
   }
   function recBoard() {
     const b = recBout(), t = tally(b.log), ck = b.tm.m, lim = perLim(b, t.per) * 1000, left = Math.max(0, lim - tv(ck)), T = totals();
-    if (REC.ed == null) REC.ed = -1;
-    const moves = (s) => boardMoves(b, t, s);
+
     const sec = Math.ceil(left / 1000), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     const side = (s) => { const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caution ${c.C}` : "", c.P ? `Penalty ${c.P}` : ""].filter(Boolean).join(" · ");
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
-      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b>${moves(s)}<span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
+      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = (REC.tour ? `<div class="rb-team"><span>${esc(REC.label)}${isFree(b) ? " · Freestyle" : ""}</span></div>` : `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>`) +
       `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span></button>${side("a")}</div>` +
-      (REC.ed >= 0 ? boardEditor(b, t) : "") + `<div class="rb-wt">${esc(recLabel())}</div>`;
+      `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
   function recDraw() {
@@ -2998,8 +3038,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       $(s === "h" ? "rH" : "rA").innerHTML = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><span class="rcnt">${tags || "&nbsp;"}</span>` +
         (isFree(b) ? RPADF : RPAD).filter(([k]) => moveOk(b.log, s, k) && !done(b)).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>`).join("") +
         (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub"${done(b) ? " disabled" : ""}>${l}</button>`).join("") : "") +
-        `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`;
+        `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>` + padMoves(b, t, s);
     });
+    if (REC.ed == null) REC.ed = -1;
+    const fx = REC.ed >= 0 || REC.ins ? fixHTML(b, t) : ""; $("rFix").hidden = !fx; $("rFix").innerHTML = fx;
     const ck = b.tm.m, lim = perLim(b, t.per) * 1000, v = tv(ck), clk = $("rClk");
     // When the period's time is up, the clock button moves on to the next period.
     const over = !ck.at && v >= lim && !done(b) && t.per < 7;
@@ -3026,7 +3068,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function openRec(i, board) {
     if (!canWrite) return;
-    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false; REC.ed = -1;
+    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false; REC.ed = -1; REC.ins = null;
     // Live score: the same scoring pad with a big scoreboard instead of the camera, for scoring a real dual at the table.
     REC.board = !!board; $("rec").classList.toggle("boardmode", REC.board); $("rBoard").hidden = !REC.board; REC.boardHTML = "";
     $("rec").setAttribute("aria-label", REC.board ? "Live score" : "Record video");
@@ -3090,11 +3132,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     recForget(REC.rid); REC.blob = null; REC.saved = false; REC.closeArm = false; $("rDone").hidden = true; recUI(); recCheckRecover();
   });
   [["rPrev", -1], ["rNext", 1]].forEach(([id, d]) => $(id).addEventListener("click", () => {
-    const o = order(), k = Math.min(13, Math.max(0, o.indexOf(REC.i) + d)); REC.i = o[k]; REC.ed = -1; if (REC.file) REC.tmp = freshTmp(); recPaintPad();
+    const o = order(), k = Math.min(13, Math.max(0, o.indexOf(REC.i) + d)); REC.i = o[k]; REC.ed = -1; REC.ins = null; if (REC.file) REC.tmp = freshTmp(); recPaintPad();
   }));
   $("rec").addEventListener("click", (e) => {
     const ed = e.target.closest("[data-ed]");
-    if (ed && canWrite) { const k = Number(ed.dataset.ed); REC.ed = REC.ed === k ? -1 : k; REC.boardHTML = ""; return; }
+    if (ed && canWrite) { const k = Number(ed.dataset.ed); REC.ed = REC.ed === k ? -1 : k; REC.ins = null; recPaintPad(); return; }
+    const ins = e.target.closest("[data-ins]");
+    if (ins && canWrite) { const sd = ins.dataset.ins; REC.ins = REC.ins && REC.ins.s === sd ? null : { at: recBout().log.length, s: sd }; REC.ed = -1; recPaintPad(); return; }
+    const im = e.target.closest("[data-insmv]");
+    if (im && canWrite) { recInsert(im.dataset.insmv); return; }
     const ea = e.target.closest("[data-edact]");
     if (ea && canWrite) { recEdit(ea.dataset.edact); return; }
     const tg = e.target.closest("[data-rmore]");
@@ -3748,7 +3794,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 96";
+  const APP_VERSION = "Update 97";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
