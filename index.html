@@ -1301,21 +1301,28 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   // A small picture of where the wrestlers are, in team colors: both in stance for neutral, or referee's position with the top wrestler over the bottom one.
   function posSVG(pz) {
-    const G = "#4cc274", R = "#f0575e";
-    const fig = (c, cx, cy, d) => `<circle cx="${cx}" cy="${cy}" r="9" fill="${c}"/><path d="${d}" stroke="${c}" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const G = "#4cc274", R = "#f0575e", O = "#0b0f0d";
+    // One wrestler: a head and body parts [path, width], each with a dark edge so two wrestlers stay apart where they overlap.
+    const fig = (c, h, parts) => {
+      const seg = (w, col) => parts.map(([d, wd]) => `<path d="${d}" stroke="${col}" stroke-width="${wd + w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+      return `${seg(5, O)}<circle cx="${h[0]}" cy="${h[1]}" r="12" fill="${O}"/>${seg(0, c)}<circle cx="${h[0]}" cy="${h[1]}" r="9.5" fill="${c}"/>`;
+    };
+    const mir = (parts) => parts.map(([d, w]) => [d.replace(/([ML])(\d+) (\d+)/g, (m, c, x, y) => `${c}${120 - x} ${y}`), w]);
+    const mat = `<path d="M8 72 L112 72" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>`;
     let body;
     if (pz === "n") {
-      // Locked up: bent forward, a hand on the other's neck, the other hand at the elbow, wide stance.
-      const L = "M45 30 L36 48 M46 31 L64 27 M44 36 L58 43 M36 48 L26 57 L18 68 M36 48 L42 58 L40 68";
-      const mir = L.replace(/([ML])(\d+) (\d+)/g, (m, c, x, y) => `${c}${120 - x} ${y}`);
-      body = fig(G, 42, 18, L) + fig(R, 78, 18, mir);
+      // Collar tie: Westfield's hand behind the other's neck, the other wrestler with an inside tie and a hand at the elbow.
+      const legs = [["M32 49 L43 31", 14], ["M32 49 L42 58 L40 70", 10], ["M32 49 L23 59 L13 69", 10]];
+      const g = legs.concat([["M43 37 L50 46 L59 47", 7.5], ["M44 32 L56 29 L67 28", 7.5]]);
+      const r = mir(legs).concat([["M76 34 L66 39 L57 38", 7.5], ["M77 38 L71 48 L62 51", 7.5]]);
+      body = mat + fig(R, [79, 20], r) + fig(G, [41, 20], g);
     } else if (pz === "h" || pz === "a") {
-      // Referee's position: bottom on hands and knees, top kneeling at the side with the chest over the back.
+      // Referee's position: bottom on hands and knees, top kneeling at the side, one arm around the waist and one hand on the elbow.
       const top = pz === "h" ? G : R, bot = pz === "h" ? R : G;
-      body = fig(bot, 98, 42, "M88 44 L50 46 M86 46 L88 68 M78 46 L77 68 M50 46 L52 68 L32 68") +
-        fig(top, 63, 21, "M58 31 L40 50 M58 32 L66 56 M58 33 L84 54 M40 50 L32 68 L18 68 M40 50 L48 64");
+      body = mat + fig(bot, [99, 40], [["M52 47 L88 44", 14], ["M80 47 L79 70", 8], ["M87 47 L89 70", 8], ["M52 47 L55 69 L34 70", 10]]) +
+        fig(top, [59, 20], [["M42 52 L56 31", 13], ["M57 34 L68 46 L72 57", 7.5], ["M58 33 L76 42 L84 55", 7.5], ["M42 52 L33 69 L17 70", 10], ["M42 52 L50 62 L47 70", 10]]);
     } else return "";
-    return `<svg class="posimg" viewBox="0 0 120 74" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}">${body}</svg>`;
+    return `<svg class="posimg" viewBox="0 0 120 76" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}">${body}</svg>`;
   }
   // Only moves that can happen from where the wrestlers are: takedowns from neutral, escapes and reversals from
   // the bottom, near fall from the top. Stalling, cautions and penalties can come any time.
@@ -3946,7 +3953,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 105";
+  const APP_VERSION = "Update 106";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
