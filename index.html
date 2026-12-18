@@ -683,6 +683,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rl-s { text-align: right; font-variant-numeric: tabular-nums; color: #c8d0ca; }
 .rb-wt { text-align: center; font-size: 13px; color: #7f8c84; letter-spacing: .08em; text-transform: uppercase; }
 @container (max-aspect-ratio: 1/1) { .rb-main { grid-template-columns: 1fr 1fr; grid-template-areas: "c c" "h a"; } .rb-c { grid-area: c; } .rb-s.h { grid-area: h; } .rb-s.a { grid-area: a; } .rb-sc { font-size: clamp(72px, 24cqw, 200px); } .rb-time { font-size: clamp(72px, 24cqw, 200px); } }
+/* Short board (a phone with the pad open): shrink the clock and scores so the team score line stays on screen. */
+@container (max-height: 460px) { .rb-time { font-size: clamp(44px, 15cqh, 120px) !important; } .rb-sc { font-size: clamp(48px, 15cqh, 140px) !important; } .rb-s { padding: 6px 6px 4px; } .rb-main { gap: 6px; } }
 #rec button:disabled { opacity: .4; cursor: default; }
 .rtop { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
 .rwt { flex: 1; text-align: center; font-family: var(--display); font-size: 22px; font-weight: 700; white-space: nowrap; }
@@ -775,7 +777,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rslot { min-height: 44px; }
 .rposimg { --posbg: #000; } .rb-c { --posbg: #0c150f; }
 .rposimg { width: 112px; margin: 0 auto; } .rposimg:empty { display: none; }
-.rb-c .posimg { width: clamp(118px, 32cqw, 200px); margin: 2px auto 0; }
+.rb-c .posimg { width: clamp(72px, min(32cqw, 26cqh), 200px); margin: 2px auto 0; }
 #rec.boardmode .rposimg { display: none; }
 .rmid .rbtn:disabled { opacity: .35; cursor: default; }
 /* Clock button with a one-second nudge on each side. */
@@ -2628,7 +2630,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
 
   // ---- Video recording: camera frames drawn onto a canvas with a scorebug, and the canvas is recorded. ----
-  const REC = { open: false, i: 0, stream: null, facing: "environment", mr: null, chunks: [], blob: null, ext: "mp4", t0: 0, raf: 0, lock: null, dl: null, closeArm: false, file: false, url: "", tmp: null, ac: null, asrc: null, adest: null, tour: null, teams: null, label: "", more: { h: false, a: false } };
+  const REC = { open: false, i: 0, stream: null, facing: "environment", mr: null, chunks: [], blob: null, ext: "mp4", t0: 0, raf: 0, lock: null, dl: null, closeArm: false, file: false, url: "", tmp: null, ac: null, asrc: null, adest: null, tour: null, teams: null, label: "", more: { h: true, a: true } };
+  // The extra calls (stall, caution, penalty, fall and so on) show by default; hiding them is remembered on this device.
+  try { const mv = JSON.parse(localStorage.getItem("dualMeetScorer.moreCalls") || "null"); if (mv && typeof mv === "object") REC.more = { h: mv.h !== false, a: mv.a !== false }; } catch (e) {}
   // Main moves always show; calls and Fall sit behind More.
   const RPAD = [["T", "TD"], ["E", "Esc"], ["R", "Rev"], ["N2", "NF2"], ["N3", "NF3"], ["N4", "NF4"]];
   const RPAD2 = [["S", "Stall", 1], ["C", "Caut", 1], ["P", "Pen", 1], ["fall", "Fall", 1]];
@@ -3143,7 +3147,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       $(s === "h" ? "rH" : "rA").innerHTML = head + (REC.fix ? padMoves(b, t, s) :
         (isFree(b) ? RPADF : RPAD).map(([k, l]) => moveOk(b.log, s, k) && !done(b) ? `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>` : `<span class="rslot" aria-hidden="true"></span>`).join("") +
         (done(b) ? "" : (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
-        `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`));
+        `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Hide calls ▴" : "Calls · Fall ▾"}</button>`));
     });
     if (REC.ed == null) REC.ed = -1;
     if (!REC.fix) { REC.ed = -1; REC.ins = null; }
@@ -3319,7 +3323,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const ea = e.target.closest("[data-edact]");
     if (ea && canWrite) { recEdit(ea.dataset.edact); return; }
     const tg = e.target.closest("[data-rmore]");
-    if (tg) { const s = tg.dataset.rmore; REC.more[s] = !REC.more[s]; recPaintPad(); return; }
+    if (tg) { const on = !REC.more[tg.dataset.rmore]; REC.more = { h: on, a: on }; try { localStorage.setItem("dualMeetScorer.moreCalls", JSON.stringify(REC.more)); } catch (er) {} recPaintPad(); return; }
     if (e.target.closest("#rMore")) { const sh = $("rSheet"); sh.hidden = !sh.hidden; $("rMore").setAttribute("aria-expanded", String(!sh.hidden)); return; }
     if (!$("rSheet").hidden && !e.target.closest("#rSheet")) { $("rSheet").hidden = true; $("rMore").setAttribute("aria-expanded", "false"); }
     const x = e.target.closest("[data-ms]"); if (!x || x.disabled || !canWrite) return;
@@ -3969,7 +3973,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 109";
+  const APP_VERSION = "Update 110";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
