@@ -773,7 +773,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
 .posimg { display: block; width: 100%; height: auto; }
 .rslot { min-height: 44px; }
-.rposimg { width: 104px; margin: 0 auto; } .rposimg:empty { display: none; }
+.rposimg { --posbg: #000; } .rb-c { --posbg: #0c150f; }
+.rposimg { width: 112px; margin: 0 auto; } .rposimg:empty { display: none; }
 .rb-c .posimg { width: clamp(118px, 32cqw, 200px); margin: 2px auto 0; }
 #rec.boardmode .rposimg { display: none; }
 .rmid .rbtn:disabled { opacity: .35; cursor: default; }
@@ -1301,39 +1302,39 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return pos;
   }
   // A small picture of where the wrestlers are, in team colors: both in stance for neutral, or referee's position with the top wrestler over the bottom one.
+  // Position picture: pictogram wrestlers built from smooth tapered capsules between joints [x, y, radius], one team color each,
+  // far-side limbs a shade darker, and a thin gap in the background color where the front wrestler overlaps the back one.
+  const POS_N = { head: [69, 27, 7.2],
+    far: [[[60, 39, 3.6], [68, 52, 3.1], [78, 50, 2.6]], [[45, 57, 5.4], [33, 69, 4.1], [23, 80, 3.0], [18, 83, 2.2]]],
+    near: [[[61, 37, 7.6], [45, 56, 6.6]], [[46, 58, 5.8], [59, 67, 4.3], [58, 81, 3.1], [64, 83, 2.4]], [[63, 37, 3.8], [75, 42, 3.2], [86, 33, 2.6]]] };
+  const POS_BOT = { head: [128, 47, 7.2],
+    far: [[[108, 55, 3.5], [108, 67, 3.0], [109, 80, 2.6]], [[76, 58, 5.4], [80, 80, 4.0], [58, 82, 3.0]]],
+    near: [[[114, 51, 7.6], [73, 53, 7.0]], [[116, 56, 3.7], [117, 68, 3.1], [118, 80, 2.7]], [[72, 57, 5.8], [73, 80, 4.3], [51, 82, 3.1], [46, 80, 2.3]]] };
+  const POS_TOP = { head: [94, 30, 7.2],
+    far: [[[64, 55, 5.4], [69, 79, 4.1], [62, 82, 3.0]], [[88, 42, 3.6], [96, 54, 3.1], [101, 61, 2.6]]],
+    near: [[[89, 39, 7.6], [63, 51, 6.8]], [[61, 54, 5.8], [55, 80, 4.3], [38, 82, 3.1]], [[90, 41, 3.8], [104, 51, 3.2], [116, 63, 2.6]]] };
   function posSVG(pz) {
-    const G = "#2f9e5b", R = "#d93a43", O = "#0b0f0d", SK = "#d6a77f", SH = "#1c2120";
-    // A wrestler: tapered arms and legs, a singlet (torso and upper thighs) and headgear in team color, dark shoes,
-    // and a dark edge around everything so two wrestlers stay apart where they overlap. parts: [path, width, kind] (s skin, t singlet, f shoe).
-    const fig = (c, h, parts) => {
-      const col = (k) => (k === "t" ? c : k === "f" ? SH : SK);
-      const edge = parts.map(([d, w]) => `<path d="${d}" stroke="${O}" stroke-width="${w + 4.5}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
-      const fill = ["s", "f", "t"].map((k) => parts.filter((q) => q[2] === k).map(([d, w]) => `<path d="${d}" stroke="${col(k)}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("")).join("");
-      const [x, y, dir] = h;
-      const head = `<circle cx="${x}" cy="${y}" r="11.2" fill="${O}"/><circle cx="${x}" cy="${y}" r="9" fill="${SK}"/>` +
-        `<path d="M${x - 8.6} ${y - 1} A9 9 0 0 1 ${x + 8.6} ${y - 1}" stroke="${c}" stroke-width="3.2" fill="none"/><circle cx="${x - dir * 3}" cy="${y + 1.5}" r="3" fill="${c}"/>`;
-      return edge + fill + head;
+    const G = "#45b86c", R = "#e5484f", f = (n) => +n.toFixed(2);
+    const shade = (hex) => { const n = parseInt(hex.slice(1), 16); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * 0.72).toString(16).padStart(2, "0")).join(""); };
+    const capsule = ([x1, y1, r1], [x2, y2, r2]) => {
+      const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), c = `<circle cx="${x1}" cy="${y1}" r="${r1}"/><circle cx="${x2}" cy="${y2}" r="${r2}"/>`;
+      if (d <= Math.abs(r1 - r2) + 0.01) return c;
+      const t = Math.atan2(dy, dx), al = Math.acos((r1 - r2) / d), P = (x, y, r, sg) => [f(x + r * Math.cos(t + sg * al)), f(y + r * Math.sin(t + sg * al))];
+      const A1 = P(x1, y1, r1, 1), B1 = P(x2, y2, r2, 1), B2 = P(x2, y2, r2, -1), A2 = P(x1, y1, r1, -1);
+      return `<path d="M${A1} L${B1} A${r2} ${r2} 0 0 0 ${B2} L${A2} A${r1} ${r1} 0 1 0 ${A1}Z"/>` + c;
     };
-    const M = (parts) => parts.map(([d, w, k]) => [d.replace(/([ML])(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (m, c, x, y) => `${c}${+(120 - x).toFixed(1)} ${y}`), w, k]);
-    const arm = (a, b, c) => [[`M${a} L${b}`, 7, "s"], [`M${b} L${c}`, 5.8, "s"]];
-    const leg = (a, b, c, f) => [[`M${a} L${b}`, 9.5, "s"], [`M${b} L${c}`, 7.2, "s"], [`M${c} L${f}`, 5.5, "f"]];
-    const torso = (a, b) => [[`M${a} L${b}`, 14, "t"]], thigh = (a, b) => [[`M${a} L${b}`, 10.5, "t"]];
-    const mat = `<path d="M8 73 L112 73" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>`;
+    const chain = (pts, g) => pts.slice(1).map((q, k) => capsule([pts[k][0], pts[k][1], pts[k][2] + g], [q[0], q[1], q[2] + g])).join("");
+    const draw = (w, col, front) => {
+      const parts = (g) => w.far.map((c) => chain(c, g)).join("") + w.near.map((c) => chain(c, g)).join("") + `<circle cx="${w.head[0]}" cy="${w.head[1]}" r="${w.head[2] + g}"/>`;
+      return (front ? `<g fill="var(--posbg, #0b0f0d)">${parts(2)}</g>` : "") + `<g fill="${shade(col)}">${w.far.map((c) => chain(c, 0)).join("")}</g>` +
+        `<g fill="${col}">${w.near.map((c) => chain(c, 0)).join("")}<circle cx="${w.head[0]}" cy="${w.head[1]}" r="${w.head[2]}"/></g>`;
+    };
+    const mir = (w) => { const m = (q) => [160 - q[0], q[1], q[2]]; return { head: m(w.head), far: w.far.map((c) => c.map(m)), near: w.near.map((c) => c.map(m)) }; };
     let body;
-    if (pz === "n") {
-      // Collar tie: Westfield's hand behind the other's neck, the other wrestler with an inside tie and a hand at the elbow.
-      const legs = [...leg("32 49", "42 58", "40 69", "45 70"), ...leg("32 49", "23 59", "14 68", "18 70"), ...thigh("32 49", "36 53"), ...thigh("32 49", "28 53"), ...torso("43 31", "32 49")];
-      const g = [...arm("43 37", "50 46", "59 47"), ...arm("44 32", "56 29", "66 28"), ...legs];
-      const r = M([...legs, ...arm("43 37", "49 39", "57 41"), ...arm("43 38", "49 48", "58 51")]);
-      body = mat + fig(R, [79, 20, -1], r) + fig(G, [41, 20, 1], g);
-    } else if (pz === "h" || pz === "a") {
-      // Referee's position: bottom on hands and knees, top kneeling at the side with an arm around the waist and a hand on the elbow.
-      const top = pz === "h" ? G : R, bot = pz === "h" ? R : G;
-      const B = [...arm("87 47", "88 58", "89 69"), ...arm("80 47", "79 58", "79 69"), ...leg("52 47", "55 69", "38 70", "34 70"), ...thigh("52 47", "53 55"), ...torso("52 47", "88 44")];
-      const T = [...arm("57 34", "68 46", "72 57"), ...arm("58 33", "76 42", "84 55"), ...leg("42 52", "33 69", "20 70", "16 70"), ...leg("42 52", "50 62", "47 69", "52 70"), ...thigh("42 52", "38 59"), ...thigh("42 52", "46 57"), ...torso("42 52", "56 31")];
-      body = mat + fig(bot, [99, 40, 1], B) + fig(top, [59, 20, 1], T);
-    } else return "";
-    return `<svg class="posimg" viewBox="0 0 120 76" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}">${body}</svg>`;
+    if (pz === "n") body = draw(mir(POS_N), R, false) + draw(POS_N, G, true);
+    else if (pz === "h" || pz === "a") { const top = pz === "h" ? G : R, bot = pz === "h" ? R : G; body = draw(POS_BOT, bot, false) + draw(POS_TOP, top, true); }
+    else return "";
+    return `<svg class="posimg" viewBox="8 16 144 72" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}"><path d="M10 86 L150 86" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>${body}</svg>`;
   }
   // Only moves that can happen from where the wrestlers are: takedowns from neutral, escapes and reversals from
   // the bottom, near fall from the top. Stalling, cautions and penalties can come any time.
@@ -3964,7 +3965,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 107";
+  const APP_VERSION = "Update 108";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
