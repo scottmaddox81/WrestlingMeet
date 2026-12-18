@@ -699,7 +699,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rdone { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: #121714; }
 .rdone span { flex: 1 1 160px; font-weight: 600; }
 .rdone .go { background: #1d7a3e; border-color: #1d7a3e; }
-.rpad { display: grid; grid-template-columns: minmax(0,1fr) 92px minmax(0,1fr); gap: 8px; padding: 8px 10px 10px; }
+.rpad { display: grid; grid-template-columns: minmax(0,1fr) 136px minmax(0,1fr); gap: 8px; padding: 8px 10px 10px; }
+@media (max-width: 430px) { .rpad { grid-template-columns: minmax(0,1fr) 124px minmax(0,1fr); gap: 6px; } .rcol { grid-template-columns: repeat(2, minmax(0,1fr)) !important; } }
 .rcol { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; align-content: start; }
 .rcol .rnm { grid-column: 1 / -1; font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rcol.h .rnm { color: #4cc274; } .rcol.a .rnm { color: #f0575e; text-align: right; }
@@ -772,6 +773,10 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .radj { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .radj button { min-height: 40px; border-radius: 8px; border: 1px solid #f0a840; background: #2a2410; color: #f0a840; font-weight: 700; cursor: pointer; }
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
+/* Clock button with a one-second nudge on each side. */
+.rclkrow { display: grid; grid-template-columns: 30px minmax(0,1fr) 30px; gap: 3px; align-items: stretch; }
+.rclkrow #rClk { min-height: 42px; padding: 0 2px; font-size: 13px; line-height: 1.1; }
+.rnudge { min-height: 40px; border-radius: 8px; border: 1px solid #f0a840; background: #2a2410; color: #f0a840; font-weight: 700; font-size: 13px; padding: 0; cursor: pointer; }
 /* Each wrestler's scoring, under their buttons. Tap one to fix it; + adds a missed one. */
 .rmv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; max-height: 80px; overflow-y: auto; padding-top: 2px; }
 .rcol.a .rmv { justify-content: flex-end; }
@@ -1188,7 +1193,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
           <button type="button" class="rrec" id="rRec" aria-label="Start recording">Rec</button>
           <button type="button" class="rbtn go" id="rFin" hidden style="background:#1d7a3e;border-color:#1d7a3e">Finish</button>
           <div class="rtime" id="rTime"><b>2:00</b><small>P1</small></div>
-          <button type="button" class="rbtn" id="rClk" data-ms="clk">Start clock</button>
+          <div class="rclkrow"><button type="button" class="rnudge" data-ms="adj" data-d="-1" aria-label="Take one second off the clock">−1</button><button type="button" class="rbtn" id="rClk" data-ms="clk">Start clock</button><button type="button" class="rnudge" data-ms="adj" data-d="1" aria-label="Put one second back on the clock">+1</button></div>
           <div class="radj" id="rAdj" hidden><button type="button" data-ms="adj" data-d="-10">−10s</button><button type="button" data-ms="adj" data-d="10">+10s</button><button type="button" data-ms="adj" data-d="-1">−1s</button><button type="button" data-ms="adj" data-d="1">+1s</button></div>
           <button type="button" class="rbtn sub" id="rAdjBtn" data-adjt="1">± Time</button>
           <button type="button" class="rbtn" id="rUndo" data-ms="undo">Undo</button>
@@ -3917,7 +3922,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 102";
+  const APP_VERSION = "Update 103";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
