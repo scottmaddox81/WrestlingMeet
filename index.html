@@ -772,8 +772,9 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .radj button { min-height: 40px; border-radius: 8px; border: 1px solid #f0a840; background: #2a2410; color: #f0a840; font-weight: 700; cursor: pointer; }
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
 .posimg { display: block; width: 100%; height: auto; }
+.rslot { min-height: 44px; }
 .rposimg { width: 104px; margin: 0 auto; } .rposimg:empty { display: none; }
-.rb-c .posimg { width: clamp(96px, 26cqw, 170px); margin: 4px auto 0; }
+.rb-c .posimg { width: clamp(118px, 32cqw, 200px); margin: 2px auto 0; }
 #rec.boardmode .rposimg { display: none; }
 .rmid .rbtn:disabled { opacity: .35; cursor: default; }
 /* Clock button with a one-second nudge on each side. */
@@ -1301,26 +1302,36 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   // A small picture of where the wrestlers are, in team colors: both in stance for neutral, or referee's position with the top wrestler over the bottom one.
   function posSVG(pz) {
-    const G = "#4cc274", R = "#f0575e", O = "#0b0f0d";
-    // One wrestler: a head and body parts [path, width], each with a dark edge so two wrestlers stay apart where they overlap.
+    const G = "#2f9e5b", R = "#d93a43", O = "#0b0f0d", SK = "#d6a77f", SH = "#1c2120";
+    // A wrestler: tapered arms and legs, a singlet (torso and upper thighs) and headgear in team color, dark shoes,
+    // and a dark edge around everything so two wrestlers stay apart where they overlap. parts: [path, width, kind] (s skin, t singlet, f shoe).
     const fig = (c, h, parts) => {
-      const seg = (w, col) => parts.map(([d, wd]) => `<path d="${d}" stroke="${col}" stroke-width="${wd + w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
-      return `${seg(5, O)}<circle cx="${h[0]}" cy="${h[1]}" r="12" fill="${O}"/>${seg(0, c)}<circle cx="${h[0]}" cy="${h[1]}" r="9.5" fill="${c}"/>`;
+      const col = (k) => (k === "t" ? c : k === "f" ? SH : SK);
+      const edge = parts.map(([d, w]) => `<path d="${d}" stroke="${O}" stroke-width="${w + 4.5}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+      const fill = ["s", "f", "t"].map((k) => parts.filter((q) => q[2] === k).map(([d, w]) => `<path d="${d}" stroke="${col(k)}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("")).join("");
+      const [x, y, dir] = h;
+      const head = `<circle cx="${x}" cy="${y}" r="11.2" fill="${O}"/><circle cx="${x}" cy="${y}" r="9" fill="${SK}"/>` +
+        `<path d="M${x - 8.6} ${y - 1} A9 9 0 0 1 ${x + 8.6} ${y - 1}" stroke="${c}" stroke-width="3.2" fill="none"/><circle cx="${x - dir * 3}" cy="${y + 1.5}" r="3" fill="${c}"/>`;
+      return edge + fill + head;
     };
-    const mir = (parts) => parts.map(([d, w]) => [d.replace(/([ML])(\d+) (\d+)/g, (m, c, x, y) => `${c}${120 - x} ${y}`), w]);
-    const mat = `<path d="M8 72 L112 72" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>`;
+    const M = (parts) => parts.map(([d, w, k]) => [d.replace(/([ML])(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (m, c, x, y) => `${c}${+(120 - x).toFixed(1)} ${y}`), w, k]);
+    const arm = (a, b, c) => [[`M${a} L${b}`, 7, "s"], [`M${b} L${c}`, 5.8, "s"]];
+    const leg = (a, b, c, f) => [[`M${a} L${b}`, 9.5, "s"], [`M${b} L${c}`, 7.2, "s"], [`M${c} L${f}`, 5.5, "f"]];
+    const torso = (a, b) => [[`M${a} L${b}`, 14, "t"]], thigh = (a, b) => [[`M${a} L${b}`, 10.5, "t"]];
+    const mat = `<path d="M8 73 L112 73" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>`;
     let body;
     if (pz === "n") {
       // Collar tie: Westfield's hand behind the other's neck, the other wrestler with an inside tie and a hand at the elbow.
-      const legs = [["M32 49 L43 31", 14], ["M32 49 L42 58 L40 70", 10], ["M32 49 L23 59 L13 69", 10]];
-      const g = legs.concat([["M43 37 L50 46 L59 47", 7.5], ["M44 32 L56 29 L67 28", 7.5]]);
-      const r = mir(legs).concat([["M76 34 L66 39 L57 38", 7.5], ["M77 38 L71 48 L62 51", 7.5]]);
-      body = mat + fig(R, [79, 20], r) + fig(G, [41, 20], g);
+      const legs = [...leg("32 49", "42 58", "40 69", "45 70"), ...leg("32 49", "23 59", "14 68", "18 70"), ...thigh("32 49", "36 53"), ...thigh("32 49", "28 53"), ...torso("43 31", "32 49")];
+      const g = [...arm("43 37", "50 46", "59 47"), ...arm("44 32", "56 29", "66 28"), ...legs];
+      const r = M([...legs, ...arm("43 37", "49 39", "57 41"), ...arm("43 38", "49 48", "58 51")]);
+      body = mat + fig(R, [79, 20, -1], r) + fig(G, [41, 20, 1], g);
     } else if (pz === "h" || pz === "a") {
-      // Referee's position: bottom on hands and knees, top kneeling at the side, one arm around the waist and one hand on the elbow.
+      // Referee's position: bottom on hands and knees, top kneeling at the side with an arm around the waist and a hand on the elbow.
       const top = pz === "h" ? G : R, bot = pz === "h" ? R : G;
-      body = mat + fig(bot, [99, 40], [["M52 47 L88 44", 14], ["M80 47 L79 70", 8], ["M87 47 L89 70", 8], ["M52 47 L55 69 L34 70", 10]]) +
-        fig(top, [59, 20], [["M42 52 L56 31", 13], ["M57 34 L68 46 L72 57", 7.5], ["M58 33 L76 42 L84 55", 7.5], ["M42 52 L33 69 L17 70", 10], ["M42 52 L50 62 L47 70", 10]]);
+      const B = [...arm("87 47", "88 58", "89 69"), ...arm("80 47", "79 58", "79 69"), ...leg("52 47", "55 69", "38 70", "34 70"), ...thigh("52 47", "53 55"), ...torso("52 47", "88 44")];
+      const T = [...arm("57 34", "68 46", "72 57"), ...arm("58 33", "76 42", "84 55"), ...leg("42 52", "33 69", "20 70", "16 70"), ...leg("42 52", "50 62", "47 69", "52 70"), ...thigh("42 52", "38 59"), ...thigh("42 52", "46 57"), ...torso("42 52", "56 31")];
+      body = mat + fig(bot, [99, 40, 1], B) + fig(top, [59, 20, 1], T);
     } else return "";
     return `<svg class="posimg" viewBox="0 0 120 76" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}">${body}</svg>`;
   }
@@ -3125,7 +3136,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const pw = isFree(b) ? "" : posWord(posOf(b.log), s);
       const head = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><b class="rsc">${s === "h" ? t.h : t.a}</b><span class="rcnt">${tags || "&nbsp;"}</span>`;
       $(s === "h" ? "rH" : "rA").innerHTML = head + (REC.fix ? padMoves(b, t, s) :
-        (isFree(b) ? RPADF : RPAD).filter(([k]) => moveOk(b.log, s, k) && !done(b)).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>`).join("") +
+        (isFree(b) ? RPADF : RPAD).map(([k, l]) => moveOk(b.log, s, k) && !done(b) ? `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>` : `<span class="rslot" aria-hidden="true"></span>`).join("") +
         (done(b) ? "" : (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Less ▴" : "Calls · Fall ▾"}</button>`));
     });
@@ -3953,7 +3964,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 106";
+  const APP_VERSION = "Update 107";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
