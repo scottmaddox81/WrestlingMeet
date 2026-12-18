@@ -1704,11 +1704,29 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       if (k !== "m") { el.classList.toggle("warn", v >= lim * 0.75 && v < lim); el.classList.toggle("over", v >= lim); }
     });
   }
-  // Runs 4x a second: stops any timer that hits its limit, repaints clocks.
+  // When the match clock runs out: end the period the same way End period does. After period 1 or 2 that brings up the choice; after period 3 a match that isn't tied is over.
+  function autoEndPeriod(b) {
+    const t = tally(b.log); if (done(b)) return "";
+    if (periodEnds(t, b)) { finishBout(b); return done(b) ? "Time. Match over." : ""; }
+    if (t.per >= 7) return "";
+    logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 };
+    const nt = tally(b.log);
+    return choicePending(b, nt) ? `End of ${PER[t.per]}. Pick the ${PER[nt.per]} choice.` : `End of ${PER[t.per]}. ${PERFULL[nt.per] || PER[nt.per]} next.`;
+  }
+  // Runs 4x a second: stops any timer that hits its limit, ends the period when the match clock runs out, repaints clocks.
   function tick() {
-    let changed = false;
-    if (canWrite) meet.bouts.forEach((b) => TK.forEach((k) => { const x = b.tm[k]; if (x.at && tv(x) >= limOf(b, k)) { x.el = limOf(b, k); x.at = 0; changed = true; } }));
-    if (changed) update(); else paintClocks();
+    let changed = false, msg = "";
+    if (canWrite) meet.bouts.forEach((b, i) => TK.forEach((k) => {
+      const x = b.tm[k]; if (!x.at || tv(x) < limOf(b, k)) return;
+      x.el = limOf(b, k); x.at = 0; changed = true;
+      if (k === "m") { const m = autoEndPeriod(b); if (done(b)) { const inp = $("d" + i); if (inp) inp.value = b.d; } if (m && REC.open && !REC.file && !REC.tour && REC.i === i) msg = m; }
+    }));
+    if (canWrite && REC.open && (REC.file || REC.tour) && REC.tmp) {
+      const x = REC.tmp.tm.m, lim = limOf(REC.tmp, "m");
+      if (x.at && tv(x) >= lim) { x.el = lim; x.at = 0; msg = autoEndPeriod(REC.tmp); recPaintPad(); }
+    }
+    if (changed) { update(); if (REC.open) recPaintPad(); } else paintClocks();
+    if (msg) recToast(msg, 3500);
   }
   function msAction(i, el) {
     const b = meet.bouts[i], act = el.dataset.ms, s = el.dataset.s;
@@ -3813,7 +3831,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 98";
+  const APP_VERSION = "Update 99";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
