@@ -1311,7 +1311,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     far: [[[108, 55, 3.5], [108, 67, 3.0], [109, 80, 2.6]], [[76, 58, 5.4], [80, 80, 4.0], [58, 82, 3.0]]],
     near: [[[114, 51, 7.6], [73, 53, 7.0]], [[116, 56, 3.7], [117, 68, 3.1], [118, 80, 2.7]], [[72, 57, 5.8], [73, 80, 4.3], [51, 82, 3.1], [46, 80, 2.3]]] };
   const POS_TOP = { head: [94, 30, 7.2],
-    far: [[[64, 55, 5.4], [69, 79, 4.1], [62, 82, 3.0]], [[88, 42, 3.6], [96, 54, 3.1], [101, 61, 2.6]]],
+    far: [[[88, 42, 3.6], [96, 54, 3.1], [101, 61, 2.6]], [[64, 55, 5.4], [69, 79, 4.1], [62, 82, 3.0]]],
     near: [[[89, 39, 7.6], [63, 51, 6.8]], [[61, 54, 5.8], [55, 80, 4.3], [38, 82, 3.1]], [[90, 41, 3.8], [104, 51, 3.2], [116, 63, 2.6]]] };
   function posSVG(pz) {
     const G = "#45b86c", R = "#e5484f", f = (n) => +n.toFixed(2);
@@ -1324,15 +1324,19 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       return `<path d="M${A1} L${B1} A${r2} ${r2} 0 0 0 ${B2} L${A2} A${r1} ${r1} 0 1 0 ${A1}Z"/>` + c;
     };
     const chain = (pts, g) => pts.slice(1).map((q, k) => capsule([pts[k][0], pts[k][1], pts[k][2] + g], [q[0], q[1], q[2] + g])).join("");
-    const draw = (w, col, front) => {
-      const parts = (g) => w.far.map((c) => chain(c, g)).join("") + w.near.map((c) => chain(c, g)).join("") + `<circle cx="${w.head[0]}" cy="${w.head[1]}" r="${w.head[2] + g}"/>`;
-      return (front ? `<g fill="var(--posbg, #0b0f0d)">${parts(2)}</g>` : "") + `<g fill="${shade(col)}">${w.far.map((c) => chain(c, 0)).join("")}</g>` +
-        `<g fill="${col}">${w.near.map((c) => chain(c, 0)).join("")}<circle cx="${w.head[0]}" cy="${w.head[1]}" r="${w.head[2]}"/></g>`;
-    };
+    // far[0] is the far arm, far[1] the far leg. A front wrestler's far arm goes behind the other wrestler (around the waist,
+    // reaching for the far elbow), so it's drawn first; the rest is drawn after the other wrestler, with a thin gap around it.
+    const parts = (w, list, g) => list.map((c) => chain(c, g)).join("");
+    const headC = (w, g) => `<circle cx="${w.head[0]}" cy="${w.head[1]}" r="${w.head[2] + g}"/>`;
+    const whole = (w, col) => `<g fill="${shade(col)}">${parts(w, w.far, 0)}</g><g fill="${col}">${parts(w, w.near, 0)}${headC(w, 0)}</g>`;
+    const behind = (w, col) => `<g fill="${shade(col)}">${parts(w, [w.far[0]], 0)}</g>`;
+    const front = (w, col) => `<g fill="var(--posbg, #0b0f0d)">${parts(w, [w.far[1]].concat(w.near), 2)}${headC(w, 2)}</g>` +
+      `<g fill="${shade(col)}">${parts(w, [w.far[1]], 0)}</g><g fill="${col}">${parts(w, w.near, 0)}${headC(w, 0)}</g>`;
+    const scene = (back, bc, fr, fc) => behind(fr, fc) + whole(back, bc) + front(fr, fc);
     const mir = (w) => { const m = (q) => [160 - q[0], q[1], q[2]]; return { head: m(w.head), far: w.far.map((c) => c.map(m)), near: w.near.map((c) => c.map(m)) }; };
     let body;
-    if (pz === "n") body = draw(mir(POS_N), R, false) + draw(POS_N, G, true);
-    else if (pz === "h" || pz === "a") { const top = pz === "h" ? G : R, bot = pz === "h" ? R : G; body = draw(POS_BOT, bot, false) + draw(POS_TOP, top, true); }
+    if (pz === "n") body = scene(mir(POS_N), R, POS_N, G);
+    else if (pz === "h" || pz === "a") { const top = pz === "h" ? G : R, bot = pz === "h" ? R : G; body = scene(POS_BOT, bot, POS_TOP, top); }
     else return "";
     return `<svg class="posimg" viewBox="8 16 144 72" role="img" aria-label="${pz === "n" ? "Both wrestlers neutral" : "Referee's position"}"><path d="M10 86 L150 86" stroke="#2c3530" stroke-width="2.5" stroke-linecap="round"/>${body}</svg>`;
   }
@@ -3965,7 +3969,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 108";
+  const APP_VERSION = "Update 109";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
