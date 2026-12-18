@@ -767,6 +767,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 #rH button:disabled, #rA button:disabled { opacity: .28; }
 .rcol .rsc { grid-column: 1 / -1; font-family: var(--display); font-weight: 700; font-size: 44px; line-height: .9; font-variant-numeric: tabular-nums; }
 .rcol.h .rsc { color: #6fdc94; } .rcol.a .rsc { color: #ff8a8f; text-align: right; }
+#rec.boardmode .rcol .rsc { display: none; }
+/* The scoring so far, under each wrestler's name; tap one to fix it. */
+.rcol .rmv.seq { height: 66px; max-height: none; align-content: flex-start; padding-bottom: 2px; }
+.rcol .rmv.seq button { min-height: 28px; padding: 1px 7px; font-size: 11px; }
+.rcol .rmv.seq button small { font-size: 9px; }
+.rseq0 { font-size: 11px; color: #5d6a62; padding: 4px 0; }
 .rtime { display: flex; flex-direction: column; align-items: center; line-height: 1; padding: 2px 0; }
 .rtime b { font-family: var(--display); font-weight: 700; font-size: 34px; color: #f0a840; font-variant-numeric: tabular-nums; }
 .rtime small { font-size: 11px; color: #8f9c94; font-weight: 600; margin-top: 2px; }
@@ -2815,7 +2821,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return `<div class="rb-log">${rows.reverse().join("")}</div>`;
   }
   // One wrestler's scoring, oldest first, under their buttons. Penalty points show on the side that got them. + adds a missed score.
-  function padMoves(b, t, s) {
+  function padMoves(b, t, s, add = true) {
     let per = 1; const lt = b.lt || [], out = [];
     t.items.forEach((it, k) => {
       if (it.mark) { per = it.mark; return; }
@@ -2827,8 +2833,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       out.push(`<button type="button"${it.p ? "" : ' class="c"'} data-ed="${k}"${on}>${esc(it.lab)}<small>${PER[per]}${tm ? " " + tm : ""}</small></button>`);
     });
     const addOn = REC.ins && REC.ins.s === s ? ' aria-pressed="true"' : "";
-    out.push(`<button type="button" class="add" data-ins="${s}"${addOn} aria-label="Add a missed score">+ Missed<small>score</small></button>`);
-    return `<div class="rmv">${out.join("")}</div>`;
+    if (add) out.push(`<button type="button" class="add" data-ins="${s}"${addOn} aria-label="Add a missed score">+ Missed<small>score</small></button>`);
+    else if (!out.length) return `<div class="rmv seq"><span class="rseq0">No scoring yet</span></div>`;
+    return `<div class="rmv${add ? "" : " seq"}">${out.join("")}</div>`;
   }
   const padOpts = (b) => (isFree(b) ? RPADF.concat(RPADF2) : RPAD.concat(RPAD2)).filter(([q]) => q !== "fall");
   const recNm = (b, x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
@@ -3144,12 +3151,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caut ${c.C}` : "", c.P ? `Pen ${c.P}` : ""].filter(Boolean).join(" · ");
       const pw = isFree(b) ? "" : posWord(posOf(b.log), s);
       const head = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><b class="rsc">${s === "h" ? t.h : t.a}</b><span class="rcnt">${tags || "&nbsp;"}</span>`;
-      $(s === "h" ? "rH" : "rA").innerHTML = head + (REC.fix ? padMoves(b, t, s) :
+      $(s === "h" ? "rH" : "rA").innerHTML = head + (REC.fix ? padMoves(b, t, s) : padMoves(b, t, s, false) +
         (isFree(b) ? RPADF : RPAD).map(([k, l]) => moveOk(b.log, s, k) && !done(b) ? `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>` : `<span class="rslot" aria-hidden="true"></span>`).join("") +
         (done(b) ? "" : (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Hide calls ▴" : "Calls · Fall ▾"}</button>`));
     });
     if (REC.ed == null) REC.ed = -1;
+    document.querySelectorAll("#rec .rmv.seq").forEach((el) => { el.scrollTop = el.scrollHeight; });
     if (!REC.fix) { REC.ed = -1; REC.ins = null; }
     const fx = REC.ed >= 0 || REC.ins ? fixHTML(b, t) : REC.fix ? `<span class="rfixhint"><b>Fixing scores.</b> Tap any score above to change it, give it to the other wrestler, or delete it. Tap <b>+ Missed</b> to add one that wasn't scored.</span>` : "";
     $("rFix").hidden = !fx; $("rFix").innerHTML = fx;
@@ -3315,7 +3323,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const aj = e.target.closest("[data-adjt]");
     if (aj && canWrite) { REC.adj = !REC.adj; recPaintPad(); return; }
     const ed = e.target.closest("[data-ed]");
-    if (ed && canWrite) { const k = Number(ed.dataset.ed); REC.ed = REC.ed === k ? -1 : k; REC.ins = null; recPaintPad(); return; }
+    if (ed && canWrite) { const k = Number(ed.dataset.ed); REC.fix = true; REC.ed = REC.ed === k ? -1 : k; REC.ins = null; recPaintPad(); return; }
     const ins = e.target.closest("[data-ins]");
     if (ins && canWrite) { const sd = ins.dataset.ins; REC.ins = REC.ins && REC.ins.s === sd ? null : { at: recBout().log.length, s: sd }; REC.ed = -1; recPaintPad(); return; }
     const im = e.target.closest("[data-insmv]");
@@ -3973,7 +3981,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 110";
+  const APP_VERSION = "Update 111";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
