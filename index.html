@@ -765,14 +765,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 #rH button:disabled, #rA button:disabled { opacity: .28; }
 .rcol .rsc { grid-column: 1 / -1; font-family: var(--display); font-weight: 700; font-size: 44px; line-height: .9; font-variant-numeric: tabular-nums; }
 .rcol.h .rsc { color: #6fdc94; } .rcol.a .rsc { color: #ff8a8f; text-align: right; }
-#rec.boardmode .rcol .rsc { display: none; }
 .rtime { display: flex; flex-direction: column; align-items: center; line-height: 1; padding: 2px 0; }
 .rtime b { font-family: var(--display); font-weight: 700; font-size: 34px; color: #f0a840; font-variant-numeric: tabular-nums; }
 .rtime small { font-size: 11px; color: #8f9c94; font-weight: 600; margin-top: 2px; }
-#rec.boardmode .rtime { display: none; }
 .radj { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .radj button { min-height: 40px; border-radius: 8px; border: 1px solid #f0a840; background: #2a2410; color: #f0a840; font-weight: 700; cursor: pointer; }
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
+.rmid .rbtn:disabled { opacity: .35; cursor: default; }
 /* Clock button with a one-second nudge on each side. */
 .rclkrow { display: grid; grid-template-columns: 30px minmax(0,1fr) 30px; gap: 3px; align-items: stretch; }
 .rclkrow #rClk { min-height: 42px; padding: 0 2px; font-size: 13px; line-height: 1.1; }
@@ -1823,7 +1822,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   sheet.addEventListener("click", (e) => {
     if (!canWrite) return;
     const mbt = e.target.closest(".mbtn");
-    if (mbt) { const i = Number(mbt.closest(".bout").dataset.i); if (openMS.has(i)) openMS.delete(i); else openMS.add(i); update(false); return; }
+    // Match score opens this bout on the same scoring pad as Live score and video, so every scoring change is in one place.
+    if (mbt) { const i = Number(mbt.closest(".bout").dataset.i); openMS.delete(i); openRec(i, true); return; }
     const mx = e.target.closest("[data-ms]");
     if (mx) { if (!mx.disabled) msAction(Number(mx.closest(".bout").dataset.i), mx); return; }
     const tbtn = e.target.closest(".types button");
@@ -3103,7 +3103,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!REC.fix) { REC.ed = -1; REC.ins = null; }
     const fx = REC.ed >= 0 || REC.ins ? fixHTML(b, t) : REC.fix ? `<span class="rfixhint"><b>Fixing scores.</b> Tap any score above to change it, give it to the other wrestler, or delete it. Tap <b>+ Missed</b> to add one that wasn't scored.</span>` : "";
     $("rFix").hidden = !fx; $("rFix").innerHTML = fx;
-    const fb = $("rFixBtn"); fb.textContent = REC.fix ? "Done fixing" : "Fix score"; fb.classList.toggle("next", !!REC.fix); fb.hidden = !b.log.length && !REC.fix;
+    const fb = $("rFixBtn"); fb.textContent = REC.fix ? "Done fixing" : "Fix score"; fb.classList.toggle("next", !!REC.fix); fb.disabled = !b.log.length && !REC.fix;
     $("rAdj").hidden = !REC.adj; $("rAdjBtn").textContent = REC.adj ? "Done" : "± Time";
     recTimeShow();
     const ck = b.tm.m, lim = perLim(b, t.per) * 1000, v = tv(ck), clk = $("rClk");
@@ -3124,9 +3124,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     }
     const pz = posOf(b.log), pnm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
     $("rPos").innerHTML = [["n", "Neutral"], ["h", pnm("h") + " top"], ["a", pnm("a") + " top"]].map(([v, l]) => `<button type="button" data-ms="pos" data-v="${v}"${pz === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("");
-    $("rUndo").hidden = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
+    $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
-    const ep = $("rEndP"); ep.textContent = nextPerLabel(b, t); ep.hidden = (t.per >= 7 && !periodEnds(t, b)) || done(b) || !!ck.at || !v;
+    const ep = $("rEndP"); ep.textContent = nextPerLabel(b, t); ep.disabled = (t.per >= 7 && !periodEnds(t, b)) || done(b) || !!ck.at;
     const o = order(), k = o.indexOf(REC.i);
     $("rPrev").disabled = !!REC.tour || k <= 0; $("rNext").disabled = !!REC.tour || k >= 13;
   }
@@ -3922,7 +3922,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 103";
+  const APP_VERSION = "Update 104";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
