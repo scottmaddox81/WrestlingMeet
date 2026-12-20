@@ -720,19 +720,22 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 #rec.side90, #rec.side270 { inset: auto; top: 0; left: 0; width: var(--rH, 100vh); height: var(--rW, 100vw); transform-origin: top left; padding: 0 max(8px, env(safe-area-inset-top, 0px)); }
 #rec.side90 { transform: translateX(var(--rW, 100vw)) rotate(90deg); }
 #rec.side270 { transform: translateY(var(--rH, 100vh)) rotate(-90deg); }
-#rec.side90 .rbody, #rec.side270 .rbody { flex-direction: row; }
-#rec.side90 .rpad, #rec.side270 .rpad { width: 360px; flex: 0 0 auto; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; overflow-y: auto; }
-#rec.side90 .rmid, #rec.side270 .rmid { grid-column: 1 / -1; grid-row: 2; flex-direction: row; align-items: center; }
-#rec.side90 .rmid .rbtn, #rec.side270 .rmid .rbtn { flex: 1; }
-#rec.side90 .rrec, #rec.side270 .rrec { width: 52px; height: 52px; }
-#rec.side90 .rpad + .rfix, #rec.side270 .rpad + .rfix { margin-top: 0; }
-@media (orientation: landscape) and (max-height: 560px) {
-  .rbody { flex-direction: row; }
-  .rpad { width: 360px; flex: 0 0 auto; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; overflow-y: auto; }
-  .rmid { grid-column: 1 / -1; grid-row: 2; flex-direction: row; align-items: center; }
-  .rmid .rbtn { flex: 1; }
-  .rrec { width: 52px; height: 52px; }
-}
+/* Wide layout: a phone held sideways (turned by the app, or by the phone itself): picture on the left, a compact three-column pad on the right. */
+#rec.wide .rbody { flex-direction: row; min-height: 0; }
+#rec.wide .rbody > div:last-child { width: min(480px, 60%); flex: 0 0 auto; }
+#rec.wide .rpad { grid-template-columns: minmax(0,1fr) 120px minmax(0,1fr); align-content: start; padding: 6px 8px 8px; gap: 6px; }
+#rec.wide .rcol { gap: 5px; grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+#rec.wide .rcol button, #rec.wide .rslot { min-height: 36px; }
+#rec.wide .rcol .rsc { font-size: 30px; }
+#rec.wide .rnm { font-size: 12px; }
+#rec.wide .rcol .rmv.seq { height: 34px; }
+#rec.wide .rmid { gap: 4px; }
+#rec.wide .rmid .rbtn { min-height: 36px; font-size: 13px; }
+#rec.wide .rrec { width: 46px; height: 46px; }
+#rec.wide .rposimg { width: 78px; }
+#rec.wide .rtime b { font-size: 26px; }
+#rec.wide .rclkrow #rClk, #rec.wide .rnudge { min-height: 36px; }
+#rec.wide .rtop { padding-top: 4px; padding-bottom: 4px; }
 
 @media (max-width: 760px) {
   .head { display: none; }
@@ -781,6 +784,7 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
 .posimg { display: block; width: 100%; height: auto; }
 .rslot { min-height: 44px; }
+.rcol { align-content: start; }
 .rposimg { --posbg: #000; } .rb-c { --posbg: #0c150f; }
 .rposimg { width: 112px; margin: 0 auto; } .rposimg:empty { display: none; }
 .rb-c .posimg { width: clamp(72px, min(32cqw, 26cqh), 200px); margin: 2px auto 0; }
@@ -3246,6 +3250,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function applySide() {
     const r = $("rec"); r.style.setProperty("--rW", window.innerWidth + "px"); r.style.setProperty("--rH", window.innerHeight + "px");
     r.classList.toggle("side90", REC.side === "90"); r.classList.toggle("side270", REC.side === "270");
+    r.classList.toggle("wide", REC.side !== "0" || (window.innerWidth > window.innerHeight && window.innerHeight <= 560));
     $("rSide").textContent = SIDES[REC.sideSet] + (REC.sideSet === "auto" && REC.side !== "0" ? " · sideways" : ""); REC.boardHTML = "";
   }
   // Tilt reading: held upright in front of you, a sideways phone tilts about 90° left or right. Only counts when the screen itself didn't turn (rotation lock on).
@@ -3268,7 +3273,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else go();
   }
   applySide();
-  window.addEventListener("resize", () => { const r = $("rec"); r.style.setProperty("--rW", window.innerWidth + "px"); r.style.setProperty("--rH", window.innerHeight + "px"); });
+  window.addEventListener("resize", () => { const r = $("rec"); r.style.setProperty("--rW", window.innerWidth + "px"); r.style.setProperty("--rH", window.innerHeight + "px"); r.classList.toggle("wide", REC.side !== "0" || (window.innerWidth > window.innerHeight && window.innerHeight <= 560)); });
   $("rSide").addEventListener("click", () => {
     if (REC.mr) { recToast("Stop recording first, then change this.", 2500); return; }
     REC.sideSet = REC.sideSet === "auto" ? "0" : REC.sideSet === "0" ? "90" : REC.sideSet === "90" ? "270" : "auto";
@@ -3981,7 +3986,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 111";
+  const APP_VERSION = "Update 112";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
