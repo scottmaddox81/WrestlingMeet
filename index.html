@@ -933,6 +933,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 #statsCard table.stats td.n { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 15px; }
 #statsCard table.stats td.nm { min-width: 180px; } #statsCard table.stats td.nm small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.35; }
 #statsCard table.stats .pname { font-weight: 600; font-size: 15px; color: var(--fg); text-decoration: none; }
+#statsCard table.stats th.n, #statsCard table.stats td.n { text-align: center; width: auto; min-width: 52px; }
+#statsCard table.stats th.n { letter-spacing: .04em; padding-left: 8px; padding-right: 8px; }
+#statsCard .crit-wrap { padding-left: 0; }
+#statsCard table.stats th:first-child, #statsCard table.stats td.nm { padding-left: 14px; }
+#statsCard table.stats th:first-child, #statsCard table.stats td.nm { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; min-width: 0; width: 150px; max-width: 150px; box-shadow: 1px 0 0 var(--line); }
+#statsCard table.stats td.nm .pname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: left; }
+#statsCard table.stats td.nm small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #statsCard.nodual table.stats th:nth-child(10), #statsCard.nodual table.stats td:nth-child(10) { display: none; }
 #statsCard #statsNote { margin-top: 12px; font-size: 12px; }
 @media (min-width: 1000px) {
@@ -1049,7 +1056,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   </div>
   <div class="saved" id="oppPanel" hidden>
     <h2>Opponent rosters</h2>
-    <p class="hint pad">Import a lineup with the IndianaMat <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#lineup" target="_blank" rel="noopener">Grab lineup</a> bookmark (set up in Settings), or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches. Save <span class="myteam">Westfield</span>'s side once too: its ratings power the projected results.</p>
+    <p class="hint pad">Import a lineup with the IndianaMat <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#lineup" target="_blank" rel="noopener">Grab lineup</a> bookmark (set up in Settings), or paste text with one weight per line. Saved rosters fill the opponent's names in a meet, and their names pop up as you type once the opponent's team name matches. Save <span class="myteam">Westfield</span>'s side once too: its ratings power the projected results. To refresh everyone's ratings at once each week, use the <a href="https://scottmaddox81.github.io/WrestlingMeet/tools.html#ratings" target="_blank" rel="noopener">Grab ratings</a> bookmark and paste here.</p>
     <div class="pad oppin">
       <textarea class="txt" id="oppText" placeholder="Paste a lineup here" aria-label="Lineup text"></textarea>
       <div class="rfoot" style="border-top:0;padding:0">
@@ -4122,7 +4129,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 114";
+  const APP_VERSION = "Update 115";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -4606,6 +4613,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function parseLineup(text) {
     let data = null;
     try { data = JSON.parse(text); } catch (e) {}
+    // v5 files (Grab ratings bookmark) carry several teams' rosters and ratings at once.
+    if (data && data.v === 5 && Array.isArray(data.teams)) {
+      const tc5 = (h) => h === h.toUpperCase() ? h.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : h;
+      const teams = data.teams.filter((t) => t && typeof t.team === "string" && t.team.trim() && Array.isArray(t.ros)).slice(0, 80).map((t) => ({
+        team: tc5(t.team.trim().slice(0, 50)),
+        ros: t.ros.filter((r) => r && typeof r.n === "string").slice(0, 120).map((r) => ({ w: ALLW.has(num(r.w)) ? num(r.w) : 0, n: cleanName(r.n), rt: [r.rating ? String(Math.round(Number(r.rating) || 0)) : "", typeof r.rec === "string" ? r.rec.slice(0, 9) : ""].filter(Boolean).join(" · ") })).filter((r) => r.n)
+      })).filter((t) => t.ros.length);
+      return teams.length ? { multi: teams, division: data.division === "girls" ? "girls" : "boys", source: typeof data.source === "string" ? data.source : "" } : null;
+    }
     let rows = [];
     if (data && Array.isArray(data.rows)) rows = data.rows.map((r) => ({ w: num(r && r.w), a: cleanName(r && r.a), b: cleanName(r && r.b), ra: rtOf(r && r.a), rb: rtOf(r && r.b) }));
     else String(text || "").split(/\r?\n/).forEach((l) => {
@@ -4626,7 +4642,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function renderOpps() {
     const p = oppParsed;
-    $("oppPreview").innerHTML = p
+    $("oppPreview").innerHTML = p && p.multi
+      ? `<div class="opptbl">${p.multi.map((t) => { const cur = oppMatch(t.team); return `<div style="grid-template-columns:1fr auto"><span><b>${esc(isOurs(t.team) ? ourTeam() : t.team)}</b>${isOurs(t.team) ? " · your team" : cur ? "" : " · new"}</span><span style="color:var(--muted)">${t.ros.filter((r) => /^\d{3,4}/.test(r.rt)).length} of ${t.ros.length} rated</span></div>`; }).join("")}</div>` +
+        `<div class="rfoot" style="border-top:0"><button class="btn" type="button" data-op="saveAll" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save ratings for ${p.multi.length} team${p.multi.length === 1 ? "" : "s"}</button><button class="btn" type="button" data-op="clear">Cancel</button></div>`
+      : p
       ? `<div class="oppcols"><label>Left team<input class="txt" id="oppTA" value="${esc(p.ta)}" placeholder="Team name"></label><label>Right team<input class="txt" id="oppTB" value="${esc(p.tb)}" placeholder="Team name"></label></div>` +
         `<div class="opptbl">${p.rows.map((r) => `<div><b>${r.w}</b><span>${esc(r.a || "—")}</span><span>${esc(r.b || "—")}</span></div>`).join("")}</div>` +
         `<div class="rfoot" style="border-top:0"><button class="btn" type="button" data-op="saveA">${esc(sideLabel(p.ta, "a"))}</button><button class="btn" type="button" data-op="saveB">${esc(sideLabel(p.tb, "b"))}</button><button class="btn" type="button" data-op="clear">Cancel</button></div>`
@@ -4680,6 +4699,28 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("oppMsg").textContent = `Saved ${o.list.length} ${o.team} wrestlers${nr ? `, ${nr} with ratings` : ". No ratings came with this grab: use the v4 Grab lineup button"}.`;
     renderOpps(); fillDatalists(); update(false);
   }
+  const oppMatch = (team) => isOurs(team) ? opps.find((o) => o.own || isOurs(o.team)) || null : opps.find((o) => !o.own && o.id === slug(team)) || null;
+  // Saves every team from a Grab ratings file: fresh ratings and records, each saved lineup kept as it was.
+  function saveAllRatings() {
+    const p = oppParsed; if (!p || !p.multi) return;
+    let teams = 0, rated = 0, added = 0, rosMoved = false;
+    p.multi.forEach((t) => {
+      const own = isOurs(t.team), cur = oppMatch(t.team), feed = new Map(t.ros.map((r) => [r.n.toLowerCase(), r]));
+      if (own) t.ros.forEach((r) => { const c = roster.find((x) => x.n.trim().toLowerCase() === r.n.toLowerCase()); if (c) { if (r.w && c.w !== r.w) { c.w = r.w; rosMoved = true; } } else { roster.push({ n: r.n, w: r.w || 0 }); added++; } });
+      const list = cur ? cur.list.filter((r) => r.l).map((r) => { const f = feed.get(r.n.toLowerCase()); return { w: r.w, n: r.n, l: 1, rt: f ? f.rt : r.rt }; }) : [];
+      const seen = new Set(list.map((r) => r.n.toLowerCase()));
+      t.ros.forEach((r) => { if (!seen.has(r.n.toLowerCase())) { seen.add(r.n.toLowerCase()); list.push({ w: r.w, n: r.n, l: 0, rt: r.rt }); } });
+      const o = normOpp({ own: own ? 1 : 0, team: own ? ourTeam() : cur ? cur.team : t.team, division: p.division, source: p.source, savedAt: Date.now(), list });
+      if (!o) return;
+      opps = [o].concat(opps.filter((x) => x.id !== o.id && !(own && (x.own || isOurs(x.team))))); ghSaveOpp(o);
+      teams++; rated += o.list.filter((r) => /^\d{3,4}/.test(r.rt)).length;
+    });
+    keepOpps();
+    if (added || rosMoved) { renderRoster(); persistRoster(); }
+    oppParsed = null; $("oppText").value = "";
+    $("oppMsg").textContent = `Ratings updated for ${teams} team${teams === 1 ? "" : "s"} (${rated} rated wrestlers)${added ? `. Added ${added} new ${ourTeam()} wrestler${added === 1 ? "" : "s"} to your roster` : ""}.`;
+    renderOpps(); fillDatalists(); update(false);
+  }
   function useOpp(o) {
     if (!o.list.some((r) => r.w)) { $("oppMsg").textContent = "This roster has no weights to fill in."; return; }
     const s = ourSide(meet), z = s === "h" ? "a" : "h", wts = WEIGHTS[meet.division];
@@ -4697,7 +4738,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   async function oppImport(text) {
     oppParsed = parseLineup(text);
     let old = false; try { const d = JSON.parse(text); old = !!(d && Array.isArray(d.rows) && !(d.v >= 3)); } catch (e) {}
-    $("oppMsg").textContent = old ? "This came from the old Grab lineup button. Replace it with the new one from the tools page, then grab again." : oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
+    $("oppMsg").textContent = oppParsed && oppParsed.multi ? `Found ratings for ${oppParsed.multi.length} team${oppParsed.multi.length === 1 ? "" : "s"}. Tap Save ratings to update them all.` : old ? "This came from the old Grab lineup button. Replace it with the new one from the tools page, then grab again." : oppParsed ? `Found ${oppParsed.rows.length} weights. Check the team names, then save the opponent's side.` : "Couldn't find a lineup in that. Use the IndianaMat lineup button, or paste lines that each have a weight and names.";
     renderOpps();
   }
   $("oppBtn").addEventListener("click", () => { const p = $("oppPanel"); p.hidden = !p.hidden; $("oppBtn").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) renderOpps(); });
@@ -4720,6 +4761,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const a = b.dataset.op;
     if (a === "saveA") return saveOpp($("oppTA").value, "a");
     if (a === "saveB") return saveOpp($("oppTB").value, "b");
+    if (a === "saveAll") return saveAllRatings();
     if (a === "clear") { oppParsed = null; $("oppText").value = ""; $("oppMsg").textContent = ""; renderOpps(); return; }
     const row = b.closest("[data-oid]"), o = row && opps.find((x) => x.id === row.dataset.oid); if (!o) return;
     if (a === "use") useOpp(o);
