@@ -382,6 +382,41 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .tcl { display: flex; justify-content: space-between; margin: -4px 0 -6px; font-size: 14px; }
 .pname { font-weight: 700; text-align: left; }
 .phead { gap: 6px; }
+/* Wrestler card */
+.bc-wrap { perspective: 1400px; width: min(340px, 88vw); margin: 6px auto 10px; }
+.bcard { position: relative; aspect-ratio: 5 / 7; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,.7,.2,1); cursor: pointer; }
+.bcard.flip { transform: rotateY(180deg); }
+.bc-face { position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; box-shadow: 0 14px 30px rgba(0,0,0,.28), 0 2px 6px rgba(0,0,0,.2); }
+.bc-front { background: #fbfaf5; padding: 11px; }
+.bc-frame { position: relative; height: 100%; border-radius: 6px; overflow: hidden; background: linear-gradient(160deg, #1f8a48, #0f4f28); }
+.bc-photo { position: absolute; inset: 7px 7px 23% 7px; border-radius: 3px; overflow: hidden; background: radial-gradient(120% 80% at 50% 25%, #3e5a77 0%, #1b2838 60%, #121b26 100%); box-shadow: inset 0 0 0 2px #e8c86a; }
+.bc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bc-mat { position: absolute; left: -10%; right: -10%; bottom: -12%; height: 42%; border-radius: 50%; background: radial-gradient(closest-side, #c0392b 0 58%, #f2efe6 58% 62%, #c0392b 62% 70%, #8f2a20 100%); opacity: .9; }
+.bc-fig { position: absolute; left: 15%; bottom: 7%; width: 70%; height: auto; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+.bc-yr { position: absolute; top: 14px; left: 14px; background: #e8c86a; color: #1b2116; font: 800 13px/1 var(--display); letter-spacing: .06em; padding: 5px 8px; border-radius: 3px; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+.bc-logo { position: absolute; top: 12px; right: 12px; width: 42px; height: 42px; border-radius: 50%; background: #fbfaf5; color: #1f8a48; border: 3px solid #1f8a48; display: grid; place-items: center; font: 800 24px/1 var(--display); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.bc-wt { position: absolute; right: 14px; bottom: calc(23% - 4px); width: 56px; height: 56px; border-radius: 50%; background: #e8c86a; color: #1b2116; border: 3px solid #fbfaf5; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; box-shadow: 0 3px 8px rgba(0,0,0,.4); z-index: 2; }
+.bc-wt b { font: 800 22px/1 var(--display); } .bc-wt small { font: 700 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.bc-plate { position: absolute; left: 0; right: 0; bottom: 9%; padding: 8px 70px 8px 16px; background: #fbfaf5; clip-path: polygon(0 0, 100% 18%, 100% 100%, 0 100%); display: flex; flex-direction: column; line-height: 1; }
+.bc-first { font: 700 14px/1.1 var(--display); color: #1f8a48; text-transform: uppercase; letter-spacing: .08em; }
+.bc-last { font: 800 clamp(28px, 9vw, 36px)/.95 var(--display); color: #16201a; text-transform: uppercase; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-team { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; color: #fbfaf5; font: 700 14px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.bc-team b { font-size: 16px; letter-spacing: .04em; color: #e8c86a; }
+.bc-back { transform: rotateY(180deg); background: #ecdfc0; background-image: radial-gradient(rgba(120,90,40,.10) 1px, transparent 1px); background-size: 6px 6px; color: #3b2f1e; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; border: 10px solid #fbfaf5; }
+.bc-bhead { background: #1f8a48; color: #fbfaf5; margin: -14px -12px 0; padding: 10px 12px 8px; display: flex; flex-direction: column; }
+.bc-bhead b { font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; } .bc-bhead span { font-size: 12px; opacity: .85; margin-top: 3px; }
+.bc-tbl { overflow-x: auto; }
+.bc-tbl table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; min-width: 0; }
+.bc-tbl th { font: 700 10px/1.2 var(--display); text-transform: uppercase; letter-spacing: .06em; color: #7a5c2e; text-align: right; padding: 3px 2px; border-bottom: 1.5px solid #3b2f1e; }
+.bc-tbl td { text-align: right; padding: 4px 2px; border-bottom: 1px dotted rgba(59,47,30,.35); white-space: nowrap; }
+.bc-tbl th:first-child, .bc-tbl td:first-child { text-align: left; }
+.bc-tbl tr.car td { font-weight: 800; border-top: 1.5px solid #3b2f1e; border-bottom: 0; }
+.bc-facts { background: #fbfaf5; border: 1.5px solid #3b2f1e; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.35; }
+.bc-facts span { display: block; font: 800 12px/1 var(--display); text-transform: uppercase; letter-spacing: .1em; color: #1f8a48; margin-bottom: 4px; }
+.bc-facts p { margin: 2px 0; }
+.bc-foot { margin-top: auto; text-align: center; font: 700 10px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: #7a5c2e; }
+.bc-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+@media (prefers-reduced-motion: reduce) { .bcard { transition: none; } }
 .pname2 { font-family: var(--display); font-size: 28px; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
 .psub { color: var(--muted); font-size: 14px; }
 .prec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -2106,11 +2141,93 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return out.sort((a, b) => b.when - a.when);
   }
   function openProfile(name) {
-    profName = name.trim(); if (!profName) return;
+    profName = name.trim(); if (!profName) return; cardFlip = false;
     try { localStorage.setItem(PROF_KEY, profName); } catch (e) {}
     const v = document.body.dataset.view; if (v && v !== "profile") profBack = v;
     setView("profile");
   }
+  // ---- Wrestler card: a baseball card. Front: photo (or a wrestler in stance), name banner, team, weight badge, record.
+  // Back: season-by-season stats with career totals and a few mat facts. Tap the card to turn it over.
+  let cardFlip = false;
+  const PHOTO_KEY = (n) => "matbook.photo." + n.trim().toLowerCase();
+  const cardPhoto = (n) => { try { return localStorage.getItem(PHOTO_KEY(n)) || ""; } catch (e) { return ""; } };
+  function cardFigure() {
+    // One wrestler in stance, built like the position pictures: tapered capsules between joints.
+    const f = (n) => +n.toFixed(2);
+    const cap = ([x1, y1, r1], [x2, y2, r2]) => {
+      const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), c = `<circle cx="${x1}" cy="${y1}" r="${r1}"/><circle cx="${x2}" cy="${y2}" r="${r2}"/>`;
+      if (d <= Math.abs(r1 - r2) + 0.01) return c;
+      const t = Math.atan2(dy, dx), al = Math.acos((r1 - r2) / d), P = (x, y, r, sg) => [f(x + r * Math.cos(t + sg * al)), f(y + r * Math.sin(t + sg * al))];
+      const A1 = P(x1, y1, r1, 1), B1 = P(x2, y2, r2, 1), B2 = P(x2, y2, r2, -1), A2 = P(x1, y1, r1, -1);
+      return `<path d="M${A1} L${B1} A${r2} ${r2} 0 0 0 ${B2} L${A2} A${r1} ${r1} 0 1 0 ${A1}Z"/>` + c;
+    };
+    const chain = (pts) => pts.slice(1).map((q, k) => cap(pts[k], q)).join("");
+    const W = POS_N;
+    return `<svg viewBox="8 12 92 80" class="bc-fig" aria-hidden="true"><ellipse cx="46" cy="86" rx="34" ry="3.2" fill="rgba(0,0,0,.35)"/>` +
+      `<g fill="#c9d6ce">${W.far.map(chain).join("")}</g><g fill="#fff">${W.near.map(chain).join("")}<circle cx="${W.head[0]}" cy="${W.head[1]}" r="${W.head[2]}"/></g></svg>`;
+  }
+  function cardHTML(p, all, wts) {
+    const team = myTeam(), init = (team.trim()[0] || "W").toUpperCase(), photo = cardPhoto(p.n);
+    const parts = p.n.trim().split(/\s+/), first = parts.length > 1 ? parts.slice(0, -1).join(" ") : "", last = parts[parts.length - 1] || p.n;
+    const wt = wts.length ? wts[wts.length - 1] : "";
+    // Back: one line per season, then career.
+    const line = (list) => {
+      const real = list.filter((m) => !m.bye), w = real.filter((m) => m.res === "W"), r = { W: w.length, L: real.length - w.length, F: 0, TF: 0, MD: 0, D: 0, T: 0, E: 0, R: 0, NF: 0 };
+      w.forEach((m) => { if (m.t === "Fall") r.F++; else if (m.t === "TF") r.TF++; else if (m.t === "MD") r.MD++; else if (m.t === "Dec") r.D++; });
+      real.forEach((m) => { if (m.log && m.log.length) { const c = tally(m.log).c[m.us]; r.T += c.T; r.E += c.E; r.R += c.R; r.NF += c.NF; } });
+      return r;
+    };
+    const seasons = [...new Set(all.map((m) => m.season).filter(Boolean))].sort();
+    const row = (lab, r, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(lab)}</td><td>${r.W}–${r.L}</td><td>${r.F}</td><td>${r.TF}</td><td>${r.MD}</td><td>${r.D}</td><td>${r.T}</td><td>${r.E}</td><td>${r.R}</td><td>${r.NF}</td></tr>`;
+    const rows = seasons.map((x) => row(x.replace(/^20(\d\d)-20?(\d\d)$/, "'$1–'$2"), line(all.filter((m) => m.season === x)))).join("") + row("Career", line(all), "car");
+    // Mat facts
+    const secs = (d) => { const m = String(d || "").match(/(\d+):(\d\d)/); return m ? +m[1] * 60 + +m[2] : 0; };
+    const falls = all.filter((m) => !m.bye && m.res === "W" && m.t === "Fall" && secs(m.d)).sort((a, b) => secs(a.d) - secs(b.d));
+    let run = 0, best = 0; all.slice().sort((a, b) => a.when - b.when).forEach((m) => { if (m.bye) return; run = m.res === "W" ? run + 1 : 0; best = Math.max(best, run); });
+    const places = all.filter((m) => m.place).map((m) => ({ n: parseInt(m.place), t: `${m.place} at ${m.ev}` })).sort((a, b) => a.n - b.n);
+    const facts = [
+      falls.length ? `Fastest fall: <b>${esc(falls[0].d.match(/\d+:\d\d/)[0])}</b> vs ${esc(falls[0].opp || "opponent")}` : "",
+      best > 1 ? `Longest win streak: <b>${best}</b>` : "",
+      places.length ? `Best finish: <b>${esc(places[0].t)}</b>` : "",
+      p.W + p.L ? `Bonus-point wins: <b>${bonusPct(p)}</b> of matches` : ""
+    ].filter(Boolean);
+    const front = `<div class="bc-face bc-front"><div class="bc-frame">` +
+      `<div class="bc-photo">${photo ? `<img src="${esc(photo)}" alt="${esc(p.n)}">` : `<div class="bc-mat"></div>${cardFigure()}`}</div>` +
+      `<span class="bc-yr">${esc(stF.season ? stF.season.replace(/^20(\d\d)-20?(\d\d)$/, "'$1–'$2") : "Career")}</span>` +
+      `<span class="bc-logo" aria-label="${esc(team)}">${esc(init)}</span>` +
+      (wt ? `<span class="bc-wt"><b>${wt}</b><small>lbs</small></span>` : "") +
+      `<div class="bc-plate"><span class="bc-first">${esc(first)}</span><b class="bc-last">${esc(last)}</b></div>` +
+      `<div class="bc-team"><span>${esc(team)}</span><b>${p.W}–${p.L}</b></div>` +
+      `</div></div>`;
+    const back = `<div class="bc-face bc-back"><div class="bc-bhead"><b>${esc(p.n)}</b><span>${esc(team)}${wts.length ? " · " + wts.join(", ") + " lbs" : ""}</span></div>` +
+      `<div class="bc-tbl"><table><thead><tr><th>Season</th><th>W–L</th><th>Pin</th><th>TF</th><th>MD</th><th>Dec</th><th>TD</th><th>Esc</th><th>Rev</th><th>NF</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      (facts.length ? `<div class="bc-facts"><span>Mat facts</span>${facts.map((x) => `<p>${x}</p>`).join("")}</div>` : "") +
+      `<div class="bc-foot">MatBook · tap to turn over</div></div>`;
+    return `<div class="bc-wrap"><div class="bcard${cardFlip ? " flip" : ""}" data-pf="flip" role="button" tabindex="0" aria-label="${esc(p.n)} card, ${cardFlip ? "back" : "front"}. Tap to turn it over.">${front}${back}</div></div>` +
+      `<div class="bc-acts"><button type="button" class="btn" data-pf="flip">${cardFlip ? "Show front" : "Turn over for stats"}</button><button type="button" class="btn" data-pf="photo">${photo ? "Change photo" : "Add photo"}</button>${photo ? `<button type="button" class="btn" data-pf="nophoto">Remove photo</button>` : ""}<input type="file" id="bcFile" accept="image/*" hidden></div>`;
+  }
+  // A photo is cropped to the card's shape, shrunk, and kept on this device.
+  function cardSetPhoto(file) {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const W = 420, H = 560, c = document.createElement("canvas"); c.width = W; c.height = H;
+      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      c.getContext("2d").drawImage(img, (W - w) / 2, (H - h) / 2.6, w, h);
+      URL.revokeObjectURL(url);
+      try { localStorage.setItem(PHOTO_KEY(profName), c.toDataURL("image/jpeg", 0.82)); } catch (e) { alert("Couldn't save the photo: this phone's storage for MatBook is full."); }
+      renderProfile();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  }
+  $("profView").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-pf]"); if (!a) return;
+    if (a.dataset.pf === "flip") { cardFlip = !cardFlip; const c = $("profView").querySelector(".bcard"); if (c) c.classList.toggle("flip", cardFlip); const fb = $("profView").querySelector('.bc-acts [data-pf="flip"]'); if (fb) fb.textContent = cardFlip ? "Show front" : "Turn over for stats"; }
+    else if (a.dataset.pf === "photo") $("bcFile").click();
+    else if (a.dataset.pf === "nophoto") { try { localStorage.removeItem(PHOTO_KEY(profName)); } catch (er) {} renderProfile(); }
+  });
+  $("profView").addEventListener("change", (e) => { if (e.target.id === "bcFile" && e.target.files && e.target.files[0]) cardSetPhoto(e.target.files[0]); });
+  $("profView").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("bcard")) { e.preventDefault(); e.target.click(); } });
   function renderProfile() {
     const el = $("profView"), S = seasonStats(), p = S.rows.find((x) => x.n.toLowerCase() === profName.toLowerCase());
     const all = profileMatches(profName), ms = all.filter((m) => (!stF.season || m.season === stF.season) && (stF.kind === "all" ? m.kind === "dual" || m.kind === "tour" : m.kind === stF.kind)), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
@@ -2125,12 +2242,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
     el.innerHTML = `<div class="thead">${back}</div>` + stFiltHTML("stfProf") +
-      `<div class="tcard phead"><div class="pname2">${esc(p.n)}</div><div class="psub">${esc(myTeam())}${wts.length ? " · " + wts.join(", ") : ""}</div>` +
-      `<div class="prec"><b>${p.W}–${p.L}</b><span>${seasonLabel(stF.season)} · ${pct(p.W, p.W + p.L)} wins${p.dW + p.dL ? ` · Duals ${p.dW}–${p.dL}` : ""}${p.tW + p.tL ? ` · Tournaments ${p.tW}–${p.tL}` : ""}</span></div>` +
-      (p.places.length ? `<div class="pplaces">${p.places.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `</div>` +
-      `<div class="ptiles">${tile(p.FALL, "Falls")}${tile(p.TF, "Tech falls")}${tile(p.MD, "Majors")}${tile(p.DEC, "Decisions")}${tile(p.FF, "FF / Def")}${tile(bonusPct(p), "Bonus")}</div>` +
-      (p.T + p.E + p.R + p.NF ? `<div class="ptiles">${tile(p.T, "Takedowns")}${tile(p.E, "Escapes")}${tile(p.R, "Reversals")}${tile(p.NF, "Near-fall pts")}</div><p class="hint">Moves count only matches with scoring (scored live or imported with scoring).</p>` : "") +
-      sTable +
+      cardHTML(p, all, wts) +
       `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : stF.kind === "club" ? "Off-season matches" : "High school matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
       ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div></div>${logChips(m.log, m.us)}</div>`).join("");
   }
@@ -3986,7 +4098,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 112";
+  const APP_VERSION = "Update 113";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
