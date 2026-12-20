@@ -819,6 +819,13 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rfixhint { font-size: 14px; text-align: center; line-height: 1.4; }
 .posimg { display: block; width: 100%; height: auto; }
 .rslot { min-height: 44px; }
+/* View-only phone: hide ways to create, import, score, delete or change data. */
+body.viewer [data-go="new"], body.viewer [data-go="import"], body.viewer #liveBtn, body.viewer #recBtn, body.viewer .danger-o, body.viewer [data-ta="tiNew"],
+body.viewer #saveBtn, body.viewer #rAdd, body.viewer #rFromLineup, body.viewer #rFill, body.viewer [data-rdel], body.viewer [data-sc="start"], body.viewer .mbtn { display: none !important; }
+body.viewer #rosterList input { pointer-events: none; border-color: transparent; }
+body.viewer .brand::after { content: "View only"; margin-left: 8px; font: 700 11px/1 var(--body, sans-serif); letter-spacing: .04em; color: #a86400; background: #fdf1dc; border: 1px solid #f0c98a; border-radius: 999px; padding: 3px 8px; vertical-align: middle; }
+.ghv { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
+.ghv input { width: 22px; height: 22px; margin-top: 1px; flex: none; }
 .rcol { align-content: start; }
 .rposimg { --posbg: #000; } .rb-c { --posbg: #0c150f; }
 .rposimg { width: 112px; margin: 0 auto; } .rposimg:empty { display: none; }
@@ -1107,6 +1114,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       <label>Owner<input class="txt" id="ghO" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="your GitHub username"></label>
       <label>Repo<input class="txt" id="ghR" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="WrestlingMeetData"></label>
       <label class="wide">Token<input class="txt" id="ghT" type="password" enterkeyhint="go" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="github_pat_..."></label>
+      <label class="wide ghv"><input type="checkbox" id="ghV"> <span><b>View only</b> — for an assistant's phone with a read-only token. Shows all the team's data and scouting; nothing on this phone changes what's on GitHub.</span></label>
     </div>
     <div class="rfoot" style="border-top:0;padding-top:0">
       <button class="btn" type="button" id="ghSave" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600">Save &amp; sync</button>
@@ -1490,6 +1498,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 
   let meet = load();
   let canWrite = true;
+  let VIEWER = false; // View only (GitHub settings): nothing on this phone changes the team's data
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet");
 
@@ -1897,6 +1906,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // View-only: freeze every control except Copy results.
   function applyLock() {
     document.body.classList.toggle("readonly", !canWrite);
+    // View only: the score sheet shows results but can't be changed; the rest of the app works as normal.
+    if (VIEWER) document.querySelectorAll("#sheet input, #sheet button, #homeName, #awayName, .ded button").forEach((el) => { el.disabled = true; });
     if (!canWrite && document.body.dataset.view && document.body.dataset.view !== "dual") setView("dual");
     if (canWrite) return;
     document.querySelectorAll("header input, header button, main input, main button").forEach((el) => {
@@ -2462,7 +2473,16 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   const GH_KEY = "dualMeetScorer.gh", GH_DIRTY = "dualMeetScorer.ghDirty", ROSTER_DIRTY = "dualMeetScorer.rosterDirty";
   let gh = { o: "", r: "", t: "" };
   const ghSha = {};
-  try { const g = JSON.parse(localStorage.getItem(GH_KEY) || "{}"); gh = { o: str(g.o), r: str(g.r), t: typeof g.t === "string" ? g.t.slice(0, 300) : "" }; } catch (e) {}
+  try { const g = JSON.parse(localStorage.getItem(GH_KEY) || "{}"); gh = { o: str(g.o), r: str(g.r), t: typeof g.t === "string" ? g.t.slice(0, 300) : "", v: g.v === true }; } catch (e) {}
+  // View only: this phone reads everything from GitHub and never writes. Editing is locked; scouting still works and stays on this phone.
+  const viewOnly = () => gh.v === true;
+  function applyViewOnly() {
+    const was = VIEWER; VIEWER = viewOnly();
+    document.body.classList.toggle("viewer", VIEWER);
+    if (was && !VIEWER && canWrite) document.querySelectorAll("#sheet input, #sheet button, #homeName, #awayName, .ded button").forEach((el) => { el.disabled = false; });
+    // At startup the score sheet isn't built yet; it picks up the lock when it is.
+    if (VIEWER || was) { try { update(false); } catch (e) {} }
+  }
   function ghOn() { return !!(gh.o && gh.r && gh.t); }
   function ghStatus(t, bad) { const el = $("ghStatus"); el.textContent = t; el.style.color = bad ? "var(--red)" : ""; $("ghMenuSub").textContent = bad ? "Needs attention" : ghOn() ? "Connected" : "Not set up"; }
   const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -2495,11 +2515,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // One write at a time, so two saves of the same file don't collide.
   let ghQ = Promise.resolve();
   function ghQueue(fn, okMsg) {
-    if (!ghOn()) return;
+    if (!ghOn() || viewOnly()) return;
     ghStatus("Saving to GitHub…");
     ghQ = ghQ.then(fn).then(() => ghStatus(`${okMsg} · ${fmtDate(Date.now())}`)).catch((e) => {
       // No connection: remember to push everything once the phone is back online.
       if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} ghStatus("No signal. Saved on this phone; it goes to GitHub when you're back online."); return; }
+      if (e.status === 403) { gh.v = true; try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (x) {} $("ghV").checked = true; applyViewOnly(); ghStatus("This token can only read, so this phone is now view only: it shows the team's data and doesn't change it."); return; }
       ghStatus(ghErr(e), true);
     });
   }
@@ -2542,8 +2563,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const out = new Map(res.remote); let pushed = 0, dropped = 0;
     local.forEach((x) => {
       const p = `${dir}/${x.id}.json`, r = res.remote.get(x.id);
-      if (!r) { if (ghSha[p] && Date.now() - (ghRecent[p] || 0) > 180000) { delete ghSha[p]; dropped++; return; } out.set(x.id, x); push(x); pushed++; }
-      else if (r !== x && (x.savedAt || 0) > (r.savedAt || 0)) { out.set(x.id, x); push(x); pushed++; }
+      if (!r) { if (ghSha[p] && Date.now() - (ghRecent[p] || 0) > 180000) { delete ghSha[p]; dropped++; return; } out.set(x.id, x); if (!viewOnly()) { push(x); pushed++; } }
+      else if (r !== x && (x.savedAt || 0) > (r.savedAt || 0)) { out.set(x.id, x); if (!viewOnly()) { push(x); pushed++; } }
     });
     return { list: [...out.values()], pushed, changed: res.fetched > 0 || dropped > 0 };
   }
@@ -2564,7 +2585,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const O = mergeSet(opps, await pullDir("opponents", (id) => opps.find((o) => o.id === id), normOpp), "opponents", ghSaveOpp);
       opps = O.list; keepOpps();
       if (O.changed || !quiet) { fillDatalists(); update(false); if (!$("oppPanel").hidden) renderOpps(); }
-      let rosterDirty = false; try { rosterDirty = localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
+      let rosterDirty = false; try { rosterDirty = !viewOnly() && localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
       const rr = rosterDirty ? null : await ghReq("roster.json");
       if (rosterDirty) ghRoster();
       else if (rr && rr.content) {
@@ -2575,8 +2596,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
             if (l.length) { roster = l; try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} if (!$("rosterPanel").hidden && !$("rosterList").contains(document.activeElement)) renderRoster(); else fillDatalists(); }
           } catch (e) {}
         }
-      } else if (roster.length) ghRoster();
-      let sDirty = false; try { sDirty = localStorage.getItem(SCHED_DIRTY) === "1"; } catch (e) {}
+      } else if (roster.length && !viewOnly()) ghRoster();
+      let sDirty = false; try { sDirty = !viewOnly() && localStorage.getItem(SCHED_DIRTY) === "1"; } catch (e) {}
       if (sDirty) keepSched(true);
       else {
         const sr = await ghReq("schedule.json");
@@ -2586,7 +2607,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       keepSeen(); ghLastSync = Date.now();
       try { localStorage.removeItem(GH_DIRTY); } catch (e) {}
       if (document.body.dataset.view === "home") renderHome();
-      if (!(M.pushed + T.pushed + O.pushed)) ghStatus(`Synced ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
+      if (viewOnly()) ghStatus(`View only · loaded ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
+      else if (!(M.pushed + T.pushed + O.pushed)) ghStatus(`Synced ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
     } catch (e) {
       if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} if (!quiet) ghStatus("No signal. Using what's saved on this phone; it syncs when you're back online."); }
       else ghStatus(ghErr(e), true);
@@ -2598,12 +2620,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ghLastSync > 15000) ghSync(true); });
   // Back online: push anything saved while there was no signal.
   window.addEventListener("online", () => { let d = false; try { d = localStorage.getItem(GH_DIRTY) === "1"; } catch (e) {} if (d && ghOn()) ghSync(); });
-  $("ghO").value = gh.o; $("ghR").value = gh.r || "WrestlingMeetData"; $("ghT").value = gh.t;
+  $("ghO").value = gh.o; $("ghR").value = gh.r || "WrestlingMeetData"; $("ghT").value = gh.t; $("ghV").checked = viewOnly();
+  applyViewOnly();
   ghStatus(ghOn() ? "Connected. Saved meets and roster changes go to GitHub too." : "Not set up yet.");
   $("ghBtn").addEventListener("click", () => { const p = $("ghPanel"); p.hidden = !p.hidden; $("ghBtn").setAttribute("aria-expanded", String(!p.hidden)); });
   $("ghSave").addEventListener("click", () => {
     const owner = $("ghO").value.trim().replace(/^https?:\/\/github\.com\//i, "").split("/")[0];
-    gh = { o: owner, r: $("ghR").value.trim().replace(/\.git$/, ""), t: $("ghT").value.trim() };
+    gh = { o: owner, r: $("ghR").value.trim().replace(/\.git$/, ""), t: $("ghT").value.trim(), v: $("ghV").checked };
+    applyViewOnly();
     $("ghO").value = gh.o; $("ghR").value = gh.r;
     try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (e) {}
     Object.keys(ghSha).forEach((k) => delete ghSha[k]); keepSeen();
@@ -4098,7 +4122,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 113";
+  const APP_VERSION = "Update 114";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
