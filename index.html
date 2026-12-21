@@ -2117,6 +2117,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       m.bouts.forEach((b) => {
         const n = b[s].trim();
         if (!n || !(b.w === "h" || b.w === "a") || !TYPES[b.t]) return;
+        // A forfeit we gave up means nobody of ours wrestled, even if a name was left on that weight.
+        if (b.w !== s && b.t === "FORF") return;
         const p = get(n);
         if (b.w === s) { addWin(p, b.t); p.dW++; p.tp += TYPES[b.t].pts; } else { p.L++; p.dL++; if (!["FALL", "TF", "MD", "DEC"].includes(b.t)) p.LFF++; }
         addLog(p, b.log, s);
@@ -4139,7 +4141,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 117";
+  const APP_VERSION = "Update 118";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
