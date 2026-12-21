@@ -3514,8 +3514,20 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function isoLocal(ms) { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function blankMatch() { return { id: uid(), br: "champ", opp: "", ot: "", res: "", t: "", d: "", log: [], tm: blankTm() }; }
+  // A tournament's category from the event itself, when the saved one can't be right: freestyle events by name,
+  // and nothing from April through October is an Indiana high school event (that's off-season folkstyle).
+  const FREE_RX = /freestyle|greco|u\.?\s?s\.?\s?open|junior nationals|fargo|\bcadet|\bu-?(15|16|17|20|23)\b|world team/i;
+  function fixCat(x) {
+    const free = FREE_RX.test(String(x.name || "")) || (x.style === "free" && x.cat !== "club");
+    const mo = /^\d{4}-(\d\d)-\d\d$/.test(x.date || "") ? Number(x.date.slice(5, 7)) : 0;
+    const offSeason = mo >= 4 && mo <= 10;
+    if (free && x.cat !== "free") return { ...x, cat: "free", style: "free" };
+    if (!free && offSeason && x.cat !== "club") return { ...x, cat: "club", style: "folk" };
+    return x;
+  }
   function normTour(x) {
     if (!x || typeof x.id !== "string") return null;
+    x = fixCat(x);
     const o = { id: x.id.slice(0, 40), name: str(x.name), date: str(x.date), team: str(x.team) || myTeam(), division: x.division === "girls" ? "girls" : "boys", places: [4, 6, 8].includes(Number(x.places)) ? Number(x.places) : 6, cat: ["hs", "club", "free"].includes(x.cat) ? x.cat : x.style === "free" ? "free" : "hs", style: x.cat === "free" || (!["hs", "club"].includes(x.cat) && x.style === "free") ? "free" : "folk", flen: [60, 90, 120, 180].includes(num(x.flen)) ? num(x.flen) : 120, savedAt: num(x.savedAt), src: typeof x.src === "string" ? x.src.slice(0, 300) : "", wrestlers: [] };
     (Array.isArray(x.wrestlers) ? x.wrestlers : []).slice(0, 60).forEach((w) => {
       if (!w || typeof w !== "object") return;
@@ -4141,7 +4153,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 118";
+  const APP_VERSION = "Update 119";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
