@@ -1143,6 +1143,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   </div>
   <div class="notice" id="confirmOpen" hidden>
     <p>Open <b id="openName"></b>? It replaces the meet on screen.</p>
+    <p class="hint" id="openNote" style="margin:0 0 8px"></p>
     <button class="btn danger" type="button" id="openSave">Save current &amp; open</button>
     <button class="btn" type="button" id="openYes">Open without saving</button>
     <button class="btn" type="button" id="openNo">Cancel</button>
@@ -2030,7 +2031,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   let lastDone = -1, autoT = null;
   function autoSaveCheck(n, persist) {
     if (!persist || lastDone < 0) { lastDone = n; return; }
-    if (n > lastDone && canWrite && !meet.sample) { clearTimeout(autoT); autoT = setTimeout(() => saveCurrent(true), 1500); }
+    // A meet opened from Saved meets only changes there when you tap Save; new meets keep saving after each bout.
+    if (n > lastDone && canWrite && !meet.sample && !openSnap()) { clearTimeout(autoT); autoT = setTimeout(() => saveCurrent(true), 1500); }
     lastDone = n;
   }
   function saveCurrent(quiet) {
@@ -2042,6 +2044,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const rec = { id: meet.sid, title: recTitle(meet), bouts: T.n, created: prev && prev.created || Date.now(), savedAt: Date.now(), meet: body };
     saved = [rec].concat(saved.filter((r) => r.id !== rec.id));
     keepLocal(); renderSaved();
+    // What you saved becomes what "Close without saving changes" goes back to.
+    if (openSnap()) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(rec)); } catch (e) {} }
     if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
     ghSaveMeet(rec);
     if (quiet === true) return;
@@ -2359,8 +2363,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const rec = saved.find((r) => r.id === id); if (!rec || !canWrite) { setView("saved"); return; }
     if (meet.sid === id) { setView("dual"); return; }
     pendingOpen = rec;
-    if (!meet.sample && (totals().n > 0 || meet.sid)) saveCurrent(true);
+    if (unsavedChanges()) {
+      // Never keep changes without asking: Save current & open, Open without saving, or Cancel.
+      $("openName").textContent = rec.title || "this meet";
+      $("openNote").textContent = openSnap() ? `Your changes to ${recTitle(meet)} aren't saved. Open without saving leaves it the way it was saved.`
+        : `${recTitle(meet)} isn't saved. Open without saving throws it away.`;
+      setView("dual"); $("confirmOpen").hidden = false; window.scrollTo(0, 0); return;
+    }
     doOpen(); setView("dual"); window.scrollTo(0, 0);
+  }
+  // Is there anything on screen that Saved meets doesn't have?
+  function unsavedChanges() {
+    if (meet.sample || !meetHasData()) return false;
+    const rec = meet.sid && saved.find((r) => r.id === meet.sid); if (!rec) return true;
+    const a = normalize(JSON.parse(JSON.stringify(meet))), b = normalize(JSON.parse(JSON.stringify(rec.meet)));
+    return !a || !b || JSON.stringify(a.bouts) !== JSON.stringify(b.bouts) || a.home !== b.home || a.away !== b.away || JSON.stringify(a.ded) !== JSON.stringify(b.ded) || a.division !== b.division || a.flip !== b.flip || a.oe !== b.oe;
   }
   function deleteSaved(id) {
     saved = saved.filter((r) => r.id !== id); keepLocal(); renderSaved();
@@ -2378,7 +2395,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     // Remember the meet as it was when opened, so it can be closed without keeping changes.
     try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) {}
   }
-  $("openYes").addEventListener("click", doOpen);
+  $("openYes").addEventListener("click", () => { if (!openSnap() && meet.sid && pendingOpen && meet.sid !== pendingOpen.id) deleteSaved(meet.sid); doOpen(); });
   $("openSave").addEventListener("click", () => { saveCurrent(); doOpen(); });
   $("openNo").addEventListener("click", () => { pendingOpen = null; $("confirmOpen").hidden = true; });
   function liveSaved(db) {
@@ -4153,13 +4170,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 119";
+  const APP_VERSION = "Update 120";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#backupPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#seasonPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "none"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#seasonPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "dual"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -4588,6 +4605,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("nmOpp").value = pre && pre.opp ? pre.opp : "";
     $("nmOppList").innerHTML = opps.filter((x) => !x.own && !isOurs(x.team)).map((x) => `<option value="${esc(x.team)}"></option>`).join("");
     $("nmNote").textContent = meet.sample ? `The sample meet is cleared. ${myTeam()}'s lineup starts empty.`
+      : nm.had && openSnap() ? (unsavedChanges() ? `Your changes to ${recTitle(meet)} aren't saved; it stays the way it was saved. Tap Cancel, then Save meet, to keep them.` : `${myTeam()}'s lineup carries over.`)
       : nm.had ? `The meet on screen (${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}, ${T.n} of 14 bouts) is saved to Saved meets first. ${myTeam()}'s lineup carries over.`
       : `${myTeam()}'s lineup carries over.`;
     nmPaint(); $("newModal").hidden = false;
@@ -4595,7 +4613,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function closeNewModal() { $("newModal").hidden = true; }
   function startNewMeet() {
-    if (nm.had) saveCurrent(true);
+    if (nm.had && !openSnap()) saveCurrent(true);
     const prev = meet, ps = ourSide(prev);
     const m = prev.sample ? blankMeet() : carryMeet(prev);
     const ours = myTeam();
