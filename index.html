@@ -4139,7 +4139,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 116";
+  const APP_VERSION = "Update 117";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -4305,7 +4305,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!opp) { el.innerHTML = head + `<div class="tcard"><p class="hint">No saved roster for ${esc(title)} yet. On IndianaMat's Team Comparison page, use the Grab lineup bookmark, then paste it on the Rosters page. Or pick one you've saved:</p>${pickOpp}<div class="trow" style="margin-top:10px"><button type="button" class="btn" data-sc="rosters">Go to Rosters</button></div></div>`; return; }
     const div = opp.division || "boys", W = WEIGHTS[div];
     const ourAll = (w) => { const m = new Map(); roster.filter((r) => r.w === w && r.n.trim()).forEach((r) => m.set(lc(r.n), { n: r.n.trim(), rt: "" })); if (own) own.list.filter((r) => r.w === w).forEach((r) => { const x = m.get(lc(r.n)); if (x) x.rt = r.rt; else m.set(lc(r.n), { n: r.n, rt: r.rt, l: r.l }); }); return [...m.values()].sort((a, b) => (rtNum(b.rt) || 0) - (rtNum(a.rt) || 0)); };
-    const SS = seasonStats({ season: "", kind: "all" }), recOf = (n) => { const p = SS.rows.find((x) => lc(x.n) === lc(n)); return p ? `${p.W}–${p.L}` : ""; };
+    // Our records: high school matches in the season this dual falls in (not every season saved).
+    const SS = seasonStats({ season: (e && seasonOf(e.d)) || curSeason(), kind: "all" }), recOf = (n) => { const p = SS.rows.find((x) => lc(x.n) === lc(n)); return p ? `${p.W}–${p.L}` : ""; };
     let us = 0, them = 0, toss = 0, rated = 0, tp = 0; const rows = [];
     // Each wrestler goes once per dual. Your picks come first; every other weight takes its best wrestler not already used, or goes open.
     const tcOf = (w) => opp.list.filter((r) => r.w === w).sort((a, b) => (b.l || 0) - (a.l || 0) || (rtNum(b.rt) || 0) - (rtNum(a.rt) || 0));
