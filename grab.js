@@ -1,5 +1,5 @@
 (async()=>{
-const V=15,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=16,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -55,7 +55,7 @@ const X=[],XB=[],GL=[];
 grids.forEach((g,gi)=>{
 const occ=new Set(),L={},R={},P={},N=[];GL[gi]=L;
 [...g.rows].forEach((tr,r)=>{let c=0;[...tr.cells].forEach(td=>{while(occ.has(r+","+c))c++;const rs=td.rowSpan||1,cs=td.colSpan||1;for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)occ.add((r+i)+","+(c+j));
-let ent="";td.querySelectorAll("table td").forEach(x=>{const al=x.getAttribute("align"),va=x.getAttribute("valign"),p=parts(x);if(!p.length)return;const sp=x.querySelector("span[class^='my-']"),id=sp?sp.className.replace(/^my-/,"").split(" ")[0]:"";const col=c+cs-1;
+let ent="";td.querySelectorAll("table td").forEach(x=>{const al=x.getAttribute("align"),va=x.getAttribute("valign"),p0=parts(x),p=p0.length>1&&/^mat\s*\d+$/i.test(p0[0])?p0.slice(1):p0;/* Brackets that show the mat put "Mat 1" above the bout number. */if(!p.length)return;const sp=x.querySelector("span[class^='my-']"),id=sp?sp.className.replace(/^my-/,"").split(" ")[0]:"";const col=c+cs-1;
 if(va!=="center"&&al!=="right"&&!id&&ent&&!/^(bye|_|loser of)/i.test(p[0])&&!plNum(p[0])&&!/^(F|Fall|TF|MD|Dec|SV|TB|UTB|OT|M?FF|DFF|Inj|DEF|DQ|NC)\b/i.test(p[0])&&!/^\d+$/.test(p[0])&&ppl[ent]&&!ppl[ent].t){ppl[ent].t=p[0];return}
 if(va==="bottom"&&al!=="right"){const e={p,id};if(id&&!/,/.test(p[0])){ent=id;let t="",n=p[0].replace(/^\(\d+\)\s*/,"");const tm=n.match(/\s*\(([^()]*[A-Za-z][^()]*)\)\s*$/);if(tm&&!/^\d+-\d+$/.test(tm[1])){t=tm[1];n=n.slice(0,tm.index)}else if(p[1]&&!/^[A-Z0-9 .&'-]{2,6}$/.test(p[1]))t=p[1];
 {const rc=n.search(/\s*\(\d+-\d+\)/);n=rc>=0?n.slice(0,rc):n.replace(/\s+(Fr|So|Jr|Sr)\.$/,"");if(!ppl[id]||!ppl[id].t)ppl[id]={n:C(n),t:C(t)}}}L[col+"|"+(r+rs)]=e}
