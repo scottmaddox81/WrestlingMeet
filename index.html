@@ -837,6 +837,9 @@ body.viewer .sg-edit { display: none !important; }
 .sg-g .txt { width: 100%; min-width: 0; font-size: 16px; min-height: 44px; color: var(--fg); }
 .sg-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; } .sg-t .chip { min-height: 42px; min-width: 0; padding: 0; }
 .sg-b { display: flex; flex-wrap: wrap; gap: 8px; } .sg-b .btn { min-height: 44px; } .sg-go { flex: 1; background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+.sg-ms { display: flex; flex-direction: column; gap: 6px; } .sg-ms .mbtn { min-height: 46px; font-size: 14px; }
+.sct { margin-bottom: 14px; } .sct .stats { min-width: 0; width: 100%; } .sct .sct-p td { font-weight: 700; } .sct .sct-s td { color: var(--muted); font-size: 13px; } .sct .sct-s td:first-child { padding-left: 16px; }
+.sct details { font-size: 13px; } .sct summary { cursor: pointer; font-weight: 600; min-height: 32px; } .sct details p { margin: 4px 0; } .sct details span { color: var(--muted); }
 .sg-e { margin-left: auto; align-self: center; flex: none; min-height: 34px; padding: 4px 12px; }
 body.viewer #rosterList input { pointer-events: none; border-color: transparent; }
 body.viewer .brand::after { content: "View only"; margin-left: 8px; font: 700 11px/1 var(--body, sans-serif); letter-spacing: .04em; color: #a86400; background: #fdf1dc; border: 1px solid #f0c98a; border-radius: 999px; padding: 3px 8px; vertical-align: middle; }
@@ -2088,7 +2091,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   const sgId = (n) => n.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60);
   function normSingles(x) {
     if (!x || typeof x.id !== "string" || !str(x.n).trim() || !Array.isArray(x.m)) return null;
-    return { id: x.id.slice(0, 60), n: str(x.n).trim(), savedAt: num(x.savedAt), m: x.m.slice(0, 500).filter((m) => m && typeof m === "object" && /^\d{4}-\d\d-\d\d$/.test(m.date || "") && (m.res === "W" || m.res === "L") && TYPES[m.t]).map((m) => ({ id: str(m.id).slice(0, 40), date: m.date, nd: m.nd === true, w: num(m.w), opp: str(m.opp), ot: str(m.ot), res: m.res, t: m.t, d: str(m.d) })) };
+    return { id: x.id.slice(0, 60), n: str(x.n).trim(), savedAt: num(x.savedAt), m: x.m.slice(0, 500).filter((m) => m && typeof m === "object" && /^\d{4}-\d\d-\d\d$/.test(m.date || "") && (m.res === "W" || m.res === "L") && TYPES[m.t]).map((m) => ({ id: str(m.id).slice(0, 40), date: m.date, nd: m.nd === true, w: num(m.w), opp: str(m.opp), ot: str(m.ot), res: m.res, t: m.t, d: str(m.d), log: Array.isArray(m.log) ? m.log.filter((e) => typeof e === "string" && LOGRE.test(e)).slice(0, 300) : [], lt: cleanLt(m.lt, 300), tm: normTm(m.tm) })) };
+
   }
   let singles = [];
   try { const r = JSON.parse(localStorage.getItem(SG_KEY) || "[]"); if (Array.isArray(r)) singles = r.map(normSingles).filter(Boolean); } catch (e) {}
@@ -2167,6 +2171,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       if (!inS(m.date)) return;
       const p = get(x.n); sg++;
       if (m.res === "W") { addWin(p, m.t); p.dW++; p.tp += TYPES[m.t].pts; } else { p.L++; p.dL++; if (!["FALL", "TF", "MD", "DEC"].includes(m.t)) p.LFF++; }
+      addLog(p, m.log, "h");
     }));
     return { meets: meets.length, tours: ts.length, singles: sg, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
   }
@@ -2196,7 +2201,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         out.push({ kind: catOf(t) === "hs" ? "tour" : catOf(t), when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
       });
     }));
-    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: [], us: "h" })); });
+    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: m.log, us: "h" })); });
     out.forEach((m) => { m.season = seasonOf(m.when); });
     return out.sort((a, b) => b.when - a.when);
   }
@@ -2288,6 +2293,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (act.startsWith("sg")) {
       if (VIEWER) return;
       if (act === "sgsave") { sgSave(); return; }
+      if (act === "sgscore") { sgScore(); return; }
       if (act === "sgdel" && !sgF.del) { sgF.del = true; a.textContent = "Tap again to delete"; return; }
       if (act === "sgdel") { const id = sgF.id; sgStore((r) => { r.m = r.m.filter((q) => q.id !== id); }); sgF = null; }
       else if (act === "sgclose") sgF = null;
@@ -2308,13 +2314,48 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   });
   $("profView").addEventListener("change", (e) => { if (e.target.id === "bcFile" && e.target.files && e.target.files[0]) cardSetPhoto(e.target.files[0]); });
   $("profView").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("bcard")) { e.preventDefault(); e.target.click(); } });
+  // Match points from a log. A takedown was worth 2 before the 2024-25 high school season, 3 since.
+  function logPts(log, when) { const t = tally(log), old = when < Date.parse("2024-07-01T00:00:00"); return { h: t.h - (old ? t.c.h.T : 0), a: t.a - (old ? t.c.a.T : 0), t }; }
+  // Scoring totals for the matches on screen (a season or career): this wrestler's and the opponents'.
+  function scoreTotals(ms) {
+    const on = ms.filter((m) => !m.bye && m.t !== "FF"); if (!on.length || stF.kind === "free") return "";
+    const z = () => ({ pts: 0, T: 0, E: 0, R: 0, NF: 0, n2: 0, n3: 0, n4: 0, st: 0, pn: 0 }), U = z(), O = z(), miss = [];
+    let n = 0;
+    on.forEach((m) => {
+      const mv = (m.log || []).filter((e) => /^[ha]/.test(e)); if (!mv.length) { miss.push(m); return; }
+      n++; const x = logPts(m.log, m.when), o = m.us === "h" ? "a" : "h";
+      [[U, m.us, o], [O, o, m.us]].forEach(([r, me, he]) => { const c = x.t.c[me], q = x.t.c[he]; r.pts += x[me]; r.T += c.T; r.E += c.E; r.R += c.R; r.NF += c.NF; r.st += q.SP; r.pn += q.PP + q.CP; mv.forEach((e) => { if (e === me + "N2") r.n2++; else if (e === me + "N3") r.n3++; else if (e === me + "N4") r.n4++; }); });
+    });
+    const row = (l, k, c) => `<tr${c ? ` class="${c}"` : ""}><td>${l}</td><td class="n">${U[k]}</td><td class="n">${O[k]}</td></tr>`;
+    return `<h3 class="ph3">Scoring totals · ${stF.season ? esc(stF.season) : "Career"}</h3><div class="tcard sct">` +
+      (n ? `<table class="stats"><thead><tr><th></th><th class="n">${esc(profName.split(/\s+/).pop())}</th><th class="n">Opponents</th></tr></thead><tbody>${row("Match points", "pts", "sct-p")}${row("Takedowns", "T")}${row("Escapes", "E")}${row("Reversals", "R")}${row("Near-fall points", "NF")}${row("2-point near falls", "n2", "sct-s")}${row("3-point near falls", "n3", "sct-s")}${row("4-point near falls", "n4", "sct-s")}${row("Points from stalling", "st")}${row("Points from penalties, cautions", "pn")}</tbody></table>` : "") +
+      (miss.length ? `<p class="hint">Scoring is in for ${n} of ${on.length} matches${on.length < ms.filter((m) => !m.bye).length ? " (forfeits left out)" : ""}.</p><details><summary>${miss.length} match${miss.length === 1 ? "" : "es"} without scoring</summary>${miss.map((m) => `<p>${m.season} · ${m.res} ${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")} <span>${esc(m.ev)}</span></p>`).join("")}</details>` : `<p class="hint">Scoring is in for all ${n} matches${on.length < ms.filter((m) => !m.bye).length ? " (forfeits left out)" : ""}.</p>`) + `</div>`;
+  }
+  // Match score: the same scoring pad as a dual. What's scored there comes back to the form.
+  const sgWhen = () => { const own = seasons.find((z) => z.n === sgF.season); return Date.parse((sgF.date || (own ? own.s : `${sgF.season.slice(0, 4)}-12-01`)) + "T12:00:00"); };
+  function sgScore() {
+    REC.tour = { sg: true };
+    REC.teams = { h: myTeam(), a: sgF.ot.trim() || "Opponent" };
+    REC.label = `${sgF.w || ""} Dual`.trim();
+    REC.tmp = { h: profName, a: sgF.opp.trim() || "Opponent", w: "", t: "", d: "", log: sgF.log.slice(), lt: (sgF.lt || []).slice(), tm: normTm(sgF.tm), style: "folk" };
+    openRec(-1, true);
+  }
+  function sgScoreDone(b) {
+    if (!sgF || !b) return;
+    stopT(b.tm.m); sgF.log = b.log.slice(); sgF.lt = (b.lt || []).slice(); sgF.tm = b.tm;
+    const x = logPts(sgF.log, sgWhen()), hi = Math.max(x.h, x.a), lo = Math.min(x.h, x.a), m = hi - lo, onMat = ["DEC", "MD", "TF"];
+    if (b.w && !onMat.includes(b.t)) { sgF.res = b.w === "h" ? "W" : "L"; sgF.t = b.t; if (b.d) sgF.d = b.d; }
+    else if (m && (!sgF.t || onMat.includes(sgF.t))) { const tm = (b.t === "TF" && b.d.split(" ")[1]) || ""; sgF.res = x.h > x.a ? "W" : "L"; sgF.t = m >= 15 ? "TF" : m >= 8 ? "MD" : "DEC"; sgF.d = `${hi}-${lo}${tm && sgF.t === "TF" ? " " + tm : ""}`; }
+    sgF.msg = ""; renderProfile();
+    const el = $("profView").querySelector(".sg-ms"); if (el) el.scrollIntoView({ block: "center" });
+  }
   // Add / edit one match for this wrestler. sgF is the open form (null = closed); season, date and weight carry over to the next match.
   let sgF = null;
   function sgOpen(id) {
     const rec = singles.find((x) => x.n.toLowerCase() === profName.toLowerCase()), m = id && rec && rec.m.find((q) => q.id === id);
-    if (m) { sgF = { id, season: seasonOf(m.date), date: m.nd ? "" : m.date, w: m.w || "", res: m.res, t: m.t, d: m.d, opp: m.opp, ot: m.ot, msg: "" }; return; }
+    if (m) { sgF = { id, season: seasonOf(m.date), date: m.nd ? "" : m.date, w: m.w || "", res: m.res, t: m.t, d: m.d, opp: m.opp, ot: m.ot, log: m.log.slice(), lt: m.lt.slice(), tm: m.tm, msg: "" }; return; }
     const y = Number(curSeason().slice(0, 4)) || new Date().getFullYear(), prev = `${y - 1}-${String(y % 100).padStart(2, "0")}`;
-    sgF = { id: "", season: stF.season && stF.season !== curSeason() ? stF.season : prev, date: "", w: "", res: "W", t: "", d: "", opp: "", ot: "", msg: "" };
+    sgF = { id: "", season: stF.season && stF.season !== curSeason() ? stF.season : prev, date: "", w: "", res: "W", t: "", d: "", opp: "", ot: "", log: [], lt: [], tm: null, msg: "" };
   }
   function sgHTML() {
     if (!sgF) return `<div class="sg-edit sg-bar"><button type="button" class="btn" data-pf="sgadd">+ Add a match</button></div>`;
@@ -2330,6 +2371,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="sg-t" role="group" aria-label="Result">${Object.keys(TYPES).map((k) => chip("t", k, TYPES[k].short)).join("")}</div>` +
       `<div class="sg-g"><label>Score or time<input class="txt" data-sf="d" value="${esc(f.d)}" maxlength="20" autocomplete="off" placeholder="7-3 or 1:23"></label>` +
       `<label>Weight<input class="txt" data-sf="w" value="${esc(f.w)}" inputmode="numeric" maxlength="3" autocomplete="off"></label></div>` +
+      `<div class="sg-ms">${(() => { const x = f.log.length ? logPts(f.log, sgWhen()) : null; return `<button type="button" class="mbtn" data-pf="sgscore">${x ? `Match score <span class="h">${x.h}</span>–<span class="a">${x.a}</span>` : "Match score"}</button>${x ? logChips(f.log, "h") : ""}`; })()}</div>` +
       `<p class="hint sg-m" role="status">${esc(f.msg)}</p>` +
       `<div class="sg-b"><button type="button" class="btn sg-go" data-pf="sgsave">${f.id ? "Save changes" : "Save match"}</button><button type="button" class="btn" data-pf="sgclose">${f.id ? "Cancel" : "Done"}</button>${f.id ? `<button type="button" class="btn danger-o" data-pf="sgdel">${f.del ? "Tap again to delete" : "Delete"}</button>` : ""}</div></div>`;
   }
@@ -2346,7 +2388,11 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     // Only the season known: file it on December 1 of that season (or the first day of a season you set up yourself).
     const own = seasons.find((z) => z.n === f.season), nd = !f.date, date = f.date || (own ? own.s : `${f.season.slice(0, 4)}-12-01`);
     if (f.date && f.date > today()) return sgSay("That date is in the future.");
-    const m = { id: f.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, nd, w: num(f.w), opp, ot: f.ot.trim(), res: f.res, t: f.t, d: f.d.trim() }, sea = seasonOf(date);
+    const m = { id: f.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, nd, w: num(f.w), opp, ot: f.ot.trim(), res: f.res, t: f.t, d: f.d.trim(), log: f.log, lt: f.lt, tm: normTm(f.tm) }, sea = seasonOf(date);
+    if (f.log.length && ["DEC", "MD", "TF"].includes(f.t)) {
+      const x = logPts(f.log, Date.parse(date + "T12:00:00")), q = /^(\d+)\s*-\s*(\d+)/.exec(m.d), us = f.res === "W" ? x.h : x.a, th = f.res === "W" ? x.a : x.h, key = `${us}-${th}|${m.d}`;
+      if (q && (us !== Number(q[1]) || th !== Number(q[2])) && f.okS !== key) { f.okS = key; return sgSay(`The match score adds up to ${us}-${th} for the winner, but the score says ${q[1]}-${q[2]}. Fix it, or tap Save again to keep both.`); }
+    }
     const twin = profileMatches(profName).find((q) => q.sid !== m.id && q.season === sea && q.opp.toLowerCase() === opp.toLowerCase() && q.res === m.res && q.t === TYPES[m.t].short && q.d.trim() === m.d);
     if (twin && f.ok !== opp + m.d) { f.ok = opp + m.d; return sgSay(`${opp} with the same result is already in ${sea} (${twin.ev}). Tap Save again if this is a different match.`); }
     sgStore((r) => { const k = r.m.findIndex((q) => q.id === m.id); if (k >= 0) r.m[k] = m; else r.m.push(m); });
@@ -2354,7 +2400,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (stF.kind !== "all" && stF.kind !== "dual") stF.kind = "all";
     stFSave();
     if (f.id) sgF = null;
-    else sgF = { ...f, season: sea, t: "", d: "", opp: "", ot: "", ok: "", msg: `Saved: ${m.res === "W" ? "beat" : "lost to"} ${opp}, ${TYPES[m.t].short}${m.d ? " " + m.d : ""} (${sea}). Add the next one, or tap Done.` };
+    else sgF = { ...f, season: sea, t: "", d: "", opp: "", ot: "", ok: "", okS: "", log: [], lt: [], tm: null, msg: `Saved: ${m.res === "W" ? "beat" : "lost to"} ${opp}, ${TYPES[m.t].short}${m.d ? " " + m.d : ""} (${sea}). Add the next one, or tap Done.` };
     renderProfile();
     if (sgF) { const el = $("profView").querySelector('[data-sf="opp"]'); if (el) el.focus({ preventScroll: true }); }
   }
@@ -2372,7 +2418,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
     el.innerHTML = `<div class="thead">${back}</div>` + stFiltHTML("stfProf") +
-      cardHTML(p, all, wts) + sgHTML() +
+      cardHTML(p, all.filter((m) => ["free", "club"].includes(stF.kind) ? m.kind === stF.kind : m.kind === "dual" || m.kind === "tour"), wts) + sgHTML() + scoreTotals(ms) +
       `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : stF.kind === "club" ? "Off-season matches" : "High school matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
       ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div>${m.sid ? `<button type="button" class="btn sg-edit sg-e" data-pf="sgedit" data-id="${esc(m.sid)}">Edit</button>` : ""}</div>${logChips(m.log, m.us)}</div>`).join("");
   }
@@ -3621,7 +3667,6 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     // Undo clears a recorded result first (a bout marked won by mistake), then steps back through the scoring.
     if (!REC.file && !REC.tour && x.dataset.ms === "undo") { const b = meet.bouts[REC.i]; if (b.w) { b.w = ""; b.t = ""; b.d = ""; touched(); update(); recPaintPad(); return; } }
     if (REC.file || REC.tour) recTmpAct(x); else msAction(REC.i, x);
-    if (x.dataset.s && ["S", "C", "P"].includes(x.dataset.ms)) { REC.more[x.dataset.s] = false; recPaintPad(); }
   });
 
   // ---- Tournaments: Westfield's matches and an estimated team score (NFHS advancement, bonus and placement points). ----
@@ -3838,7 +3883,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Recorder closed on a tournament match: keep its match score, and fill the result from a fall or the score.
   function tourRecDone() {
     const m = REC.tour && REC.tour.m, b = REC.tmp;
+    const sg = REC.tour && REC.tour.sg;
     REC.tour = null; REC.teams = null; REC.label = "";
+    if (sg) { REC.tmp = null; sgScoreDone(b); return; }
     if (!m || !b) return;
     stopT(b.tm.m); m.log = b.log.slice(); m.lt = (b.lt || []).slice(); m.tm = b.tm;
     if (b.w === "h" || b.w === "a") { m.res = b.w === "h" ? "W" : "L"; m.t = TTYPES[b.t] ? b.t : "FALL"; m.d = b.d; }
@@ -4275,7 +4322,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 123";
+  const APP_VERSION = "Update 124";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
