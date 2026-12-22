@@ -827,6 +827,17 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 /* View-only phone: hide ways to create, import, score, delete or change data. */
 body.viewer [data-go="new"], body.viewer [data-go="import"], body.viewer #liveBtn, body.viewer #recBtn, body.viewer .danger-o, body.viewer [data-ta="tiNew"],
 body.viewer #saveBtn, body.viewer #rAdd, body.viewer #rFromLineup, body.viewer #rFill, body.viewer [data-rdel], body.viewer [data-sc="start"], body.viewer .mbtn { display: none !important; }
+body.viewer .sg-edit { display: none !important; }
+.sg-bar { display: flex; justify-content: center; margin-bottom: 14px; }
+.sg { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.sg .seg { grid-template-columns: 1fr 1fr; margin: 0; }
+.sg-h { font-size: 16px; } .sg .hint { margin: 0; } .sg-m:empty { display: none; } .sg-m { color: var(--green); font-weight: 600; } .sg-m.bad { color: var(--red); }
+.sg-g { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.sg-g label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+.sg-g .txt { width: 100%; min-width: 0; font-size: 16px; min-height: 44px; color: var(--fg); }
+.sg-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; } .sg-t .chip { min-height: 42px; min-width: 0; padding: 0; }
+.sg-b { display: flex; flex-wrap: wrap; gap: 8px; } .sg-b .btn { min-height: 44px; } .sg-go { flex: 1; background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+.sg-e { margin-left: auto; align-self: center; flex: none; min-height: 34px; padding: 4px 12px; }
 body.viewer #rosterList input { pointer-events: none; border-color: transparent; }
 body.viewer .brand::after { content: "View only"; margin-left: 8px; font: 700 11px/1 var(--body, sans-serif); letter-spacing: .04em; color: #a86400; background: #fdf1dc; border: 1px solid #f0c98a; border-radius: 999px; padding: 3px 8px; vertical-align: middle; }
 .ghv { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
@@ -2071,8 +2082,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   const curSeason = () => seasonOf(Date.now());
   const meetWhen = (r) => Number(r && (r.created || r.savedAt)) || 0;
+  // ---- Single matches: one wrestler's dual results typed in without the whole dual (past seasons, say). One record per wrestler,
+  // { id, n, savedAt, m: [{ id, date, nd, w, opp, ot, res, t, d }] }. nd = only the season is known. They never touch the team's dual record.
+  const SG_KEY = "dualMeetScorer.singles";
+  const sgId = (n) => n.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60);
+  function normSingles(x) {
+    if (!x || typeof x.id !== "string" || !str(x.n).trim() || !Array.isArray(x.m)) return null;
+    return { id: x.id.slice(0, 60), n: str(x.n).trim(), savedAt: num(x.savedAt), m: x.m.slice(0, 500).filter((m) => m && typeof m === "object" && /^\d{4}-\d\d-\d\d$/.test(m.date || "") && (m.res === "W" || m.res === "L") && TYPES[m.t]).map((m) => ({ id: str(m.id).slice(0, 40), date: m.date, nd: m.nd === true, w: num(m.w), opp: str(m.opp), ot: str(m.ot), res: m.res, t: m.t, d: str(m.d) })) };
+  }
+  let singles = [];
+  try { const r = JSON.parse(localStorage.getItem(SG_KEY) || "[]"); if (Array.isArray(r)) singles = r.map(normSingles).filter(Boolean); } catch (e) {}
+  function keepSingles() { try { localStorage.setItem(SG_KEY, JSON.stringify(singles)); } catch (e) {} }
+  function ghSaveSingles(x) { ghQueue(() => ghPut(`singles/${x.id}.json`, x, `Save matches: ${x.n}`), "Matches saved to GitHub"); }
   function allSeasons() {
     const set = new Set([curSeason()]);
+    singles.forEach((x) => x.m.forEach((m) => { const z = seasonOf(m.date); if (z) set.add(z); }));
     saved.forEach((r) => { const x = seasonOf(meetWhen(r)); if (x) set.add(x); });
     let ts = []; try { ts = tours; } catch (e) {}
     ts.forEach((t) => { const x = seasonOf(t.date || t.savedAt); if (x) set.add(x); });
@@ -2138,7 +2162,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         addLog(p, m.log, "h");
       });
     }));
-    return { meets: meets.length, tours: ts.length, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
+    let sg = 0;
+    if (f.kind === "all" || f.kind === "dual") singles.forEach((x) => x.m.forEach((m) => {
+      if (!inS(m.date)) return;
+      const p = get(x.n); sg++;
+      if (m.res === "W") { addWin(p, m.t); p.dW++; p.tp += TYPES[m.t].pts; } else { p.L++; p.dL++; if (!["FALL", "TF", "MD", "DEC"].includes(m.t)) p.LFF++; }
+    }));
+    return { meets: meets.length, tours: ts.length, singles: sg, rows: [...P.values()].filter((p) => p.W + p.L).sort((x, y) => y.W - x.W || x.L - y.L || x.n.localeCompare(y.n)) };
   }
   const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
   // Bonus %: falls, techs and majors out of every match wrestled on the mat, wins and losses (forfeits and defaults left out).
@@ -2166,11 +2196,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         out.push({ kind: catOf(t) === "hs" ? "tour" : catOf(t), when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
       });
     }));
+    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: [], us: "h" })); });
     out.forEach((m) => { m.season = seasonOf(m.when); });
     return out.sort((a, b) => b.when - a.when);
   }
   function openProfile(name) {
-    profName = name.trim(); if (!profName) return; cardFlip = false;
+    profName = name.trim(); if (!profName) return; cardFlip = false; sgF = null;
     try { localStorage.setItem(PROF_KEY, profName); } catch (e) {}
     const v = document.body.dataset.view; if (v && v !== "profile") profBack = v;
     setView("profile");
@@ -2250,13 +2281,83 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     img.src = url;
   }
   $("profView").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-sg]");
+    if (c && sgF) { sgF[c.dataset.sg] = c.dataset.v; $("profView").querySelectorAll(`[data-sg="${c.dataset.sg}"]`).forEach((x) => x.setAttribute("aria-pressed", String(x === c))); return; }
     const a = e.target.closest("[data-pf]"); if (!a) return;
+    const act = a.dataset.pf;
+    if (act.startsWith("sg")) {
+      if (VIEWER) return;
+      if (act === "sgsave") { sgSave(); return; }
+      if (act === "sgdel" && !sgF.del) { sgF.del = true; a.textContent = "Tap again to delete"; return; }
+      if (act === "sgdel") { const id = sgF.id; sgStore((r) => { r.m = r.m.filter((q) => q.id !== id); }); sgF = null; }
+      else if (act === "sgclose") sgF = null;
+      else sgOpen(act === "sgedit" ? a.dataset.id : "");
+      renderProfile();
+      const el = $("profView").querySelector(".sg"); if (el) el.scrollIntoView({ block: "center" });
+      return;
+    }
     if (a.dataset.pf === "flip") { cardFlip = !cardFlip; const c = $("profView").querySelector(".bcard"); if (c) c.classList.toggle("flip", cardFlip); const fb = $("profView").querySelector('.bc-acts [data-pf="flip"]'); if (fb) fb.textContent = cardFlip ? "Show front" : "Turn over for stats"; }
     else if (a.dataset.pf === "photo") $("bcFile").click();
     else if (a.dataset.pf === "nophoto") { try { localStorage.removeItem(PHOTO_KEY(profName)); } catch (er) {} renderProfile(); }
   });
+  $("profView").addEventListener("input", (e) => {
+    const k = e.target.dataset.sf; if (!k || !sgF) return; sgF[k] = e.target.value;
+    // A date decides the season.
+    if (k === "date" && e.target.value) { const z = seasonOf(e.target.value), q = $("profView").querySelector('[data-sf="season"]'); if (z && q) { if (![...q.options].some((o) => o.value === z)) q.add(new Option(z, z)); q.value = z; sgF.season = z; } }
+    if (k === "season") { sgF.date = ""; const q = $("profView").querySelector('[data-sf="date"]'); if (q) q.value = ""; }
+  });
   $("profView").addEventListener("change", (e) => { if (e.target.id === "bcFile" && e.target.files && e.target.files[0]) cardSetPhoto(e.target.files[0]); });
   $("profView").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("bcard")) { e.preventDefault(); e.target.click(); } });
+  // Add / edit one match for this wrestler. sgF is the open form (null = closed); season, date and weight carry over to the next match.
+  let sgF = null;
+  function sgOpen(id) {
+    const rec = singles.find((x) => x.n.toLowerCase() === profName.toLowerCase()), m = id && rec && rec.m.find((q) => q.id === id);
+    if (m) { sgF = { id, season: seasonOf(m.date), date: m.nd ? "" : m.date, w: m.w || "", res: m.res, t: m.t, d: m.d, opp: m.opp, ot: m.ot, msg: "" }; return; }
+    const y = Number(curSeason().slice(0, 4)) || new Date().getFullYear(), prev = `${y - 1}-${String(y % 100).padStart(2, "0")}`;
+    sgF = { id: "", season: stF.season && stF.season !== curSeason() ? stF.season : prev, date: "", w: "", res: "W", t: "", d: "", opp: "", ot: "", msg: "" };
+  }
+  function sgHTML() {
+    if (!sgF) return `<div class="sg-edit sg-bar"><button type="button" class="btn" data-pf="sgadd">+ Add a match</button></div>`;
+    const y = new Date().getFullYear(), ss = new Set(allSeasons()); for (let k = 0; k < 7; k++) ss.add(`${y - k}-${String((y - k + 1) % 100).padStart(2, "0")}`); ss.add(sgF.season);
+    const f = sgF, chip = (k, v, l) => `<button type="button" class="chip" data-sg="${k}" data-v="${v}" aria-pressed="${f[k] === v}">${l}</button>`;
+    return `<div class="tcard sg sg-edit"><b class="sg-h">${f.id ? "Edit match" : `Add a match for ${esc(profName)}`}</b>` +
+      (f.id ? "" : `<p class="hint">Just this match: no lineup needed. It counts in ${esc(profName)}'s record and stats as a dual match, not in the team's dual record.</p>`) +
+      `<div class="sg-g"><label>Season<select class="txt" data-sf="season">${[...ss].filter(Boolean).sort().reverse().map((x) => `<option${x === f.season ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>` +
+      `<label>Date (optional)<input class="txt" type="date" data-sf="date" value="${esc(f.date)}"></label>` +
+      `<label>Opponent<input class="txt" data-sf="opp" value="${esc(f.opp)}" maxlength="60" autocomplete="off" autocapitalize="words"></label>` +
+      `<label>Their school<input class="txt" data-sf="ot" value="${esc(f.ot)}" maxlength="60" autocomplete="off" autocapitalize="words"></label></div>` +
+      `<div class="seg tsty" role="group" aria-label="Won or lost">${chip("res", "W", "Won")}${chip("res", "L", "Lost")}</div>` +
+      `<div class="sg-t" role="group" aria-label="Result">${Object.keys(TYPES).map((k) => chip("t", k, TYPES[k].short)).join("")}</div>` +
+      `<div class="sg-g"><label>Score or time<input class="txt" data-sf="d" value="${esc(f.d)}" maxlength="20" autocomplete="off" placeholder="7-3 or 1:23"></label>` +
+      `<label>Weight<input class="txt" data-sf="w" value="${esc(f.w)}" inputmode="numeric" maxlength="3" autocomplete="off"></label></div>` +
+      `<p class="hint sg-m" role="status">${esc(f.msg)}</p>` +
+      `<div class="sg-b"><button type="button" class="btn sg-go" data-pf="sgsave">${f.id ? "Save changes" : "Save match"}</button><button type="button" class="btn" data-pf="sgclose">${f.id ? "Cancel" : "Done"}</button>${f.id ? `<button type="button" class="btn danger-o" data-pf="sgdel">${f.del ? "Tap again to delete" : "Delete"}</button>` : ""}</div></div>`;
+  }
+  const sgSay = (t) => { sgF.msg = t; const el = $("profView").querySelector(".sg-m"); if (el) { el.textContent = t; el.classList.add("bad"); } };
+  function sgStore(fn) {
+    let rec = singles.find((x) => x.n.toLowerCase() === profName.toLowerCase());
+    if (!rec) { rec = { id: sgId(profName) || Date.now().toString(36), n: profName, savedAt: 0, m: [] }; singles.push(rec); }
+    fn(rec); rec.savedAt = Date.now(); keepSingles(); ghSaveSingles(rec);
+  }
+  function sgSave() {
+    const f = sgF, opp = f.opp.trim();
+    if (!opp) return sgSay("Type the opponent's name.");
+    if (!f.t) return sgSay("Pick how it ended: Fall, TF, MD, Dec and so on.");
+    // Only the season known: file it on December 1 of that season (or the first day of a season you set up yourself).
+    const own = seasons.find((z) => z.n === f.season), nd = !f.date, date = f.date || (own ? own.s : `${f.season.slice(0, 4)}-12-01`);
+    if (f.date && f.date > today()) return sgSay("That date is in the future.");
+    const m = { id: f.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, nd, w: num(f.w), opp, ot: f.ot.trim(), res: f.res, t: f.t, d: f.d.trim() }, sea = seasonOf(date);
+    const twin = profileMatches(profName).find((q) => q.sid !== m.id && q.season === sea && q.opp.toLowerCase() === opp.toLowerCase() && q.res === m.res && q.t === TYPES[m.t].short && q.d.trim() === m.d);
+    if (twin && f.ok !== opp + m.d) { f.ok = opp + m.d; return sgSay(`${opp} with the same result is already in ${sea} (${twin.ev}). Tap Save again if this is a different match.`); }
+    sgStore((r) => { const k = r.m.findIndex((q) => q.id === m.id); if (k >= 0) r.m[k] = m; else r.m.push(m); });
+    if (stF.season && stF.season !== sea) stF.season = sea;
+    if (stF.kind !== "all" && stF.kind !== "dual") stF.kind = "all";
+    stFSave();
+    if (f.id) sgF = null;
+    else sgF = { ...f, season: sea, t: "", d: "", opp: "", ot: "", ok: "", msg: `Saved: ${m.res === "W" ? "beat" : "lost to"} ${opp}, ${TYPES[m.t].short}${m.d ? " " + m.d : ""} (${sea}). Add the next one, or tap Done.` };
+    renderProfile();
+    if (sgF) { const el = $("profView").querySelector('[data-sf="opp"]'); if (el) el.focus({ preventScroll: true }); }
+  }
   function renderProfile() {
     const el = $("profView"), S = seasonStats(), p = S.rows.find((x) => x.n.toLowerCase() === profName.toLowerCase());
     const all = profileMatches(profName), ms = all.filter((m) => (!stF.season || m.season === stF.season) && (stF.kind === "all" ? m.kind === "dual" || m.kind === "tour" : m.kind === stF.kind)), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
@@ -2267,13 +2368,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const sTable = seasons.length ? `<h3 class="ph3">By season</h3><div class="crit-wrap"><table class="stats pst"><thead><tr><th>Season</th><th class="n">Duals</th><th class="n">Tourn.</th><th class="n">Season</th><th class="n">Running</th></tr></thead><tbody>` +
       seasons.map((x) => { const l = all.filter((m) => m.season === x); run = run.concat(l); return `<tr${x === stF.season ? ' class="cur"' : ""}><td>${x}</td><td class="n">${rec(l.filter((m) => m.kind === "dual"))}</td><td class="n">${rec(l.filter((m) => m.kind === "tour"))}</td><td class="n"><b>${rec(l)}</b></td><td class="n">${rec(run)}</td></tr>`; }).join("") +
       `</tbody></table></div>` : "";
-    if (!profName || !p) { el.innerHTML = `<div class="thead">${back}</div>${profName ? `<div class="tcard phead"><div class="pname2">${esc(profName)}</div></div>` : ""}${stFiltHTML("stfProf")}<p class="empty">No ${stF.kind === "dual" ? "dual " : stF.kind === "tour" ? "tournament " : ""}results for ${esc(profName || "this wrestler")} ${stF.season ? "in the " + stF.season + " season" : "yet"}.</p>${sTable}`; return; }
+    if (!profName || !p) { el.innerHTML = `<div class="thead">${back}</div>${profName ? `<div class="tcard phead"><div class="pname2">${esc(profName)}</div></div>` : ""}${stFiltHTML("stfProf")}<p class="empty">No ${stF.kind === "dual" ? "dual " : stF.kind === "tour" ? "tournament " : ""}results for ${esc(profName || "this wrestler")} ${stF.season ? "in the " + stF.season + " season" : "yet"}.</p>${profName ? sgHTML() : ""}${sTable}`; return; }
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
     el.innerHTML = `<div class="thead">${back}</div>` + stFiltHTML("stfProf") +
-      cardHTML(p, all, wts) +
+      cardHTML(p, all, wts) + sgHTML() +
       `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : stF.kind === "club" ? "Off-season matches" : "High school matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
-      ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div></div>${logChips(m.log, m.us)}</div>`).join("");
+      ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div>${m.sid ? `<button type="button" class="btn sg-edit sg-e" data-pf="sgedit" data-id="${esc(m.sid)}">Edit</button>` : ""}</div>${logChips(m.log, m.us)}</div>`).join("");
   }
   const stRefresh = () => { stFSave(); if (document.body.dataset.view === "profile") renderProfile(); else renderStats(); };
   document.addEventListener("change", (e) => { const x = e.target.closest("[data-stf]"); if (x) { stF.season = x.value; stRefresh(); } });
@@ -2296,8 +2397,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
         (stF.kind === "all" || stF.kind === "dual" ? t(D.W + D.L + D.T ? `${D.W}–${D.L}${D.T ? "–" + D.T : ""}` : "–", "Dual meets") : t(bon.MD, "Majors")) +
         t(`${W}–${L}`, "Matches") + t(pct(W, W + L), "Win %") + t(bon.FALL, "Falls") + t(bon.TF, "Tech falls") + t(pct(bon.FALL + bon.TF + bon.MD, onMat), "Bonus %") + `</div>` : "";
     }
-    $("statsNote").textContent = S.meets || S.tours
-      ? `${seasonLabel(stF.season)}: ${stF.kind === "all" || stF.kind === "dual" ? `${S.meets} dual meet${S.meets === 1 ? "" : "s"}` : ""}${stF.kind === "all" ? " and " : ""}${stF.kind === "dual" ? "" : `${S.tours} ${stF.kind === "free" ? "freestyle " : stF.kind === "club" ? "off-season " : ""}tournament${S.tours === 1 ? "" : "s"}`}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
+    $("statsNote").textContent = S.meets || S.tours || S.singles
+      ? `${seasonLabel(stF.season)}: ${stF.kind === "all" || stF.kind === "dual" ? `${S.meets} dual meet${S.meets === 1 ? "" : "s"}` : ""}${stF.kind === "all" ? " and " : ""}${stF.kind === "dual" ? "" : `${S.tours} ${stF.kind === "free" ? "freestyle " : stF.kind === "club" ? "off-season " : ""}tournament${S.tours === 1 ? "" : "s"}`}${S.singles ? `, plus ${S.singles} single match${S.singles === 1 ? "" : "es"} added by hand` : ""}. Bonus % is falls, techs and majors out of all matches wrestled, wins and losses (forfeits and defaults not counted). TD, Esc, Rev and NF come from bouts scored with Match score.`
       : `No ${stF.kind === "dual" ? "dual meets" : stF.kind === "tour" ? "tournaments" : stF.kind === "free" ? "freestyle tournaments" : stF.kind === "club" ? "off-season tournaments" : "meets or tournaments"} ${stF.season ? "in the " + stF.season + " season" : "yet"}. Save meets or add tournaments to build stats for each ${myTeam()} wrestler.`;
     $("statsBody").innerHTML = S.rows.map((p) => {
       return `<tr><td class="nm"><button type="button" class="linkb pname" data-prof="${esc(p.n)}">${esc(p.n)}</button><small>${[p.dW + p.dL ? `Duals ${p.dW}–${p.dL}` : "", p.tW + p.tL ? `Tourn. ${p.tW}–${p.tL}` : "", ...p.places.map(esc)].filter(Boolean).join(" · ")}</small></td>` +
@@ -2616,6 +2717,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const O = mergeSet(opps, await pullDir("opponents", (id) => opps.find((o) => o.id === id), normOpp), "opponents", ghSaveOpp);
       opps = O.list; keepOpps();
       if (O.changed || !quiet) { fillDatalists(); update(false); if (!$("oppPanel").hidden) renderOpps(); }
+      const G = mergeSet(singles, await pullDir("singles", (id) => singles.find((x) => x.id === id), normSingles), "singles", ghSaveSingles);
+      singles = G.list; keepSingles();
+      if (G.changed) { renderStats(); if (document.body.dataset.view === "profile" && !sgF) renderProfile(); }
       let rosterDirty = false; try { rosterDirty = !viewOnly() && localStorage.getItem(ROSTER_DIRTY) === "1"; } catch (e) {}
       const rr = rosterDirty ? null : await ghReq("roster.json");
       if (rosterDirty) ghRoster();
@@ -2639,7 +2743,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       try { localStorage.removeItem(GH_DIRTY); } catch (e) {}
       if (document.body.dataset.view === "home") renderHome();
       if (viewOnly()) ghStatus(`View only · loaded ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
-      else if (!(M.pushed + T.pushed + O.pushed)) ghStatus(`Synced ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
+      else if (!(M.pushed + T.pushed + O.pushed + G.pushed)) ghStatus(`Synced ${saved.length} meet${saved.length === 1 ? "" : "s"}, ${tours.length} tournament${tours.length === 1 ? "" : "s"}, ${opps.length} rosters · ${fmtDate(Date.now())}. Checks for changes every minute while open.`);
     } catch (e) {
       if (!e || !e.status) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (x) {} if (!quiet) ghStatus("No signal. Using what's saved on this phone; it syncs when you're back online."); }
       else ghStatus(ghErr(e), true);
@@ -3763,6 +3867,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   function knownMine() {
     const k = new Set();
     roster.forEach((r) => r.n.trim() && k.add(lc(r.n)));
+    singles.forEach((x) => k.add(lc(x.n)));
     tours.forEach((t) => t.wrestlers.forEach((w) => w.n.trim() && k.add(lc(w.n))));
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const sd = ourSide(m); m.bouts.forEach((b) => b[sd].trim() && k.add(lc(b[sd]))); });
     return k;
@@ -4170,7 +4275,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 122";
+  const APP_VERSION = "Update 123";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -4321,6 +4426,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const k = lc(name), out = []; if (!k) return out;
     saved.forEach((r) => { const m = normalize(r && r.meet); if (!m) return; const s = ourSide(m), o = s === "h" ? "a" : "h";
       m.bouts.forEach((b) => { if (lc(b[o]) !== k || !(b.w === "h" || b.w === "a")) return; out.push({ when: meetWhen(r), us: b[s].trim(), r: b.w === s ? "W" : "L", t: TYPES[b.t] ? TYPES[b.t].short : "", d: b.d, ev: "dual" }); }); });
+    singles.forEach((x) => x.m.forEach((m) => { if (lc(m.opp) === k) out.push({ when: Date.parse(m.date + "T12:00:00") || 0, us: x.n, r: m.res, t: TYPES[m.t].short, d: m.d, ev: "dual" }); }));
     tours.forEach((t) => t.wrestlers.forEach((w) => w.m.forEach((m) => { if (lc(m.opp) !== k || !resOf(m)) return; out.push({ when: Date.parse((t.date || "") + "T12:00:00") || 0, us: w.n.trim(), r: resOf(m), t: TTYPES[m.t] || "", d: m.d, ev: t.name || "tournament" }); })));
     return out.sort((a, b) => b.when - a.when);
   }
@@ -4383,7 +4489,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     scout.text = `${myTeam()} vs ${title} scouting${e ? " (" + e.d + ")" : ""}\nProjected ${us}-${them}, ${toss} toss-ups\n` + W.map((w) => { const r = el.querySelector(`.sr:not(.hd):nth-of-type(${W.indexOf(w) + 2})`); return r ? `${w}: ${r.querySelector(".su b, .su select") ? (r.querySelector(".su select") ? (r.querySelector(".su select").value.replace(/^-$/, "") || "Open") : r.querySelector(".su b").textContent) : ""} vs ${r.querySelector(".st select") ? (r.querySelector(".st select").value.replace(/^-$/, "") || "Open") : r.querySelector(".st b").textContent} - ${r.querySelector(".pj").textContent.replace(/(\d+%)/, " $1")}` : ""; }).join("\n");
   }
   // ---- Backup: everything in one file; restore merges it in (newer copies win). ----
-  function backupData() { return { app: "MatBook", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, roster, schedule: sched, seasons }; }
+  function backupData() { return { app: "MatBook", v: 1, made: new Date().toISOString(), team: myTeam(), saved, tours, opps, singles, roster, schedule: sched, seasons }; }
   function renderSeasons() {
     $("seasonList").innerHTML = seasons.length ? seasons.slice().sort((a, b) => b.s.localeCompare(a.s)).map((z) => `<div class="srow"><div class="st"><b>${esc(z.n)}</b><span>${esc(sDate(z.s, { month: "short", day: "numeric", year: "numeric" }))} – ${esc(sDate(z.e, { month: "short", day: "numeric", year: "numeric" }))}</span></div><button type="button" class="btn danger-o" data-sea="${esc(z.id)}">Remove</button></div>`).join("") : "";
   }
@@ -4419,12 +4525,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     tours = [...tm.values()]; keepTours();
     const om = by(opps, "id"); (D.opps || []).map(normOpp).filter(Boolean).forEach((x) => { const o = om.get(x.id); if (!o || x.savedAt > o.savedAt) { om.set(x.id, x); no++; } });
     opps = [...om.values()]; keepOpps();
+    let ng = 0; const gm = by(singles, "id"); (D.singles || []).map(normSingles).filter(Boolean).forEach((x) => { const o = gm.get(x.id); if (!o || x.savedAt > o.savedAt) { gm.set(x.id, x); ng++; } });
+    singles = [...gm.values()]; keepSingles();
     if (!roster.length && Array.isArray(D.roster)) { roster = cleanRoster(D.roster); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) {} }
     if (!sched.length && Array.isArray(D.schedule)) { sched = cleanSched(D.schedule); keepSched(true); }
     if (!seasons.length && Array.isArray(D.seasons)) { seasons = cleanSeasons(D.seasons); keepSeasons(); }
     if (ghOn()) { try { localStorage.setItem(GH_DIRTY, "1"); } catch (e) {} ghSync(true); }
     renderSaved(); fillDatalists();
-    $("bkMsg").textContent = `Restored: ${nm} meet${nm === 1 ? "" : "s"}, ${nt} tournament${nt === 1 ? "" : "s"}, ${no} roster${no === 1 ? "" : "s"} added or updated.`;
+    $("bkMsg").textContent = `Restored: ${nm} meet${nm === 1 ? "" : "s"}, ${nt} tournament${nt === 1 ? "" : "s"}, ${no} roster${no === 1 ? "" : "s"}${ng ? `, ${ng} wrestler${ng === 1 ? "" : "s"}' single matches` : ""} added or updated.`;
   }
   $("bkSave").addEventListener("click", backupSave);
   $("bkLoad").addEventListener("click", () => $("bkFile").click());
