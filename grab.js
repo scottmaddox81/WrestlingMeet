@@ -1,5 +1,5 @@
 (async()=>{
-const V=16,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
+const V=17,C=s=>String(s||"").replace(/\s+/g," ").trim(),H=location.hostname;
 const box=document.createElement("div");box.style.cssText="position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;background:#fff;color:#16201a;border:2px solid #1d7a3e;border-radius:12px;padding:14px;font:16px/1.4 -apple-system,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)";
 const say=h=>{box.innerHTML=h;if(!box.isConnected)document.body.appendChild(box)};
 const btn="background:#1d7a3e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px;margin:8px 8px 0 0";
@@ -68,6 +68,8 @@ bouts.push({g:gi,n:b.n,bid:b.bid,A,B,W,res:W?(R[wx+"|"+wy]||W.p[2]||""):"",pl:W?
 X.forEach(lab=>{const xb=XB.find(q=>q.g===lab.g),PL=GL[lab.g^1];if(!xb||!PL)return;
 const B=Object.entries(PL).filter(([k])=>+k.split("|")[0]===xb.col).map(([k,v])=>({r:+k.split("|")[1],v})).sort((x,y)=>x.r-y.r)[0];if(!B)return;
 const W=lab.id&&xb.A.id===lab.id?xb.A:lab.id&&B.v.id===lab.id?B.v:null;bouts.push({g:lab.g,n:xb.n,bid:xb.bid,A:xb.A,B:B.v,W,res:lab.res,pl:lab.pl})});
+/* State finals brackets put the draw position before the name ("D1 Connor Maddox") and the grade after the school ("Westfield (10)"). */
+Object.values(ppl).forEach(q=>{q.n=q.n.replace(/^[A-Z]\d{1,2}\s+(?=\S)/,"");q.t=q.t.replace(/\s*\((?:[6-9]|1[0-2])\)$/,"")});
 const who=e=>{if(!e)return{n:"",t:""};if(e.id&&ppl[e.id])return /forfeit/i.test(ppl[e.id].n)?{n:"Forfeit",t:ppl[e.id].t}:ppl[e.id];let s=e.p[0].replace(/^\(\d+\)\s*/,"");const k=s.lastIndexOf(",");if(k>0)s=s.slice(0,k);return{n:/forfeit/i.test(s)?"Forfeit":C(s),t:""}};
 const same=(x,y)=>x&&y&&(x.id&&y.id?x.id===y.id:C(x.p[0]).split(",")[0]===C(y.p[0]).split(",")[0]);
 const isBye=e=>!!e&&/^bye$/i.test(C(e.p[0]));const out=bouts.map(b=>{const a=who(b.A),c=who(b.B);if(isBye(b.A)!==isBye(b.B)&&b.W){const me=isBye(b.A)?b.B:b.A,x=who(me);return{n:"",br:b.g?"cons":"champ",a:x.n,at:x.t,b:"",bt:"",win:"a",t:"BYE",d:"",pl:0,k:0,next:1}}if(isBye(b.A)||isBye(b.B)||b.n==="_")return{win:""};const win=!b.W||/forfeit/i.test(who(b.W).n)?"":same(b.W,b.A)?"a":same(b.W,b.B)?"b":"";const r=RES(b.res)||{t:"",d:""};return{n:b.n,bid:b.bid,br:b.pl?"place":b.g?"cons":"champ",a:a.n,at:a.t,b:c.n,bt:c.t,win,t:r.t,d:r.d,pl:b.pl,k:+b.n}}).filter(b=>b.win);
