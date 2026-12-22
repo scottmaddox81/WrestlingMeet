@@ -293,6 +293,11 @@ body[data-view="home"] .appbar { display: none; }
 .rmore { font-size: 22px; line-height: 1; padding: 0 14px; }
 .rsheet { position: absolute; z-index: 5; right: 10px; top: calc(56px + env(safe-area-inset-top, 0px)); width: min(340px, calc(100% - 20px)); background: #121714; border: 1px solid #333d37; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 .rsheet[hidden] { display: none; }
+.rask { position: absolute; inset: 0; z-index: 9; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; } .rask[hidden] { display: none; }
+.rask-b { width: min(360px, 100%); margin: auto; background: #1b221e; border: 1px solid #3a443e; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.rask-b > b { font-size: 20px; } .rask-b p { margin: 0; font-size: 16px; line-height: 1.4; color: #dfe6e1; } .rask-b .rask-e:empty { display: none; } .rask-b .rask-e { color: #f0a840; font-size: 14px; }
+.rask-b label { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; } .rask-b label[hidden] { display: none; } .rask-b input { width: 92px; min-height: 44px; text-align: center; font: 600 18px/1 var(--body); color: #f2f5f2; background: #0f1412; border: 1px solid #4a554e; border-radius: 10px; }
+.rask-b .rbtn { min-height: 50px; font-size: 16px; } #rAskS { background: #1d7a3e; border-color: #1d7a3e; color: #fff; font-weight: 700; }
 .rsrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rsrow > span { font-size: 13px; color: #c8d0ca; }
 .rsheet .radj { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
@@ -1252,6 +1257,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <button type="button" class="rbtn" id="rNext" aria-label="Next weight">›</button>
     <button type="button" class="rbtn rmore" id="rMore" aria-expanded="false" aria-label="More options">⋯</button>
   </div>
+  <div class="rask" id="rAsk" hidden><div class="rask-b" role="alertdialog" aria-modal="true" aria-labelledby="rAskT"><b id="rAskT"></b><p id="rAskR"></p>
+    <label id="rAskL" hidden><span></span><input id="rAskI" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="1:23"></label><p class="rask-e" id="rAskE" role="status"></p>
+    <button type="button" class="rbtn go" id="rAskS">Save &amp; close</button><button type="button" class="rbtn" id="rAskX">Return</button></div></div>
   <div class="rsheet" id="rSheet" hidden>
     <div class="rsrow"><span>Position wrong?</span><div class="radj" id="rPos"></div></div>
     <div class="rsrow"><span>Phone sideways? <small style="display:block;color:#8f9c94;font-weight:400">Auto turns the screen and video even with rotation lock on</small></span><button type="button" class="rbtn" id="rSide">Auto</button></div>
@@ -2347,6 +2355,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (b.w && !onMat.includes(b.t)) { sgF.res = b.w === "h" ? "W" : "L"; sgF.t = b.t; if (b.d) sgF.d = b.d; }
     else if (m && (!sgF.t || onMat.includes(sgF.t))) { const tm = (b.t === "TF" && b.d.split(" ")[1]) || ""; sgF.res = x.h > x.a ? "W" : "L"; sgF.t = m >= 15 ? "TF" : m >= 8 ? "MD" : "DEC"; sgF.d = `${hi}-${lo}${tm && sgF.t === "TF" ? " " + tm : ""}`; }
     sgF.msg = ""; renderProfile();
+    if (b.w && sgF.opp.trim()) { sgSave(); return; }
     const el = $("profView").querySelector(".sg-ms"); if (el) el.scrollIntoView({ block: "center" });
   }
   // Add / edit one match for this wrestler. sgF is the open form (null = closed); season, date and weight carry over to the next match.
@@ -3186,12 +3195,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       `<div class="rfx-r"><button type="button" class="swap" data-edact="swap">Give to ${recNm(b, o)}</button><button type="button" class="del" data-edact="del">Delete</button>${before}<button type="button" data-edact="x">Cancel</button></div>`;
   }
   // After any fix: the score box, team score and everyone watching update.
-  function recFixed() {
-    if (!REC.file && !REC.tour) { const bb = meet.bouts[REC.i]; if (bb.w === "dff") bb.w = ""; syncD(REC.i); const inp = $("d" + REC.i); if (inp) inp.value = bb.d; touched(); update(); }
+  // Fixing a score in a match that's already over: work the result out again, or reopen the match if it wouldn't have ended.
+  const recWas = (b) => ({ r: endReason(tally(b.log), b), d: b.d });
+  function recRefinish(b, was) {
+    if (!was || !(b.w === "h" || b.w === "a") || !(["DEC", "MD", "TF"].includes(b.t) || (b.t === "DQ" && was.r === "dq"))) return;
+    const now = endReason(tally(b.log), b), f = finishOf(tally(b.log), b), tm = (/\d+:\d\d$/.exec(was.d) || [""])[0];
+    if (!f || (was.r && !now)) { b.w = ""; b.t = ""; if (!f) b.d = ""; recToast("With that change the match isn't over. Keep scoring, or end the match.", 4000); return; }
+    b.w = f.w; b.t = f.t; b.d = f.d + (f.t === "TF" && tm && !/:/.test(f.d) ? " " + tm : "");
+  }
+  function recFixed(was) {
+    if (REC.file || REC.tour) recRefinish(recBout(), was);
+    if (!REC.file && !REC.tour) { const bb = meet.bouts[REC.i]; if (bb.w === "dff") bb.w = ""; syncD(REC.i); recRefinish(bb, was); const inp = $("d" + REC.i); if (inp) inp.value = bb.d; touched(); update(); }
     recPaintPad();
   }
   function recEdit(act) {
-    const b = recBout(), k = REC.ed, e = b.log[k];
+    const b = recBout(), k = REC.ed, e = b.log[k], was = recWas(b);
     if (act === "x") { REC.ed = -1; REC.ins = null; recPaintPad(); return; }
     if (act === "before") { REC.ins = { at: k, s: "" }; REC.ed = -1; recPaintPad(); return; }
     if (e == null) { REC.ed = -1; recPaintPad(); return; }
@@ -3201,17 +3219,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (act.startsWith("to:")) n = e[0] === "c" ? "c" + e[1] + act.slice(3) : e[0] + act.slice(3);
     if (n === null) { b.log.splice(k, 1); if (Array.isArray(b.lt)) b.lt.splice(k, 1); }
     else if (LOGRE.test(n)) b.log[k] = n;
-    REC.ed = -1; recFixed();
+    REC.ed = -1; recFixed(was);
   }
   // A missed score goes in where it happened (before the tag you picked), or at the end of the match so far.
   function recInsert(e) {
-    const b = recBout(); if (!REC.ins || !LOGRE.test(e)) return;
+    const b = recBout(), was = recWas(b); if (!REC.ins || !LOGRE.test(e)) return;
     const at = Math.max(0, Math.min(b.log.length, REC.ins.at));
     if (!Array.isArray(b.lt)) b.lt = [];
     while (b.lt.length < b.log.length) b.lt.push(null);
     b.lt.length = b.log.length;
     b.log.splice(at, 0, e); b.lt.splice(at, 0, null);
-    REC.ins = null; REC.ed = -1; recFixed();
+    REC.ins = null; REC.ed = -1; recFixed(was);
   }
   function recBoard() {
     const b = recBout(), t = tally(b.log), ck = b.tm.m, lim = perLim(b, t.per) * 1000, left = Math.max(0, lim - tv(ck)), T = totals();
@@ -3464,6 +3482,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function recPaintPad() {
     if (!REC.open) return;
+    recPaintPad0();
+    const d = done(recBout()), k = REC.tour ? "t" : REC.file ? "f" : REC.i;
+    if (REC.dkey !== k) REC.dkey = k; else if (d && !REC.wasDone && k !== "f" && !REC.fix) recAsk(true);
+    REC.wasDone = d;
+  }
+  function recPaintPad0() {
     const b = recBout(), t = tally(b.log), homeT = recTeam("h"), awayT = recTeam("a");
     $("rWt").textContent = `${recLabel()} · ${done(b) ? "Done" : PER[t.per]}${REC.file ? " · clip" : ""}`;
     ["h", "a"].forEach((s) => {
@@ -3512,7 +3536,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   function openRec(i, board) {
     if (!canWrite) return;
-    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false; REC.ed = -1; REC.ins = null; REC.fix = false; REC.adj = false;
+    REC.open = true; REC.i = i >= 0 ? i : curBout(); REC.closeArm = false; REC.ed = -1; REC.ins = null; REC.fix = false; REC.adj = false; REC.dkey = null; $("rAsk").hidden = true;
     startTilt();
     // Live score: the same scoring pad with a big scoreboard instead of the camera, for scoring a real dual at the table.
     REC.board = !!board; $("rec").classList.toggle("boardmode", REC.board); $("rBoard").hidden = !REC.board; REC.boardHTML = "";
@@ -3540,7 +3564,49 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   $("recBtn").addEventListener("click", () => openRec(-1));
   $("liveBtn").addEventListener("click", () => openRec(-1, true));
-  $("rClose").addEventListener("click", closeRec);
+  // ---- Save or return: asked when the match ends, and when Close is tapped with something scored. ----
+  // Save keeps the result (and saves the meet, tournament or match) and closes; Return goes back to the pad with nothing lost.
+  function recAsk(over) {
+    const b = recBout(), t = tally(b.log), nm = (x) => b[x].trim() || recTeam(x), d = done(b), lbl = b.t && (TYPES[b.t] || {}).label;
+    $("rAskT").textContent = over ? "Match over" : "Save and close?";
+    const scr = b.log.length ? `${nm("h")} ${t.h}, ${nm("a")} ${t.a}` : "";
+    $("rAskR").textContent = b.w === "dff" ? "Double forfeit" : d ? `${nm(b.w)} wins by ${String(lbl || "decision").toLowerCase()}${b.d ? " " + b.d : ""}.${b.t === "FALL" && scr ? ` Score: ${scr}.` : ""}` : `${scr || "No score yet"}. The match isn't finished; you can pick it up again later.`;
+    const need = d && ["FALL", "TF"].includes(b.t) && !/\d:\d\d/.test(b.d);
+    $("rAskL").hidden = !need; $("rAskL").firstElementChild.textContent = b.t === "TF" ? "Time (optional)" : "Pin time (optional)"; $("rAskI").value = ""; $("rAskE").textContent = "";
+    // With a video still going or not saved yet, the result is saved and the recorder stays open.
+    const stay = !!(REC.mr || REC.blob || REC.finalizing);
+    $("rAskS").textContent = stay ? "Save result" : "Save & close";
+    $("rAsk").dataset.stay = stay ? "1" : ""; $("rAsk").hidden = false; $("rAskS").focus({ preventScroll: true });
+  }
+  function recAskSave() {
+    const b = recBout(), stay = $("rAsk").dataset.stay === "1";
+    if (!$("rAskL").hidden && $("rAskI").value.trim()) {
+      const v = $("rAskI").value.trim(), m = /^(\d{1,2}):?([0-5]\d)$/.exec(v);
+      if (!m) { $("rAskE").textContent = "Type the time like 1:23, or leave it blank."; return; }
+      const tm = `${+m[1]}:${m[2]}`; b.d = b.t === "TF" ? `${b.d} ${tm}`.trim() : tm;
+    }
+    $("rAsk").hidden = true;
+    if (REC.tour) { if (stay) tourRecDone(true); }
+    else {
+      const inp = $("d" + REC.i); if (inp) inp.value = b.d;
+      touched(); update();
+      if (meet.sid || meet.bouts.some(done)) saveCurrent(true);
+    }
+    if (stay) { recPaintPad(); recToast(REC.mr ? "Result saved. Tap Finish when you're ready to end the video." : "Result saved. Save or discard the video, then close.", 4000); }
+    else closeRec();
+  }
+  function recCloseTap() {
+    if (REC.mr || REC.finalizing) return;
+    const b = recBout();
+    // Nothing scored, or a clip being scored on its own: just close.
+    if ((REC.file && !REC.tour) || (!b.log.length && !done(b))) { closeRec(); return; }
+    recAsk(false);
+  }
+  $("rAskS").addEventListener("click", recAskSave);
+  $("rAskX").addEventListener("click", () => { $("rAsk").hidden = true; });
+  $("rAskI").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); recAskSave(); } });
+  $("rAsk").addEventListener("click", (e) => e.stopPropagation());
+  $("rClose").addEventListener("click", recCloseTap);
   $("rRec").addEventListener("click", recToggle);
   $("rFin").addEventListener("click", recFinish);
   $("rRetry").addEventListener("click", recCam);
@@ -3641,7 +3707,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   $("rec").addEventListener("click", (e) => {
     if (e.target.closest("#rReset")) { if (canWrite) recReset(); return; }
     const fm = e.target.closest("[data-fixmode]");
-    if (fm && canWrite) { REC.fix = !REC.fix; REC.ed = -1; REC.ins = null; recPaintPad(); return; }
+    if (fm && canWrite) { REC.fix = !REC.fix; REC.ed = -1; REC.ins = null; recPaintPad(); if (!REC.fix && done(recBout()) && (!REC.file || REC.tour)) recAsk(true); return; }
     const aj = e.target.closest("[data-adjt]");
     if (aj && canWrite) { REC.adj = !REC.adj; recPaintPad(); return; }
     const ed = e.target.closest("[data-ed]");
@@ -3881,14 +3947,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     openRec(-1, board);
   }
   // Recorder closed on a tournament match: keep its match score, and fill the result from a fall or the score.
-  function tourRecDone() {
+  function tourRecDone(stay) {
     const m = REC.tour && REC.tour.m, b = REC.tmp;
     const sg = REC.tour && REC.tour.sg;
-    REC.tour = null; REC.teams = null; REC.label = "";
+    if (!stay) { REC.tour = null; REC.teams = null; REC.label = ""; }
     if (sg) { REC.tmp = null; sgScoreDone(b); return; }
     if (!m || !b) return;
+    const chg = JSON.stringify(m.log) !== JSON.stringify(b.log);
     stopT(b.tm.m); m.log = b.log.slice(); m.lt = (b.lt || []).slice(); m.tm = b.tm;
     if (b.w === "h" || b.w === "a") { m.res = b.w === "h" ? "W" : "L"; m.t = TTYPES[b.t] ? b.t : "FALL"; m.d = b.d; }
+    // A finished match reopened to fix its scoring: the score and result follow the fix.
+    else if (chg && resOf(m) && ["DEC", "MD", "TF"].includes(m.t) && finishOf(tally(b.log), b)) { const f = finishOf(tally(b.log), b), tm = (/\d+:\d\d$/.exec(m.d) || [""])[0]; m.res = f.w === "h" ? "W" : "L"; m.t = f.t; m.d = f.d + (f.t === "TF" && tm ? " " + tm : ""); }
     else if (b.log.length && !m.d.trim()) { const x = tally(b.log); m.d = `${x.h}-${x.a}`; }
     tourChanged(); renderTour();
   }
@@ -4322,7 +4391,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 124";
+  const APP_VERSION = "Update 125";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
