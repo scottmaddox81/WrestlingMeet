@@ -420,6 +420,7 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .bc-tbl th { font: 700 10px/1.2 var(--display); text-transform: uppercase; letter-spacing: .06em; color: #7a5c2e; text-align: right; padding: 3px 2px; border-bottom: 1.5px solid #3b2f1e; }
 .bc-tbl td { text-align: right; padding: 4px 2px; border-bottom: 1px dotted rgba(59,47,30,.35); white-space: nowrap; }
 .bc-tbl th:first-child, .bc-tbl td:first-child { text-align: left; }
+.bc-tbl table { font-size: 11.5px; } .bc-tbl th { letter-spacing: 0; font-size: 9.5px; } .bc-tbl th, .bc-tbl td { padding-left: 1px; padding-right: 1px; }
 .bc-tbl tr.car td { font-weight: 800; border-top: 1.5px solid #3b2f1e; border-bottom: 0; }
 .bc-facts { background: #fbfaf5; border: 1.5px solid #3b2f1e; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.35; }
 .bc-facts span { display: block; font: 800 12px/1 var(--display); text-transform: uppercase; letter-spacing: .1em; color: #1f8a48; margin-bottom: 4px; }
@@ -2197,19 +2198,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const s = ourSide(m), o = s === "h" ? "a" : "h", wts = WEIGHTS[m.division];
       m.bouts.forEach((b, i) => {
         if (b[s].trim().toLowerCase() !== key || !(b.w === "h" || b.w === "a") || !TYPES[b.t]) return;
-        out.push({ kind: "dual", when: meetWhen(r), ev: `Dual vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, sub: `${wts[i] || ""}`, opp: b[o].trim(), ot: (o === "h" ? m.home : m.away).trim(), res: b.w === s ? "W" : "L", t: TYPES[b.t].short, d: b.d, log: b.log, us: s });
+        out.push({ kind: "dual", when: meetWhen(r), ev: `Dual vs ${(o === "h" ? m.home : m.away).trim() || "opponent"}`, sub: `${wts[i] || ""}`, opp: b[o].trim(), ot: (o === "h" ? m.home : m.away).trim(), res: b.w === s ? "W" : "L", t: TYPES[b.t].short, d: b.d, log: b.log, us: s, tp: b.w === s ? TYPES[b.t].pts : 0 });
       });
     });
     let ts = []; try { ts = tours; } catch (e) {}
     ts.forEach((t) => t.wrestlers.forEach((w) => {
       if (w.n.trim().toLowerCase() !== key) return;
       const when = Date.parse((t.date || "") + "T12:00:00") || t.savedAt || 0;
+      // Team points: advancement and bonus go with each match; placement goes with the last one wrestled.
+      const mp = matchPts(w), lastK = mp.reduce((a, x, k) => x.r ? k : a, -1), pl = wrPts(w, t.places).pl;
       w.m.forEach((m, k) => {
         const r = resOf(m); if (!r) return;
-        out.push({ kind: catOf(t) === "hs" ? "tour" : catOf(t), when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
+        out.push({ tp: mp[k].adv + mp[k].bonus + (k === lastK ? pl : 0), kind: catOf(t) === "hs" ? "tour" : catOf(t), when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
       });
     }));
-    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: m.log, us: "h" })); });
+    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: m.log, us: "h", tp: m.res === "W" ? TYPES[m.t].pts : 0 })); });
     out.forEach((m) => { m.season = seasonOf(m.when); });
     return out.sort((a, b) => b.when - a.when);
   }
@@ -2245,20 +2248,22 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const wt = wts.length ? wts[wts.length - 1] : "";
     // Back: one line per season, then career.
     const line = (list) => {
-      const real = list.filter((m) => !m.bye), w = real.filter((m) => m.res === "W"), r = { W: w.length, L: real.length - w.length, F: 0, TF: 0, MD: 0, D: 0, T: 0, E: 0, R: 0, NF: 0 };
+      const real = list.filter((m) => !m.bye), w = real.filter((m) => m.res === "W"), r = { W: w.length, L: real.length - w.length, F: 0, TF: 0, MD: 0, D: 0, T: 0, E: 0, R: 0, NF: 0, tp: teamPts(list).tot };
       w.forEach((m) => { if (m.t === "Fall") r.F++; else if (m.t === "TF") r.TF++; else if (m.t === "MD") r.MD++; else if (m.t === "Dec") r.D++; });
       real.forEach((m) => { if (m.log && m.log.length) { const c = tally(m.log).c[m.us]; r.T += c.T; r.E += c.E; r.R += c.R; r.NF += c.NF; } });
       return r;
     };
     const seasons = [...new Set(all.map((m) => m.season).filter(Boolean))].sort();
-    const row = (lab, r, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(lab)}</td><td>${r.W}–${r.L}</td><td>${r.F}</td><td>${r.TF}</td><td>${r.MD}</td><td>${r.D}</td><td>${r.T}</td><td>${r.E}</td><td>${r.R}</td><td>${r.NF}</td></tr>`;
-    const rows = seasons.map((x) => row(x.replace(/^20(\d\d)-20?(\d\d)$/, "'$1–'$2"), line(all.filter((m) => m.season === x)))).join("") + row("Career", line(all), "car");
+    const hsC = stF.kind !== "free" && stF.kind !== "club", TPc = teamPts(all);
+    const row = (lab, r, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(lab)}</td><td>${r.W}–${r.L}</td><td>${r.F}</td><td>${r.TF}</td><td>${r.MD}</td><td>${r.D}</td><td>${r.T}</td><td>${r.E}</td><td>${r.R}</td><td>${r.NF}</td>${hsC ? `<td>${tpFmt(r.tp)}</td>` : ""}</tr>`;
+    const rows = seasons.map((x) => row(x.replace(/^20(\d\d)-(?:20)?(\d\d)$/, "'$1–'$2"), line(all.filter((m) => m.season === x)))).join("") + row("Career", line(all), "car");
     // Mat facts
     const secs = (d) => { const m = String(d || "").match(/(\d+):(\d\d)/); return m ? +m[1] * 60 + +m[2] : 0; };
     const falls = all.filter((m) => !m.bye && m.res === "W" && m.t === "Fall" && secs(m.d)).sort((a, b) => secs(a.d) - secs(b.d));
     let run = 0, best = 0; all.slice().sort((a, b) => a.when - b.when).forEach((m) => { if (m.bye) return; run = m.res === "W" ? run + 1 : 0; best = Math.max(best, run); });
     const places = all.filter((m) => m.place).map((m) => ({ n: parseInt(m.place), t: `${m.place} at ${m.ev}` })).sort((a, b) => a.n - b.n);
     const facts = [
+      hsC && TPc.tot ? `Career team points: <b>${tpFmt(TPc.tot)}</b> (${tpFmt(TPc.d)} dual, ${tpFmt(TPc.t)} tournament)` : "",
       falls.length ? `Fastest fall: <b>${esc(falls[0].d.match(/\d+:\d\d/)[0])}</b> vs ${esc(falls[0].opp || "opponent")}` : "",
       best > 1 ? `Longest win streak: <b>${best}</b>` : "",
       places.length ? `Best finish: <b>${esc(places[0].t)}</b>` : "",
@@ -2266,14 +2271,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     ].filter(Boolean);
     const front = `<div class="bc-face bc-front"><div class="bc-frame">` +
       `<div class="bc-photo">${photo ? `<img src="${esc(photo)}" alt="${esc(p.n)}">` : `<div class="bc-mat"></div>${cardFigure()}`}</div>` +
-      `<span class="bc-yr">${esc(stF.season ? stF.season.replace(/^20(\d\d)-20?(\d\d)$/, "'$1–'$2") : "Career")}</span>` +
+      `<span class="bc-yr">${esc(stF.season ? stF.season.replace(/^20(\d\d)-(?:20)?(\d\d)$/, "'$1–'$2") : "Career")}</span>` +
       `<span class="bc-logo" aria-label="${esc(team)}">${esc(init)}</span>` +
       (wt ? `<span class="bc-wt"><b>${wt}</b><small>lbs</small></span>` : "") +
       `<div class="bc-plate"><span class="bc-first">${esc(first)}</span><b class="bc-last">${esc(last)}</b></div>` +
       `<div class="bc-team"><span>${esc(team)}</span><b>${p.W}–${p.L}</b></div>` +
       `</div></div>`;
     const back = `<div class="bc-face bc-back"><div class="bc-bhead"><b>${esc(p.n)}</b><span>${esc(team)}${wts.length ? " · " + wts.join(", ") + " lbs" : ""}</span></div>` +
-      `<div class="bc-tbl"><table><thead><tr><th>Season</th><th>W–L</th><th>Pin</th><th>TF</th><th>MD</th><th>Dec</th><th>TD</th><th>Esc</th><th>Rev</th><th>NF</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      `<div class="bc-tbl"><table><thead><tr><th>Season</th><th>W–L</th><th>Pin</th><th>TF</th><th>MD</th><th>Dec</th><th>TD</th><th>Esc</th><th>Rev</th><th>NF</th>${hsC ? "<th>Pts</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>` +
       (facts.length ? `<div class="bc-facts"><span>Mat facts</span>${facts.map((x) => `<p>${x}</p>`).join("")}</div>` : "") +
       `<div class="bc-foot">MatBook · tap to turn over</div></div>`;
     return `<div class="bc-wrap"><div class="bcard${cardFlip ? " flip" : ""}" data-pf="flip" role="button" tabindex="0" aria-label="${esc(p.n)} card, ${cardFlip ? "back" : "front"}. Tap to turn it over.">${front}${back}</div></div>` +
@@ -2324,6 +2329,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   $("profView").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("bcard")) { e.preventDefault(); e.target.click(); } });
   // Match points from a log. A takedown was worth 2 before the 2024-25 high school season, 3 since.
   function logPts(log, when) { const t = tally(log), old = when < Date.parse("2024-07-01T00:00:00"); return { h: t.h - (old ? t.c.h.T : 0), a: t.a - (old ? t.c.a.T : 0), t }; }
+  // Team points earned, from the matches in a list: dual, tournament (advancement, bonus, placement) and both.
+  const tpFmt = (x) => String(Math.round(x * 10) / 10);
+  function teamPts(list) { const f = (k) => list.reduce((a, m) => a + (m.kind === k ? m.tp || 0 : 0), 0), d = f("dual"), t = f("tour"); return { d, t, tot: d + t }; }
+  function teamPtsHTML(all) {
+    if (stF.kind === "free" || stF.kind === "club") return "";
+    const hs = all.filter((m) => m.kind === "dual" || m.kind === "tour"), ss = [...new Set(hs.map((m) => m.season).filter(Boolean))].sort(); if (!ss.length) return "";
+    const row = (l, x, c) => `<tr${c ? ` class="${c}"` : ""}><td>${esc(l)}</td><td class="n">${tpFmt(x.d)}</td><td class="n">${tpFmt(x.t)}</td><td class="n"><b>${tpFmt(x.tot)}</b></td></tr>`;
+    return `<h3 class="ph3">Team points</h3><div class="tcard sct tpt"><table class="stats"><thead><tr><th>Season</th><th class="n">Dual</th><th class="n">Tourn.</th><th class="n">Total</th></tr></thead><tbody>${ss.map((x) => row(x, teamPts(hs.filter((m) => m.season === x)), x === stF.season ? "cur" : "")).join("")}${row("Career", teamPts(hs), "sct-p")}</tbody></table><p class="hint">Tournament points are advancement, bonus and placement, using the number of places scored set on each tournament.</p></div>`;
+  }
   // Scoring totals for the matches on screen (a season or career): this wrestler's and the opponents'.
   function scoreTotals(ms) {
     const on = ms.filter((m) => !m.bye && m.t !== "FF"); if (!on.length || stF.kind === "free") return "";
@@ -2427,7 +2441,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
     el.innerHTML = `<div class="thead">${back}</div>` + stFiltHTML("stfProf") +
-      cardHTML(p, all.filter((m) => ["free", "club"].includes(stF.kind) ? m.kind === stF.kind : m.kind === "dual" || m.kind === "tour"), wts) + sgHTML() + scoreTotals(ms) +
+      cardHTML(p, all.filter((m) => ["free", "club"].includes(stF.kind) ? m.kind === stF.kind : m.kind === "dual" || m.kind === "tour"), wts) + sgHTML() + teamPtsHTML(all) + scoreTotals(ms) +
       `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : stF.kind === "club" ? "Off-season matches" : "High school matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
       ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div>${m.sid ? `<button type="button" class="btn sg-edit sg-e" data-pf="sgedit" data-id="${esc(m.sid)}">Edit</button>` : ""}</div>${logChips(m.log, m.us)}</div>`).join("");
   }
@@ -4391,7 +4405,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 125";
+  const APP_VERSION = "Update 126";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
