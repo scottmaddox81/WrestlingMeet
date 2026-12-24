@@ -683,8 +683,12 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rch button { min-height: 40px; border-radius: 10px; border: 1px solid #3a4a40; background: #24302a; color: #f2f5f2; font-weight: 600; font-size: 14px; }
 #rClk.next { background: #1d7a3e; border-color: #1d7a3e; color: #fff; }
 .rbody > div:last-child { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-/* The period choice stays in view however far down the pad is scrolled. */
-.rchoice:not([hidden]) { position: sticky; top: 0; z-index: 4; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+/* The period choice floats over the scoreboard or video, just above the scoring buttons: it takes no room, so nothing moves, and late points can still be tapped. */
+.rbody { position: relative; }
+.rchoice:not([hidden]) { position: absolute; z-index: 6; left: 6px; right: 6px; border: 2px solid #f0a840; border-radius: 12px; padding: 6px 8px 8px; box-shadow: 0 8px 22px rgba(0,0,0,.7); }
+.rch-l small { font-size: 11px; font-weight: 600; color: #dfe6e1; letter-spacing: 0; text-transform: none; }
+#rec.wide .rchoice { top: auto !important; bottom: 8px; left: 8px; right: auto; width: calc(100% - min(480px, 60%) - 16px); }
+#rec.wide .rch { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; } #rec.wide .rch span { grid-column: 1 / -1; font-size: 13px; } #rec.wide .rch button { min-height: 36px; padding: 0; font-size: 13px; }
 @media (orientation: landscape) and (max-height: 500px) { .rchoice { padding: 4px 8px; gap: 4px; } .rch button { min-height: 32px; font-size: 13px; } .rch-l { font-size: 11px; } }
 #rec.boardmode #recVid, #rec.boardmode #recCv, #rec.boardmode #rRec, #rec.boardmode #rFin, #rec.boardmode #rLive, #rec.boardmode #rMsg, #rec.boardmode .rvid, #rec.boardmode #rDone { display: none !important; }
 .rboard { container-type: size; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding: 10px 12px; background: radial-gradient(120% 90% at 50% 0%, #17301f 0%, #050806 70%); }
@@ -1282,9 +1286,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       <div class="rmsg" id="rMsg" hidden><p id="rMsgTxt"></p><button type="button" class="rbtn go" id="rUseFile" style="background:#1d7a3e;border-color:#1d7a3e">Use a saved video instead</button><button type="button" class="rbtn" id="rRetry">Retry</button></div>
       <input type="file" id="rFile" accept="video/*" hidden>
     </div>
+    <div class="rchoice" id="rChoice" hidden></div>
     <div>
       <div class="rdone" id="rDone" hidden><span id="rDoneTxt"></span><button type="button" class="rbtn go" id="rSave">Save video</button><button type="button" class="rbtn" id="rDiscard">Discard</button></div>
-      <div class="rchoice" id="rChoice" hidden></div>
       <div class="rpad">
         <div class="rcol h" id="rH"></div>
         <div class="rmid">
@@ -1406,6 +1410,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   const POS_TOP = { head: [94, 30, 7.2],
     far: [[[88, 42, 3.6], [96, 54, 3.1], [101, 61, 2.6]], [[64, 55, 5.4], [69, 79, 4.1], [62, 82, 3.0]]],
     near: [[[89, 39, 7.6], [63, 51, 6.8]], [[61, 54, 5.8], [55, 80, 4.3], [38, 82, 3.1]], [[90, 41, 3.8], [104, 51, 3.2], [116, 63, 2.6]]] };
+  // The position picture always keeps its space, blank while a choice is pending or the match is over, so nothing below it moves.
+  const posPic = (b) => isFree(b) ? "" : (!done(b) && posSVG(posOf(posLog(b)))) || posSVG("n").replace("<svg", '<svg style="visibility:hidden"');
   function posSVG(pz) {
     const G = "#45b86c", R = "#e5484f", f = (n) => +n.toFixed(2);
     const shade = (hex) => { const n = parseInt(hex.slice(1), 16); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * 0.72).toString(16).padStart(2, "0")).join(""); };
@@ -1459,7 +1465,28 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     while (b.lt.length < b.log.length) b.lt.push(null);
     b.lt.length = b.log.length; b.log.push(e); b.lt.push(t);
   }
-  function logPop(b) { b.log.pop(); if (Array.isArray(b.lt)) b.lt.length = Math.min(b.lt.length, b.log.length); }
+  function logPop(b) {
+    const i = lateIdx(b), was = lateN.get(b);
+    if (i > 0 && was && was.i === i && was.n > 0 && was.end === b.log.length) { b.log.splice(i - 1, 1); if (Array.isArray(b.lt)) b.lt.splice(i - 1, 1); lateN.set(b, { n: was.n - 1, i: i - 1, end: b.log.length }); return; }
+    b.log.pop(); if (Array.isArray(b.lt)) b.lt.length = Math.min(b.lt.length, b.log.length);
+  }
+  // Late points: until the period choice is picked, anything scored belongs to the period that just ended, so it goes in front of the
+  // new period's marker. lateIdx = where that marker is (-1 when no choice is waiting).
+  const lateIdx = (b) => { const t = tally(b.log); return choicePending(b, t) ? b.log.lastIndexOf("|" + t.per) : -1; };
+  const posLog = (b) => { const i = lateIdx(b); return i < 0 ? b.log : b.log.slice(0, i); };
+  const lateN = new WeakMap(); // how many late entries Undo can step back through, and where the marker was
+  function logScore(b, e) {
+    const i = lateIdx(b); if (i < 0) { logPush(b, e); return; }
+    const per = tally(b.log.slice(0, i)).per, was = lateN.get(b);
+    if (!Array.isArray(b.lt)) b.lt = [];
+    while (b.lt.length < b.log.length) b.lt.push(null);
+    const ran = b.lt.some((x) => x != null && x < perLim(b, 1));
+    b.log.splice(i, 0, e); b.lt.splice(i, 0, ran ? 0 : null);
+    lateN.set(b, { n: (was && was.i === i ? was.n : 0) + 1, i: i + 1, end: b.log.length });
+    // A late score that ends the match: it ended in that period, so the new one never started.
+    if (endReason(tally(b.log), b)) { b.log.splice(i + 1, 1); b.lt.splice(i + 1, 1); b.tm.m = { el: ran ? perLim(b, per) * 1000 : 0, at: 0 }; }
+    if (REC.open) recToast(`Added to ${PER[per]}`, 1800);
+  }
   const fmtLeft = (sec) => sec == null ? "" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   const cleanLt = (lt, n) => (Array.isArray(lt) ? lt : []).slice(0, n).map((x) => Number.isFinite(x) ? Math.max(0, Math.min(600, Math.round(x))) : null);
   function nextStall(n) { return n === 0 ? "warning" : n <= 2 ? "+1 opp" : n === 3 ? "+2 opp" : "DQ"; }
@@ -1929,12 +1956,12 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       touched(); update(); return;
     }
     if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); touched(); update(); return; }
-    if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); touched(); update(); return; }
-    if (EV[act] && !moveOk(b.log, s, act)) return;
+    if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logScore(b, "o" + v); touched(); update(); return; }
+    if (EV[act] && !moveOk(posLog(b), s, act)) return;
     if (act === "per") { const t = tally(b.log); if (done(b)) return; if (periodEnds(t, b)) { finishBout(b); $("d" + i).value = b.d; } else if (t.per < 7) { logPush(b, "|" + (t.per + 1)); b.tm.m = { el: 0, at: 0 }; } touched(); update(); return; }
     if (done(b) && b.w !== "dff" && act !== "undo") return;
     if (act === "undo") logPop(b);
-    else if (s === "h" || s === "a") logPush(b, s + act);
+    else if (s === "h" || s === "a") logScore(b, s + act);
     if (b.w === "dff") b.w = "";
     syncD(i);
     if (act !== "undo" && endReason(tally(b.log), b) && finishBout(b)) { const inp = $("d" + i); if (inp) inp.value = b.d; }
@@ -3025,10 +3052,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     else if (done(b) && act !== "undo") {}
     else if (act === "undo") { if (b.w) { b.w = ""; b.t = ""; b.d = ""; } else logPop(b); }
     else if (act === "ch") { const v = el.dataset.v; if ((s === "h" || s === "a") && CHW[v] && (v !== "D" || canDefer(b, tally(b.log).per))) logPush(b, "c" + s + v); }
-    else if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logPush(b, "o" + v); }
-    else if (EV[act] && !moveOk(b.log, s, act)) return;
+    else if (act === "pos") { const v = el.dataset.v; if (v === "n" || v === "h" || v === "a") logScore(b, "o" + v); }
+    else if (EV[act] && !moveOk(posLog(b), s, act)) return;
     else if (act === "fall") { if (s === "h" || s === "a") { const used = clockUsed(b); stopT(b.tm.m); b.w = s; b.t = "FALL"; b.d = used ? fallTime(b) : ""; } }
-    else if (s === "h" || s === "a") { logPush(b, s + act); if (endReason(tally(b.log), b)) finishBout(b); }
+    else if (s === "h" || s === "a") { logScore(b, s + act); if (endReason(tally(b.log), b)) finishBout(b); }
     recPaintPad();
   }
   function curBout() { const o = order(); const c = o.find((i) => !done(meet.bouts[i])); return c === undefined ? o[0] : c; }
@@ -3253,9 +3280,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const sec = Math.ceil(left / 1000), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     const side = (s) => { const c = t.c[s], tags = [c.S ? `Stall ${c.S}` : "", c.C ? `Caution ${c.C}` : "", c.P ? `Penalty ${c.P}` : ""].filter(Boolean).join(" · ");
       const nm = b[s].trim() || recTeam(s), won = b.w === s;
-      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(b.log), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(b.log), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
+      return `<div class="rb-s ${s}${won ? " won" : ""}"><span class="rb-band"></span><span class="rb-nm">${esc(nm)}</span><span class="rb-tm">${b[s].trim() ? esc(recTeam(s)) : "&nbsp;"}</span><span class="rb-pos ${isFree(b) ? "" : posWord(posOf(posLog(b)), s).toLowerCase()}">${done(b) || isFree(b) ? "&nbsp;" : posWord(posOf(posLog(b)), s) || "&nbsp;"}</span><b class="rb-sc">${s === "h" ? t.h : t.a}</b><span class="rb-tags">${won ? esc((TYPES[b.t] ? TYPES[b.t].label : "Win") + (b.d ? " " + b.d : "")) : tags || "&nbsp;"}</span></div>`; };
     const html = (REC.tour ? `<div class="rb-team"><span>${esc(REC.label)}${isFree(b) ? " · Freestyle" : ""}</span></div>` : `<div class="rb-team"><span>${esc(recTeam("h"))}</span><b>${T.Hf}</b><i>–</i><b>${T.Af}</b><span>${esc(recTeam("a"))}</span></div>`) +
-      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Waiting for choice" : left <= 0 ? "Period over" : "Tap to start"}</span>${!done(b) && !isFree(b) ? posSVG(posOf(b.log)) : ""}</button>${side("a")}</div>` +
+      `<div class="rb-main">${side("h")}<button type="button" class="rb-c${ck.at ? " run" : ""}" data-ms="clk" aria-label="Start or stop the clock"><span class="rb-per${done(b) ? " fin" : ""}">${done(b) ? "Final" : PERFULL[t.per]}</span><b class="rb-time">${clock}</b><span class="rb-hint">${done(b) ? "" : ck.at ? "Tap to stop" : choicePending(b, t) ? "Pick choice" : left <= 0 ? "Period over" : "Tap to start"}</span>${posPic(b)}</button>${side("a")}</div>` +
       `<div class="rb-wt">${esc(recLabel())}</div>`;
     if (html !== REC.boardHTML) { REC.boardHTML = html; $("rBoard").innerHTML = html; }
   }
@@ -3484,6 +3511,15 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     $("rClose").textContent = REC.closeArm ? "Discard video?" : "Close";
   }
   // The choice is due at the start of periods 2 and 3: before the clock has run and before any scoring in that period.
+  // Upright: the choice sits right above the first row of scoring buttons (sideways it's over the picture, by CSS).
+  function recChoicePlace() {
+    const el = $("rChoice"); if (!el || el.hidden) return;
+    const pad = $("rH").closest(".rbody > div"), row = $("rH").querySelector("[data-ms], .rslot"); if (!pad || !row) return;
+    let y = 0; for (let e = row; e && !e.classList.contains("rbody"); e = e.offsetParent) y += e.offsetTop;
+    el.style.top = Math.max(0, y - pad.scrollTop - el.offsetHeight - 6) + "px";
+  }
+  window.addEventListener("resize", () => setTimeout(recChoicePlace, 60));
+  document.addEventListener("scroll", (e) => { if (e.target.parentElement && e.target.parentElement.classList.contains("rbody")) recChoicePlace(); }, true);
   function choicePending(b, t) {
     if (isFree(b)) return false;
     if (!(t.per === 2 || t.per === 3) || t.chose[t.per] || done(b) || tv(b.tm.m) > 0) return false;
@@ -3513,7 +3549,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const pw = isFree(b) ? "" : posWord(posOf(b.log), s);
       const head = `<span class="rnm">${esc(nm)}${ch}${pw ? ` · <i class="rpos">${pw}</i>` : ""}</span><b class="rsc">${s === "h" ? t.h : t.a}</b><span class="rcnt">${tags || "&nbsp;"}</span>`;
       $(s === "h" ? "rH" : "rA").innerHTML = head + (REC.fix ? padMoves(b, t, s) : padMoves(b, t, s, false) +
-        (isFree(b) ? RPADF : RPAD).map(([k, l]) => moveOk(b.log, s, k) && !done(b) ? `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>` : `<span class="rslot" aria-hidden="true"></span>`).join("") +
+        (isFree(b) ? RPADF : RPAD).map(([k, l]) => moveOk(posLog(b), s, k) && !done(b) ? `<button type="button" data-ms="${k}" data-s="${s}">${l}</button>` : `<span class="rslot" aria-hidden="true"></span>`).join("") +
         (done(b) ? "" : (REC.more[s] ? (isFree(b) ? RPADF2 : RPAD2).map(([k, l]) => `<button type="button" data-ms="${k}" data-s="${s}" class="sub">${l}</button>`).join("") : "") +
         `<button type="button" class="sub rtog" data-rmore="${s}">${REC.more[s] ? "Hide calls ▴" : "Calls · Fall ▾"}</button>`));
     });
@@ -3523,7 +3559,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const fx = REC.ed >= 0 || REC.ins ? fixHTML(b, t) : REC.fix ? `<span class="rfixhint"><b>Fixing scores.</b> Tap any score above to change it, give it to the other wrestler, or delete it. Tap <b>+ Missed</b> to add one that wasn't scored.</span>` : "";
     $("rFix").hidden = !fx; $("rFix").innerHTML = fx;
     const fb = $("rFixBtn"); fb.textContent = REC.fix ? "Done fixing" : "Fix score"; fb.classList.toggle("next", !!REC.fix); fb.disabled = !b.log.length && !REC.fix;
-    $("rPosImg").innerHTML = !done(b) && !isFree(b) ? posSVG(posOf(b.log)) : "";
+    $("rPosImg").innerHTML = posPic(b);
     $("rAdj").hidden = !REC.adj; $("rAdjBtn").textContent = REC.adj ? "Done" : "± Time";
     recTimeShow();
     const ck = b.tm.m, lim = perLim(b, t.per) * 1000, v = tv(ck), clk = $("rClk");
@@ -3532,18 +3568,18 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     clk.dataset.ms = over ? "per" : "clk";
     clk.textContent = ck.at ? "Stop clock" : over ? (periodEnds(t, b) ? "End match" : `Start ${PER[t.per + 1]}`) : v >= lim ? "Period over" : v > 0 ? "Resume" : "Start clock";
     clk.disabled = !ck.at && v >= lim && !over; clk.classList.toggle("run", !!ck.at); clk.classList.toggle("next", over);
-    if (choicePending(b, t)) { clk.textContent = "Pick choice first"; clk.disabled = true; }
+    if (choicePending(b, t)) { clk.textContent = "Pick choice"; clk.disabled = true; }
     // Choice of position at the start of periods 2 and 3.
     const chEl = $("rChoice"), needCh = choicePending(b, t);
-    if (needCh && chEl.hidden) chEl.parentElement.scrollTop = 0;
     chEl.hidden = !needCh;
     if (needCh) {
       const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
       const nm2 = (s) => b[s].trim() || recTeam(s);
-      chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice${has ? ` · ${esc(nm2(has))} has it` : ""}</span>` +
+      chEl.innerHTML = `<span class="rch-l">${PER[t.per]} choice · ${t.h}–${t.a} <small>· late points go to ${PER[t.per - 1]}</small></span>` +
         (has ? [has] : ["h", "a"]).map((s) => `<div class="rch ${s}"><span>${esc(nm2(s))}</span>${chKeys(b, t.per).map((k) => `<button type="button" data-ms="ch" data-s="${s}" data-v="${k}">${CHW[k][0].toUpperCase() + CHW[k].slice(1)}</button>`).join("")}</div>`).join("");
     }
-    const pz = posOf(b.log), pnm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
+    recChoicePlace();
+    const pz = posOf(posLog(b)), pnm = (x) => esc((b[x].trim() || recTeam(x)).split(" ").slice(-1)[0]);
     $("rPos").innerHTML = [["n", "Neutral"], ["h", pnm("h") + " top"], ["a", pnm("a") + " top"]].map(([v, l]) => `<button type="button" data-ms="pos" data-v="${v}"${pz === v ? ' aria-pressed="true"' : ""}>${l}</button>`).join("");
     $("rUndo").disabled = !b.log.length && !b.w; $("rUndo").textContent = b.w ? "Clear result" : "Undo";
     const per = $("rPer"); per.textContent = t.per < 7 ? `End ${PER[t.per]}` : "Last period"; per.disabled = t.per >= 7;
@@ -4408,7 +4444,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 127";
+  const APP_VERSION = "Update 128";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
