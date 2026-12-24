@@ -3144,9 +3144,19 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return s + "…";
   }
   // Scorebug along the bottom: names, match score, weight, period and clock, with the team score above it.
+  // Team score for the overlay. Scoring a clip of an earlier bout shows the score as it stood then: the bouts before it in wrestling order,
+  // plus this one once it's over in the clip. Never the final. Deductions have no time on them, so they count only when nothing came after.
+  function teamAt() {
+    const T = totals(); if (!REC.file) return T;
+    const o = order(), k = o.indexOf(REC.i), own = recBout(), r = { h: 0, a: 0 };
+    o.slice(0, k).map((i) => meet.bouts[i]).concat(own).forEach((b) => { if (b.w === "h" || b.w === "a") r[b.w] += pts(b); });
+    if (!o.slice(k + 1).some((i) => done(meet.bouts[i]))) { r.h -= meet.ded.h; r.a -= meet.ded.a; }
+    return { Hf: r.h, Af: r.a };
+  }
+  const showTeam = () => !REC.tour && (!REC.file || meetHasData());
   function drawBug(ctx, W, H) {
     const b = recBout(); if (!b) return;
-    const t = tally(b.log), TS = totals();
+    const t = tally(b.log), TS = teamAt();
     const homeT = recTeam("h"), awayT = recTeam("a");
     const u = Math.min(W, H * 1.2) / 100;
     const F = (w, s) => `${w} ${Math.round(s)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
@@ -3154,7 +3164,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const pad = u * 2.5, bh = u * 10, y = H - bh - pad, x0 = pad, w = W - pad * 2;
     const sw = u * 12, cw = u * 17, nw = (w - cw - sw * 2) / 2;
     ctx.textBaseline = "middle";
-    if (!REC.file && !REC.tour) {
+    if (showTeam()) {
     ctx.font = F(600, u * 3.6);
     const tag = `${homeT.toUpperCase()} ${TS.Hf}  ·  ${TS.Af} ${awayT.toUpperCase()}`;
     ctx.fillStyle = "rgba(18,23,20,.85)"; ctx.fillRect(x0, y - u * 5.6, Math.min(w, ctx.measureText(tag).width + u * 3), u * 5);
@@ -3197,7 +3207,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const u = W / 100, pad = u * 3, rh = u * 11, w = W - pad * 2, y0 = H - pad - rh * 2;
     const sw = u * 15, cw = u * 22, nw = w - sw - cw;
     ctx.textBaseline = "middle";
-    if (!REC.file && !REC.tour) {
+    if (showTeam()) {
       ctx.font = F(600, u * 4.2);
       const tag = `${homeT.toUpperCase()} ${TS.Hf}  ·  ${TS.Af} ${awayT.toUpperCase()}`;
       ctx.fillStyle = "rgba(18,23,20,.85)"; ctx.fillRect(pad, y0 - u * 6.6, Math.min(w, ctx.measureText(tag).width + u * 3), u * 6);
@@ -4625,7 +4635,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 131";
+  const APP_VERSION = "Update 132";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
