@@ -683,6 +683,8 @@ body.readonly .seg button:hover, body.readonly .types button:hover { background:
 .rch button { min-height: 40px; border-radius: 10px; border: 1px solid #3a4a40; background: #24302a; color: #f2f5f2; font-weight: 600; font-size: 14px; }
 #rClk.next { background: #1d7a3e; border-color: #1d7a3e; color: #fff; }
 .rbody > div:last-child { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* The period choice stays in view however far down the pad is scrolled. */
+.rchoice:not([hidden]) { position: sticky; top: 0; z-index: 4; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
 @media (orientation: landscape) and (max-height: 500px) { .rchoice { padding: 4px 8px; gap: 4px; } .rch button { min-height: 32px; font-size: 13px; } .rch-l { font-size: 11px; } }
 #rec.boardmode #recVid, #rec.boardmode #recCv, #rec.boardmode #rRec, #rec.boardmode #rFin, #rec.boardmode #rLive, #rec.boardmode #rMsg, #rec.boardmode .rvid, #rec.boardmode #rDone { display: none !important; }
 .rboard { container-type: size; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding: 10px 12px; background: radial-gradient(120% 90% at 50% 0%, #17301f 0%, #050806 70%); }
@@ -3533,6 +3535,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (choicePending(b, t)) { clk.textContent = "Pick choice first"; clk.disabled = true; }
     // Choice of position at the start of periods 2 and 3.
     const chEl = $("rChoice"), needCh = choicePending(b, t);
+    if (needCh && chEl.hidden) chEl.parentElement.scrollTop = 0;
     chEl.hidden = !needCh;
     if (needCh) {
       const has = choiceHolder(b, t.per, !REC.file && !REC.tour ? choiceSide(REC.i) : "");
@@ -4405,7 +4408,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 126";
+  const APP_VERSION = "Update 127";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
