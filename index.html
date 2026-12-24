@@ -269,6 +269,8 @@ body[data-view="home"] .appbar { display: none; }
 .mf input { font-size: 16px; }
 .mact { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 .mact .btn { min-height: 44px; padding: 0 18px; font-weight: 600; }
+.modal.swap { background: var(--bg); z-index: 60; } .modal.swap[hidden] { display: none; } .swap .mbox { box-shadow: none; border: 1px solid var(--line); }
+.sw-k { font-size: 13px; font-weight: 700; color: #b26a00; } .mbox .sw-s { margin: 0; font-size: 17px; font-weight: 600; } .swap .cmb { height: auto; padding: 10px 12px; line-height: 1.3; }
 .cmb { min-height: 48px; font-weight: 600; width: 100%; }
 .gobtn { background: var(--green) !important; border-color: var(--green) !important; color: #fff; }
 
@@ -335,6 +337,8 @@ body:not([data-view="dual"]) #recBtn, body:not([data-view="dual"]) #liveBtn, bod
 body[data-view="home"] #homeBtn { display: none; } body[data-view="dual"] .brand { visibility: hidden; }
 .setb { display: inline-flex; align-items: center; gap: 6px; } .setb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: auto; }
+.closeb { display: none; } body[data-view="dual"] .closeb { display: inline-flex; margin-right: auto; }
+@media (max-width: 480px) { body[data-view="dual"] .abtn { padding: 0 9px; gap: 5px; font-size: 13.5px; white-space: nowrap; } body[data-view="dual"] .appbar-in { gap: 5px; } body[data-view="dual"] .appbar .brand { display: none; } }
 #tour { padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px; }
 .thead { display: flex; align-items: center; gap: 8px; }
 .thead h2 { flex: 1; margin: 0; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: .04em; }
@@ -646,7 +650,7 @@ tr:last-child td { border-bottom: 0; }
 .flip[aria-pressed="true"].a { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* Spectator (view-only) mode: same layout, controls frozen */
-body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly #dClose, body.readonly .ded button, body.readonly #recBtn, body.readonly #liveBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
+body.readonly #barClose, body.readonly #homeBtn, body.readonly #home, body.readonly #dNew, body.readonly #dSaved, body.readonly #dClose, body.readonly .ded button, body.readonly #recBtn, body.readonly #liveBtn, body.readonly #saveBtn, body.readonly #menuBtn, body.readonly #menu, body.readonly .setup, body.readonly #rec, body.readonly #newBtn, body.readonly #sampleNote, body.readonly #confirmNew, body.readonly #saveBtn, body.readonly #savedBtn, body.readonly #savedPanel, body.readonly #confirmOpen, body.readonly #rosterBtn, body.readonly #rosterPanel, body.readonly #statsCard { display: none !important; }
 /* GitHub backup settings */
 .ghf { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; padding: 0 14px 10px; }
 .ghf label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -984,12 +988,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 
 <nav class="appbar" aria-label="App">
   <div class="wrap appbar-in">
+    <button class="abtn closeb" type="button" id="barClose" aria-label="Close this dual"><span aria-hidden="true">✕</span>Close</button>
     <button class="abtn homeb" type="button" id="homeBtn">‹ Home</button>
     <span class="brand"><span class="bl">Mat</span><b>Book</b></span>
     <button class="abtn setb" type="button" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></svg><span>Settings</span></button>
     <button class="abtn" type="button" id="liveBtn">Live score</button>
     <button class="abtn rec" type="button" id="recBtn"><span class="rdot" aria-hidden="true"></span>Record</button>
-    <button class="abtn" type="button" id="saveBtn">Save meet</button>
+    <button class="abtn" type="button" id="saveBtn">Save</button>
     <button class="abtn menu-b" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span><span></span></button>
   </div>
   <div class="menu" id="menu" hidden>
@@ -1167,13 +1172,6 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <button class="btn" type="button" id="confirmYes">Start new without saving</button>
     <button class="btn" type="button" id="confirmNo">Cancel</button>
   </div>
-  <div class="notice" id="confirmOpen" hidden>
-    <p>Open <b id="openName"></b>? It replaces the meet on screen.</p>
-    <p class="hint" id="openNote" style="margin:0 0 8px"></p>
-    <button class="btn danger" type="button" id="openSave">Save current &amp; open</button>
-    <button class="btn" type="button" id="openYes">Open without saving</button>
-    <button class="btn" type="button" id="openNo">Cancel</button>
-  </div>
   <textarea id="copyOut" hidden readonly aria-label="Meet results text"></textarea>
 
   <div class="sheet" id="sheet">
@@ -1224,6 +1222,17 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
 </main>
 <datalist id="rosterAll"></datalist>
 <div class="sugg" id="sugg" hidden role="listbox"></div>
+<div class="modal swap" id="confirmOpen" hidden role="alertdialog" aria-modal="true" aria-labelledby="swT">
+  <div class="mbox">
+    <span class="sw-k">This dual is still open</span>
+    <h2 id="swT"></h2>
+    <p class="sw-s" id="swScore"></p>
+    <p class="hint" id="openNote"></p>
+    <button type="button" class="btn gobtn cmb" id="openSave"></button>
+    <button type="button" class="btn cmb danger-o" id="openYes"></button>
+    <button type="button" class="btn cmb" id="openNo"></button>
+  </div>
+</div>
 <div class="modal" id="closeModal" hidden role="dialog" aria-modal="true" aria-labelledby="cmTitle">
   <div class="mbox">
     <h2 id="cmTitle">Close this meet?</h2>
@@ -2104,7 +2113,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     ghSaveMeet(rec);
     if (quiet === true) return;
     const b = $("saveBtn"); b.textContent = "Saved"; b.classList.add("ok");
-    setTimeout(() => { b.textContent = "Save meet"; b.classList.remove("ok"); }, 1600);
+    setTimeout(() => { b.textContent = "Save"; b.classList.remove("ok"); }, 1600);
   }
   function fmtDate(t) { try { return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
   // Season stats for Westfield wrestlers, built from every saved meet.
@@ -2559,24 +2568,38 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     }
     openSavedMeet(id);
   });
+  const vsName = (m) => `${(m.home || "").trim() || "Home"} vs ${(m.away || "").trim() || "Visitor"}`;
+  // Full-screen question when another dual is still open: save and close it, close it without saving, or stay.
+  let swGo = null;
+  function askSwitch(next, go) {
+    const T = totals(), snap = openSnap(), cur = vsName(meet), to = next ? `open ${next}` : "start the new dual";
+    swGo = go;
+    $("swT").textContent = `Close ${cur}?`;
+    $("swScore").textContent = `${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af} · ${T.n} of 14 bouts`;
+    $("openNote").textContent = `You're about to ${to}. ` + (snap ? "The changes you made to this one aren't saved. Without saving, it goes back to how it was when you opened it." : "Without saving, everything scored in this one is deleted.");
+    $("openSave").textContent = `Save it and ${to}`;
+    $("openYes").textContent = `Don't save, ${to}`; $("openYes").dataset.arm = "";
+    $("openNo").textContent = `Stay in ${cur}`;
+    $("confirmOpen").hidden = false; $("openSave").focus({ preventScroll: true });
+  }
   // The meet on screen saves itself first, then the saved one opens on the score sheet.
   function openSavedMeet(id) {
     const rec = saved.find((r) => r.id === id); if (!rec || !canWrite) { setView("saved"); return; }
     if (meet.sid === id) { setView("dual"); return; }
     pendingOpen = rec;
-    if (unsavedChanges()) {
-      // Never keep changes without asking: Save current & open, Open without saving, or Cancel.
-      $("openName").textContent = rec.title || "this meet";
-      $("openNote").textContent = openSnap() ? `Your changes to ${recTitle(meet)} aren't saved. Open without saving leaves it the way it was saved.`
-        : `${recTitle(meet)} isn't saved. Open without saving throws it away.`;
-      setView("dual"); $("confirmOpen").hidden = false; window.scrollTo(0, 0); return;
-    }
+    // A dual you're scoring, or changes that aren't saved: ask first. One you only opened to look at just switches.
+    const snap0 = openSnap();
+    if (snap0 ? snapChanged(snap0) : meetHasData()) { askSwitch(vsName(normalize(rec.meet) || {}), () => { doOpen(); setView("dual"); window.scrollTo(0, 0); }); return; }
     doOpen(); setView("dual"); window.scrollTo(0, 0);
   }
   // Is there anything on screen that Saved meets doesn't have?
   function unsavedChanges() {
     if (meet.sample || !meetHasData()) return false;
     const rec = meet.sid && saved.find((r) => r.id === meet.sid); if (!rec) return true;
+    return meetDiffers(rec);
+  }
+  const snapChanged = (snap) => meetDiffers(snap);
+  function meetDiffers(rec) {
     const a = normalize(JSON.parse(JSON.stringify(meet))), b = normalize(JSON.parse(JSON.stringify(rec.meet)));
     return !a || !b || JSON.stringify(a.bouts) !== JSON.stringify(b.bouts) || a.home !== b.home || a.away !== b.away || JSON.stringify(a.ded) !== JSON.stringify(b.ded) || a.division !== b.division || a.flip !== b.flip || a.oe !== b.oe;
   }
@@ -2596,9 +2619,16 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     // Remember the meet as it was when opened, so it can be closed without keeping changes.
     try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) {}
   }
-  $("openYes").addEventListener("click", () => { if (!openSnap() && meet.sid && pendingOpen && meet.sid !== pendingOpen.id) deleteSaved(meet.sid); doOpen(); });
-  $("openSave").addEventListener("click", () => { saveCurrent(); doOpen(); });
-  $("openNo").addEventListener("click", () => { pendingOpen = null; $("confirmOpen").hidden = true; });
+  $("openYes").addEventListener("click", () => {
+    // Throwing away a dual that was scored here takes a second tap.
+    const snap = openSnap(), b = $("openYes"), T = totals();
+    if (!snap && !b.dataset.arm) { b.dataset.arm = "1"; b.textContent = `Tap again to delete ${vsName(meet)}${T.n ? ` (${T.n} bout${T.n === 1 ? "" : "s"})` : ""}`; return; }
+    const go = swGo; swGo = null; $("confirmOpen").hidden = true;
+    if (!snap && meet.sid) deleteSaved(meet.sid); else if (snap) revertSnap(snap);
+    if (go) go("drop");
+  });
+  $("openSave").addEventListener("click", () => { const go = swGo; swGo = null; $("confirmOpen").hidden = true; saveCurrent(true); if (go) go("save"); });
+  $("openNo").addEventListener("click", () => { pendingOpen = null; swGo = null; $("confirmOpen").hidden = true; if (meetHasData()) setView("dual"); });
   function liveSaved(db) {
     let firstSync = true;
     try {
@@ -4576,13 +4606,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 129";
+  const APP_VERSION = "Update 130";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
   [[".board", "dual"], ["#setup", "dual"], ["#sampleNote", "dual"], ["#dualMsg", "dual"], ["#copyOut", "dual"], ["#sheet", "dual"], [".summary", "dual"], ["#dualActions", "dual"],
    ["#home", "home"], ["#tour", "tours"], ["#statsView", "stats"], ["#rosterPanel", "rosters"], ["#oppPanel", "rosters"], ["#toolsPanel", "settings"], ["#backupPanel", "settings"], ["#savedPanel", "saved"],
-   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#seasonPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"], ["#confirmOpen", "dual"]]
+   ["#profView", "profile"], ["#importView", "import"], ["#moreView", "more"], ["#schedView", "schedule"], ["#scoutView", "scout"], ["#ghPanel", "settings"], ["#teamPanel", "settings"], ["#seasonPanel", "settings"], ["#vhead", "rosters"], ["#confirmNew", "none"]]
     .forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.dataset.views = v; });
   $("statsView").appendChild($("statsCard"));
   $("dualActions").insertBefore($("copyBtn"), $("dualActions").firstChild);
@@ -4963,6 +4993,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!canWrite) return;
     if (!meetHasData()) { finishClose("keep"); return; }
     const T = totals(), snap = openSnap();
+    if (snap && !snapChanged(snap)) { finishClose("keep"); return; }
+    $("cmTitle").textContent = `Close ${vsName(meet)}?`;
     $("cmNote").textContent = `${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af} · ${T.n} of 14 bouts.`;
     // Opened from Saved meets: can go back to the saved version, or be deleted outright.
     $("cmRevert").hidden = !snap;
@@ -4972,18 +5004,21 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       : "Nothing from this meet is kept, including the copy saved automatically after each bout.";
     $("closeModal").hidden = false;
   }
+  // Put a saved meet back the way it was when opened (bouts save themselves as you score).
+  function revertSnap(snap) {
+    const cur = saved.find((r) => r.id === snap.id); if (cur && JSON.stringify(cur.meet) === JSON.stringify(snap.meet)) return;
+    const rec = Object.assign({}, snap, { savedAt: Date.now() });
+    saved = [rec].concat(saved.filter((r) => r.id !== rec.id)); keepLocal(); renderSaved();
+    if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
+    ghSaveMeet(rec);
+  }
   function finishClose(how) {
     const T = totals();
     if (how === "save") { saveCurrent(true); homeMsg = `Saved and closed: ${teamOf("h")} ${T.Hf}, ${teamOf("a")} ${T.Af}${T.final ? "" : ` (${T.n} of 14 bouts)`}. It's in Saved meets.`; }
     else if (how === "drop") { const snap = openSnap(); if (meet.sid) deleteSaved(meet.sid); homeMsg = snap ? "Meet deleted." : "Meet closed without saving."; }
     else if (how === "revert") {
       const snap = openSnap();
-      if (snap) {
-        const rec = Object.assign({}, snap, { savedAt: Date.now() });
-        saved = [rec].concat(saved.filter((r) => r.id !== rec.id)); keepLocal(); renderSaved();
-        if (savedCol) { const { id, ...data } = rec; savedCol.doc(id).set(data).catch(() => {}); }
-        ghSaveMeet(rec);
-      }
+      if (snap) revertSnap(snap);
       homeMsg = "Closed without saving changes. The saved meet is the way it was when you opened it.";
     }
     else homeMsg = "Meet closed.";
@@ -4992,6 +5027,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     setView("home");
   }
   $("dClose").addEventListener("click", closeMeet);
+  $("barClose").addEventListener("click", closeMeet);
   $("cmSave").addEventListener("click", () => finishClose("save"));
   $("cmDrop").addEventListener("click", () => finishClose("drop"));
   $("cmRevert").addEventListener("click", () => finishClose("revert"));
@@ -5007,8 +5043,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const o = opps.find((x) => x.team.toLowerCase() === $("nmOpp").value.trim().toLowerCase());
     $("nmFill").textContent = o ? `${o.team}'s saved lineup will be filled in.` : opps.length ? "Pick a saved team to fill in their lineup." : "";
   }
-  function openNewModal(pre) {
+  function openNewModal(pre, asked) {
     if (!canWrite) return;
+    const sn = openSnap();
+    if (!asked && sn && snapChanged(sn)) { askSwitch("", (how) => { if (how === "drop") { const m = normalize(JSON.parse(JSON.stringify(sn.meet))); if (m) { m.sid = sn.id; loadMeet(m); try { localStorage.setItem(SNAP_KEY, JSON.stringify(sn)); } catch (e) {} } } openNewModal(pre, true); }); return; }
     const T = totals(), s = ourSide(meet), o = s === "h" ? "a" : "h";
     nm = { side: pre && pre.side ? pre.side : s, div: meet.division, had: !meet.sample && (T.n > 0 || meet.bouts.some((b) => b[o].trim())) };
     $("nmOpp").value = pre && pre.opp ? pre.opp : "";
@@ -5044,7 +5082,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   $("nmStart").addEventListener("click", startNewMeet);
   $("nmCancel").addEventListener("click", closeNewModal);
   $("newModal").addEventListener("click", (e) => { if (e.target === $("newModal")) closeNewModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("newModal").hidden) closeNewModal(); $("closeModal").hidden = true; } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("newModal").hidden) closeNewModal(); $("closeModal").hidden = true; if (!$("confirmOpen").hidden) $("openNo").click(); } });
 
 
   if (ghOn()) ghSync();
