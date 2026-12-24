@@ -3058,18 +3058,36 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const vid = $("recVid");
     REC.file = false; if (!REC.tour) REC.tmp = null; vid.onended = null;
     try { vid.pause(); } catch (e) {}
-    vid.removeAttribute("src"); vid.muted = true;
+    vid.removeAttribute("src"); vid.muted = true; clearInterval(REC.sndT); recSoundMode("auto");
     try { vid.load(); } catch (e) {}
     if (REC.url) { URL.revokeObjectURL(REC.url); REC.url = ""; }
   }
-  // Sound from a loaded clip, routed into the recording.
+  // iPhone mutes this kind of sound when the ring/silent switch is on silent unless the page says it's playing media, like a video app.
+  // Back to automatic for the camera, which needs the microphone.
+  function recSoundMode(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
+  // A clip that plays 6 seconds with no sound at all: say so, once, so a silent scorer isn't a mystery.
+  function recSoundCheck() {
+    clearInterval(REC.sndT); if (!REC.aan) return;
+    const buf = new Float32Array(REC.aan.fftSize); let quiet = 0;
+    REC.sndT = setInterval(() => {
+      if (!REC.mr || !REC.file) { clearInterval(REC.sndT); return; }
+      if (REC.paused || $("recVid").paused) return;
+      if (REC.ac.state !== "running") REC.ac.resume().catch(() => {});
+      REC.aan.getFloatTimeDomainData(buf);
+      if (buf.some((x) => Math.abs(x) > 0.0005)) { clearInterval(REC.sndT); return; }
+      if (++quiet >= 24) { clearInterval(REC.sndT); recToast("No sound is coming from this clip. Turn the volume up, or the clip may have been saved without sound.", 6000); }
+    }, 250);
+  }
+  // Sound from a loaded clip: into the recording, and out loud so you can hear the whistle while you score.
   function recFileAudio() {
+    recSoundMode("playback");
     try {
       if (!REC.ac) {
         const AC = window.AudioContext || window.webkitAudioContext;
         REC.ac = new AC(); REC.asrc = REC.ac.createMediaElementSource($("recVid"));
         REC.adest = REC.ac.createMediaStreamDestination();
-        REC.asrc.connect(REC.adest); REC.asrc.connect(REC.ac.destination);
+        REC.aan = REC.ac.createAnalyser();
+        REC.asrc.connect(REC.adest); REC.asrc.connect(REC.ac.destination); REC.asrc.connect(REC.aan);
       }
       if (REC.ac.resume) REC.ac.resume();
       return REC.adest.stream.getAudioTracks()[0] || null;
@@ -3537,7 +3555,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       try {
         if (REC.paused) {
           REC.mr.resume(); REC.pausedMs += Date.now() - REC.pausedAt; REC.paused = false;
-          if (REC.file) $("recVid").play().catch(() => {});
+          if (REC.file) { if (REC.ac && REC.ac.state !== "running") REC.ac.resume().catch(() => {}); $("recVid").play().catch(() => {}); }
         } else {
           REC.mr.pause(); REC.pausedAt = Date.now(); REC.paused = true;
           if (REC.file) $("recVid").pause();
@@ -3575,8 +3593,8 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (REC.file) {
       const v = $("recVid");
       v.onended = () => { if (REC.mr === mr) recFinish(); };
-      v.muted = false; try { v.currentTime = 0; } catch (e) {}
-      v.play().catch(() => {});
+      v.muted = false; v.volume = 1; try { v.currentTime = 0; } catch (e) {}
+      v.play().catch(() => {}); recSoundCheck();
     }
     keepAwake(); recUI();
   }
@@ -3889,6 +3907,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     recStopCam(); recMsg("");
     if (REC.url) URL.revokeObjectURL(REC.url);
     REC.url = URL.createObjectURL(f); REC.file = true; if (!REC.tour) REC.tmp = freshTmp(); REC.blob = null;
+    recSoundMode("playback");
     const vid = $("recVid"); vid.muted = true; vid.src = REC.url;
     vid.play().then(() => { vid.pause(); try { vid.currentTime = 0; } catch (e) {} }).catch(() => {});
     recPaintPad(); recUI();
@@ -4606,7 +4625,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 130";
+  const APP_VERSION = "Update 131";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
