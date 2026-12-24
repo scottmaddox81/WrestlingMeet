@@ -1275,6 +1275,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <div class="rsrow rvid"><span>Video shape</span><button type="button" class="rbtn" id="rFmt" title="Video shape">Auto</button></div>
     <div class="rsrow rvid"><span>Camera</span><button type="button" class="rbtn" id="rFlip">Flip</button></div>
     <div class="rsrow rvid"><span>Score a video you already took</span><button type="button" class="rbtn" id="rClip">Pick clip</button></div>
+    <div class="rsrow rvid"><span>Saved video shows the wrong length?</span><button type="button" class="rbtn" id="rLen">Fix length</button></div>
   </div>
   <div class="rbody">
     <div class="rstage">
@@ -1285,6 +1286,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       <span class="rtoast" id="rToast" hidden role="status"></span>
       <div class="rmsg" id="rMsg" hidden><p id="rMsgTxt"></p><button type="button" class="rbtn go" id="rUseFile" style="background:#1d7a3e;border-color:#1d7a3e">Use a saved video instead</button><button type="button" class="rbtn" id="rRetry">Retry</button></div>
       <input type="file" id="rFile" accept="video/*" hidden>
+      <input type="file" id="rLenFile" accept="video/*" hidden>
     </div>
     <div class="rchoice" id="rChoice" hidden></div>
     <div>
@@ -3355,6 +3357,115 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       tx.objectStore("meta").delete(rid);
     } catch (e) {} });
   }
+  // ---- Video length repair. iPhone sometimes stamps a frame slightly before the one ahead of it (seen around pauses). The mp4 stores
+  // each frame's length as an unsigned 32-bit number, so a small negative wraps to 2^32 and the video claims to be thousands of hours long.
+  // This reads the wrapped lengths as negatives, keeps every frame in order at its true time, and leaves picture and sound data alone.
+  // Returns { blob, fixed }; the original blob comes back untouched when nothing is wrong or the file can't be read.
+  async function mp4Fix(blob) {
+    const W32 = 4294967296, HALF = 2147483648, FAR = 6 * 3600, same = { blob, fixed: 0 };
+    const rd = async (a, n) => new Uint8Array(await blob.slice(a, a + n).arrayBuffer());
+    const dv = (u) => new DataView(u.buffer, u.byteOffset, u.byteLength);
+    const typ = (u, o) => String.fromCharCode(u[o + 4], u[o + 5], u[o + 6], u[o + 7]);
+    const kids = (u, a, b) => { const d = dv(u), out = []; while (a + 8 <= b) { let n = d.getUint32(a), h = 8; if (n === 1) { n = d.getUint32(a + 8) * W32 + d.getUint32(a + 12); h = 16; } else if (n === 0) n = b - a; if (n < h || a + n > b) throw 0; out.push({ t: typ(u, a), a, h: a + h, b: a + n }); a += n; } return out; };
+    const kid = (u, x, t) => x && kids(u, x.h, x.b).find((k) => k.t === t);
+    const g64 = (d, o) => d.getUint32(o) * W32 + d.getUint32(o + 4), s64 = (d, o, v) => { d.setUint32(o, Math.floor(v / W32)); d.setUint32(o + 4, v % W32); };
+    let fixed = 0;
+    // One track's running clock: want = the true time of the next frame, at = the time written so far (always moving forward).
+    const step = (k, raw) => { if (raw >= HALF) { fixed++; k.want += raw - W32; } else k.want += raw; const n = Math.max(1, k.want - k.at); k.at += n; return n; };
+    try {
+      if (blob.size < 32) return same;
+      const top = []; let pos = 0;
+      while (pos + 8 <= blob.size) {
+        const u = await rd(pos, 16), d = dv(u); let n = d.getUint32(0); const t = typ(u, 0);
+        if (!top.length && !["ftyp", "styp", "moov", "wide", "mdat", "free"].includes(t)) return same;
+        if (n === 1) n = g64(d, 8); else if (n === 0) n = blob.size - pos;
+        if (n < 8) return same;
+        top.push({ t, a: pos, n: Math.min(n, blob.size - pos) }); pos += n;
+      }
+      const mv = top.find((x) => x.t === "moov"); if (!mv || mv.n > 6e7) return same;
+      const mu = await rd(mv.a, mv.n), md = dv(mu), moov = kids(mu, 0, mu.length)[0], mk = kids(mu, moov.h, moov.b), tr = {};
+      const movie = mk.find((k) => k.t === "mvhd"), mts = md.getUint32(movie.h + (mu[movie.h] ? 20 : 12)); let tables = false;
+      mk.filter((k) => k.t === "trak").forEach((x) => {
+        const tk = kid(mu, x, "tkhd"), id = md.getUint32(tk.h + (mu[tk.h] ? 20 : 12)), mdia = kid(mu, x, "mdia"), mh = kid(mu, mdia, "mdhd"), ts = md.getUint32(mh.h + (mu[mh.h] ? 20 : 12));
+        const k = tr[id] = { ts, want: 0, at: 0, off: 0, def: 0, tk, mh, elst: kid(mu, kid(mu, x, "edts"), "elst") };
+        const st = kid(mu, kid(mu, kid(mu, mdia, "minf"), "stbl"), "stts"), n = st ? md.getUint32(st.h + 4) : 0;
+        // Ordinary (not fragmented) file: a table of [count, length] runs, changed in place.
+        for (let i = 0; i < n; i++) {
+          const o = st.h + 8 + i * 8, c = md.getUint32(o), raw = md.getUint32(o + 4); if (!c) continue; tables = true;
+          if (raw >= HALF) { fixed++; k.want += c * (raw - W32); } else k.want += c * raw;
+          const e = Math.max(1, Math.round((k.want - k.at) / c)); if (e !== raw) md.setUint32(o + 4, e); k.at += c * e;
+        }
+      });
+      const mvex = mk.find((k) => k.t === "mvex");
+      if (mvex) kids(mu, mvex.h, mvex.b).forEach((x) => { if (x.t === "trex" && tr[md.getUint32(x.h + 4)]) tr[md.getUint32(x.h + 4)].def = md.getUint32(x.h + 12); });
+      // Fragmented file (what iPhone records): each "moof" lists its frames. Rewrite only the ones that change.
+      const out = []; let grew = 0;
+      for (const x of top) {
+        if (x.t !== "moof") { out.push(x); continue; }
+        const u = await rd(x.a, x.n), d = dv(u), box = kids(u, 0, u.length)[0], runs = []; let chg = false, first = true;
+        kids(u, box.h, box.b).forEach((tf) => {
+          if (tf.t !== "traf") return;
+          const ks = kids(u, tf.h, tf.b), hd = ks.find((k) => k.t === "tfhd"), fl = d.getUint32(hd.h) & 0xffffff, k = tr[d.getUint32(hd.h + 4)]; if (!k) throw 0;
+          let o = hd.h + 8; const base = !!(fl & 1); if (base) { if (grew) { s64(d, o, g64(d, o) + grew); chg = true; } o += 8; } if (fl & 2) o += 4;
+          const def = fl & 8 ? d.getUint32(o) : k.def, rel = base || !!(fl & 0x20000) || first; first = false;
+          const td = ks.find((q) => q.t === "tfdt");
+          if (td) {
+            const v1 = u[td.h] === 1, at = v1 ? g64(d, td.h + 4) : d.getUint32(td.h + 4); let start = at + k.off;
+            if (k.seen && Math.abs(start - k.want) >= HALF) { const w = Math.round((k.want - start) / W32) * W32; k.off += w; start += w; fixed++; }
+            if (k.seen && Math.abs(start - k.want) > FAR * k.ts) { k.off += k.want - start; start = k.want; fixed++; }
+            if (!k.seen) k.at = k.want = k.t0 = start; else k.want = start;
+            k.seen = true;
+            // Never start before frames already written; the frames after it catch back up.
+            if (k.want > k.at) k.at = k.want;
+            if (k.at !== at) { if (v1) s64(d, td.h + 4, k.at); else d.setUint32(td.h + 4, k.at); chg = true; }
+          }
+          ks.filter((q) => q.t === "trun").forEach((q) => {
+            const f = d.getUint32(q.h) & 0xffffff, n = d.getUint32(q.h + 4); let p = q.h + 8; const doff = f & 1 ? p : 0; if (doff) p += 4; if (f & 4) p += 4;
+            const sz = (f & 0x100 ? 4 : 0) + (f & 0x200 ? 4 : 0) + (f & 0x400 ? 4 : 0) + (f & 0x800 ? 4 : 0), lens = []; let diff = false;
+            for (let i = 0; i < n; i++) { const raw = f & 0x100 ? d.getUint32(p + i * sz) : def, v = step(k, raw); lens.push(v); if (v !== raw) diff = true; }
+            if (f & 0x100) { if (diff) { lens.forEach((v, i) => d.setUint32(p + i * sz, v)); chg = true; } if (doff) runs.push({ doff, rel }); }
+            else { if (doff) runs.push({ doff, rel }); if (diff) runs.push({ grow: true, tf, q, p, n, sz, f, lens }); }
+          });
+        });
+        // A run that relied on one shared length needs its own list, which makes this header a little longer.
+        const add = runs.filter((r) => r.grow), more = add.reduce((a, r) => a + r.n * 4, 0);
+        if (more) {
+          runs.forEach((r) => { if (r.doff && r.rel) d.setInt32(r.doff, d.getInt32(r.doff) + more); });
+          const nu = new Uint8Array(u.length + more); let r0 = 0, w = 0; const nd = dv(nu);
+          const copy = (to) => { nu.set(u.subarray(r0, to), w); w += to - r0; r0 = to; };
+          nd.setUint32(0, 0);
+          const bump = new Map(); add.forEach((r) => { d.setUint32(r.q.h, d.getUint32(r.q.h) | 0x100); d.setUint32(r.q.a, d.getUint32(r.q.a) + r.n * 4); bump.set(r.tf.a, (bump.get(r.tf.a) || 0) + r.n * 4); });
+          bump.forEach((v, a) => d.setUint32(a, d.getUint32(a) + v)); d.setUint32(0, d.getUint32(0) + more);
+          add.sort((a, b) => a.p - b.p).forEach((r) => r.lens.forEach((v, i) => { copy(r.p + i * r.sz); nd.setUint32(w, v); w += 4; }));
+          copy(u.length); grew += more; out.push(nu); continue;
+        }
+        out.push(chg ? u : x);
+      }
+      // Total lengths kept in the header.
+      const secs = Math.max(0, ...Object.values(tr).map((k) => (k.at - (k.t0 || 0)) / k.ts)), put = (h, o0, o1, v) => { const v1 = mu[h] === 1, cur = v1 ? g64(md, h + o1) : md.getUint32(h + o0); if (!cur || cur === 0xffffffff) return; if (v1) s64(md, h + o1, v); else md.setUint32(h + o0, v); };
+      if (!secs || secs > 86400) return same;
+      const over = (h, o0, o1, ts) => (mu[h] === 1 ? g64(md, h + o1) : md.getUint32(h + o0)) / ts > secs + FAR && !(mu[h] === 0 && md.getUint32(h + o0) === 0xffffffff);
+      if (over(movie.h, 16, 24, mts)) fixed++;
+      if (!fixed) return same;
+      put(movie.h, 16, 24, Math.round(secs * mts));
+      Object.values(tr).forEach((k) => {
+        const len = (k.at - (k.t0 || 0)) / k.ts; put(k.tk.h, 20, 28, Math.round(len * mts)); put(k.mh.h, 16, 24, k.at - (k.t0 || 0));
+        if (k.elst) { const v1 = mu[k.elst.h] === 1, n = md.getUint32(k.elst.h + 4), o = k.elst.h + 8 + (n - 1) * (v1 ? 20 : 12); if (n) { const c = v1 ? g64(md, o) : md.getUint32(o); if (c / mts > len) { const v = Math.round(len * mts); if (v1) s64(md, o, v); else md.setUint32(o, v); } } }
+      });
+      if (mvex) { const mh = kid(mu, mvex, "mehd"); if (mh) put(mh.h, 4, 4, Math.round(secs * mts)); }
+      const parts = []; let from = -1, to = -1; const flush = () => { if (from >= 0) parts.push(blob.slice(from, to)); from = -1; };
+      const moved = !!grew || !tables;
+      out.forEach((x) => {
+        if (x instanceof Uint8Array) { flush(); parts.push(x); return; }
+        if (x === mv) { flush(); parts.push(mu); return; }
+        // Seek indexes repeat the wrong times; players rebuild them, so blank them out.
+        if (moved && (x.t === "sidx" || x.t === "mfra")) { flush(); const z = new Uint8Array(x.n); dv(z).setUint32(0, x.n); z.set([102, 114, 101, 101], 4); parts.push(z); return; }
+        if (from >= 0 && to === x.a) to = x.a + x.n; else { flush(); from = x.a; to = x.a + x.n; }
+      });
+      flush();
+      return { blob: new Blob(parts, { type: blob.type }), fixed, secs };
+    } catch (e) { return same; }
+  }
   // Builds the finished video from what was stored (or from memory if storage isn't available).
   async function recFinalize(mr) {
     if (REC.finalizing || (mr && REC.mr !== mr)) return;
@@ -3367,13 +3478,14 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     await REC.writes;
     let blob = rid ? await recChunksBlob(rid, type) : null;
     if ((!blob || !blob.size) && REC.chunks.length) blob = new Blob(REC.chunks, { type });
+    if (blob && blob.size) blob = (await mp4Fix(blob)).blob;
     REC.chunks = []; REC.finalizing = false;
     if (blob && blob.size) recReady(blob, rid);
     else { REC.blob = null; recForget(rid); recMsg("Nothing was recorded. If the screen locked or you switched apps, iPhone stops the recording; keep the scorer open while recording."); }
     recUI();
   }
   function recReady(blob, rid) {
-    REC.blob = blob; REC.rid = rid || REC.rid; REC.saved = false;
+    REC.blob = blob; REC.rid = rid || REC.rid; REC.saved = false; REC.fname = "";
     $("rDoneTxt").textContent = `Video ready · ${(blob.size / 1048576).toFixed(1)} MB · not saved yet`;
     $("rSave").textContent = "Save video"; $("rDiscard").textContent = "Discard";
   }
@@ -3455,8 +3567,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     const metas = await idbDo("meta", "readonly", (st) => st.getAll());
     const m = Array.isArray(metas) ? metas.filter((x) => x && x.rid !== REC.rid).sort((a, b) => b.started - a.started)[0] : null;
     if (!m) return;
-    const blob = await recChunksBlob(m.rid, m.type || "video/" + (m.ext || "mp4"));
+    let blob = await recChunksBlob(m.rid, m.type || "video/" + (m.ext || "mp4"));
     if (!blob || !blob.size) { recForget(m.rid); return recCheckRecover(); }
+    blob = (await mp4Fix(blob)).blob;
+    if (REC.mr || REC.blob || REC.finalizing) return;
     REC.ext = m.ext || "mp4"; recReady(blob, m.rid);
     $("rDoneTxt").textContent = `Recovered an unsaved video (${m.label}, ${new Date(m.started).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}) · ${(blob.size / 1048576).toFixed(1)} MB`;
     recUI();
@@ -3465,7 +3579,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     if (!REC.blob) return;
     const clean = (s) => s.replace(/[^A-Za-z0-9 _.-]/g, "").replace(/\s+/g, " ").trim();
     const d = new Date(), ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const fn = clean(`${recTeam("h")} vs ${recTeam("a")} ${recLabel()} ${ds}`) + "." + REC.ext;
+    const fn = clean(REC.fname || `${recTeam("h")} vs ${recTeam("a")} ${recLabel()} ${ds}`) + "." + REC.ext;
     const btn = $("rSave"), note = (t) => { $("rDoneTxt").textContent = t; };
     const ok = (t) => { REC.saved = true; btn.textContent = "Save again"; $("rDiscard").textContent = "Done"; note(t); };
     if (REC.dl) {
@@ -3721,6 +3835,24 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   });
   // Turning the phone between recordings: get the camera in the new direction.
   window.addEventListener("orientationchange", () => { if (REC.open && !REC.mr && !REC.file && REC.stream) setTimeout(recCam, 400); });
+  // Fix the length of a video that's already saved: pick it, and the repaired copy is offered to save.
+  $("rLen").addEventListener("click", () => {
+    if (REC.mr || REC.finalizing) { recToast("Finish the recording first.", 2500); return; }
+    if (REC.blob) { recToast("Save or discard the video that's waiting first.", 3000); return; }
+    $("rSheet").hidden = true; $("rMore").setAttribute("aria-expanded", "false"); $("rLenFile").click();
+  });
+  $("rLenFile").addEventListener("change", async () => {
+    const inp = $("rLenFile"), f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
+    recToast("Checking the video…", 60000);
+    const r = await mp4Fix(f);
+    if (!r.fixed) { recToast("I didn't find a wrong length in that video, so nothing was changed.", 5000); return; }
+    if (REC.mr || REC.blob || REC.finalizing) { recToast("Finish with the other video first, then try again.", 4000); return; }
+    $("rToast").hidden = true;
+    REC.ext = (/\.(\w{3,4})$/.exec(f.name) || ["", "mp4"])[1].toLowerCase(); recReady(r.blob, "fix");
+    REC.fname = f.name.replace(/\.\w+$/, "") + " fixed";
+    $("rDoneTxt").textContent = `Fixed: ${fmt(Math.round(r.secs) * 1000)} long · ${(r.blob.size / 1048576).toFixed(1)} MB. Save it, check it plays, then delete the old one.`;
+    recUI();
+  });
   $("rFile").addEventListener("change", () => {
     const inp = $("rFile"), f = inp.files && inp.files[0]; inp.value = "";
     if (!f) return;
@@ -4444,7 +4576,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 128";
+  const APP_VERSION = "Update 129";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
