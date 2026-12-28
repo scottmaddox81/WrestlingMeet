@@ -430,6 +430,10 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .bc-facts span { display: block; font: 800 12px/1 var(--display); text-transform: uppercase; letter-spacing: .1em; color: #1f8a48; margin-bottom: 4px; }
 .bc-facts p { margin: 2px 0; }
 .bc-foot { margin-top: auto; text-align: center; font: 700 10px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: #7a5c2e; }
+.wgbox { height: min(46vh, 520px); display: flex; justify-content: center; align-items: center; } .wgbox canvas { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); background: #0e4a27; } .wgbox canvas.mv { touch-action: none; cursor: grab; }
+.wg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .wg-row[hidden], .mf[hidden] { display: none; } .wg-row .btn { min-height: 44px; } .wg-row .btn[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; } .wg-row .btn:disabled { opacity: .45; }
+.wg-ck { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; } .wg-ck input { width: 22px; height: 22px; accent-color: var(--green); } #wgHint { text-align: center; min-height: 1.45em; } #wgMsg:empty { display: none; } #wgSel { font-size: 16px; min-height: 44px; width: 100%; }
+.pm .wg-b { margin-left: auto; align-self: center; flex: none; min-height: 34px; padding: 4px 12px; } .pm .wg-b + .sg-e { margin-left: 0; }
 .bc-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) { .bcard { transition: none; } }
 .pname2 { font-family: var(--display); font-size: 28px; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
@@ -1183,6 +1187,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <button class="btn" type="button" id="dClose">Close meet</button>
     <button class="btn" type="button" id="dNew">New meet</button>
     <button class="btn" type="button" id="dSaved">Saved meets</button>
+    <button class="btn" type="button" id="dPic">Win picture</button>
   </div>
   <section class="summary">
     <div class="card wide">
@@ -1231,6 +1236,20 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <button type="button" class="btn gobtn cmb" id="openSave"></button>
     <button type="button" class="btn cmb danger-o" id="openYes"></button>
     <button type="button" class="btn cmb" id="openNo"></button>
+  </div>
+</div>
+<div class="modal swap" id="wgModal" hidden role="dialog" aria-modal="true" aria-label="Win picture">
+  <div class="mbox">
+    <label class="mf" id="wgWhat"><span>Picture of</span><select id="wgSel"></select></label>
+    <div class="wgbox"><canvas id="wgCv" width="1080" height="1350" role="img"></canvas></div>
+    <p class="hint" id="wgHint"></p>
+    <button type="button" class="btn gobtn cmb" id="wgShare">Share or save</button>
+    <p class="hint" id="wgMsg" role="status"></p>
+    <div class="wg-row" id="wgFmt"><button type="button" class="btn" data-f="post">Post</button><button type="button" class="btn" data-f="story">Story</button></div>
+    <label class="wg-ck"><input type="checkbox" id="wgOpp"> Show opponents' names</label>
+    <div class="wg-row" id="wgPh"><button type="button" class="btn" id="wgPick">Add photo</button><button type="button" class="btn" id="wgNoPh">No photo</button></div>
+    <input type="file" id="wgFile" accept="image/*" hidden>
+    <button type="button" class="btn cmb" id="wgClose">Close</button>
   </div>
 </div>
 <div class="modal" id="closeModal" hidden role="dialog" aria-modal="true" aria-labelledby="cmTitle">
@@ -2249,10 +2268,10 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const mp = matchPts(w), lastK = mp.reduce((a, x, k) => x.r ? k : a, -1), pl = wrPts(w, t.places).pl;
       w.m.forEach((m, k) => {
         const r = resOf(m); if (!r) return;
-        out.push({ tp: mp[k].adv + mp[k].bonus + (k === lastK ? pl : 0), kind: catOf(t) === "hs" ? "tour" : catOf(t), when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
+        out.push({ tp: mp[k].adv + mp[k].bonus + (k === lastK ? pl : 0), kind: catOf(t) === "hs" ? "tour" : catOf(t), nd: !t.date, when: when + k, ev: t.name || "Tournament", sub: `${w.w || ""} ${BR[m.br] || ""}`.trim(), opp: m.t === "BYE" ? "Bye" : m.opp.trim(), ot: m.ot.trim(), res: r, t: TTYPES[m.t] || "", d: m.d, log: m.log, us: "h", bye: m.t === "BYE", place: k === w.m.length - 1 && w.place ? ord(w.place) : "" });
       });
     }));
-    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: m.log, us: "h", tp: m.res === "W" ? TYPES[m.t].pts : 0 })); });
+    singles.forEach((x) => { if (x.n.toLowerCase() !== key) return; x.m.forEach((m, k) => out.push({ kind: "dual", nd: m.nd, sid: m.id, when: Date.parse(m.date + "T12:00:00") + k, ev: m.ot.trim() ? `Dual vs ${m.ot.trim()}` : "Dual", sub: m.w ? String(m.w) : "", opp: m.opp.trim(), ot: m.ot.trim(), res: m.res, t: TYPES[m.t].short, d: m.d, log: m.log, us: "h", tp: m.res === "W" ? TYPES[m.t].pts : 0 })); });
     out.forEach((m) => { m.season = seasonOf(m.when); });
     return out.sort((a, b) => b.when - a.when);
   }
@@ -2341,6 +2360,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   $("profView").addEventListener("click", (e) => {
     const c = e.target.closest("[data-sg]");
     if (c && sgF) { sgF[c.dataset.sg] = c.dataset.v; $("profView").querySelectorAll(`[data-sg="${c.dataset.sg}"]`).forEach((x) => x.setAttribute("aria-pressed", String(x === c))); return; }
+    const wg = e.target.closest("[data-wg]"); if (wg) { const m = pmShown[Number(wg.dataset.wg)]; if (m) openWinPic(profName, m); return; }
     const a = e.target.closest("[data-pf]"); if (!a) return;
     const act = a.dataset.pf;
     if (act.startsWith("sg")) {
@@ -2467,6 +2487,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     renderProfile();
     if (sgF) { const el = $("profView").querySelector('[data-sf="opp"]'); if (el) el.focus({ preventScroll: true }); }
   }
+  let pmShown = [];
   function renderProfile() {
     const el = $("profView"), S = seasonStats(), p = S.rows.find((x) => x.n.toLowerCase() === profName.toLowerCase());
     const all = profileMatches(profName), ms = all.filter((m) => (!stF.season || m.season === stF.season) && (stF.kind === "all" ? m.kind === "dual" || m.kind === "tour" : m.kind === stF.kind)), back = `<button type="button" class="btn" data-pf="back">‹ ${profBack === "tours" ? "Tournament" : profBack === "home" ? "Home" : "Season stats"}</button>`;
@@ -2478,12 +2499,13 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       seasons.map((x) => { const l = all.filter((m) => m.season === x); run = run.concat(l); return `<tr${x === stF.season ? ' class="cur"' : ""}><td>${x}</td><td class="n">${rec(l.filter((m) => m.kind === "dual"))}</td><td class="n">${rec(l.filter((m) => m.kind === "tour"))}</td><td class="n"><b>${rec(l)}</b></td><td class="n">${rec(run)}</td></tr>`; }).join("") +
       `</tbody></table></div>` : "";
     if (!profName || !p) { el.innerHTML = `<div class="thead">${back}</div>${profName ? `<div class="tcard phead"><div class="pname2">${esc(profName)}</div></div>` : ""}${stFiltHTML("stfProf")}<p class="empty">No ${stF.kind === "dual" ? "dual " : stF.kind === "tour" ? "tournament " : ""}results for ${esc(profName || "this wrestler")} ${stF.season ? "in the " + stF.season + " season" : "yet"}.</p>${profName ? sgHTML() : ""}${sTable}`; return; }
+    pmShown = ms;
     const wts = [...new Set(ms.map((m) => parseInt(m.sub)).filter(Boolean))].sort((a, b) => a - b);
     const tile = (n, l) => `<div class="ptile"><b>${n}</b><span>${l}</span></div>`;
     el.innerHTML = `<div class="thead">${back}</div>` + stFiltHTML("stfProf") +
       cardHTML(p, all.filter((m) => ["free", "club"].includes(stF.kind) ? m.kind === stF.kind : m.kind === "dual" || m.kind === "tour"), wts) + sgHTML() + teamPtsHTML(all) + scoreTotals(ms) +
       `<h3 class="ph3">${stF.kind === "dual" ? "Dual matches" : stF.kind === "tour" ? "Tournament matches" : stF.kind === "free" ? "Freestyle matches" : stF.kind === "club" ? "Off-season matches" : "High school matches"}${stF.season ? " · " + stF.season : ""} (${ms.filter((m) => !m.bye).length})</h3>` +
-      ms.map((m) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div>${m.sid ? `<button type="button" class="btn sg-edit sg-e" data-pf="sgedit" data-id="${esc(m.sid)}">Edit</button>` : ""}</div>${logChips(m.log, m.us)}</div>`).join("");
+      ms.map((m, mi) => `<div class="tcard pm ${m.res === "W" ? "pw" : "pl"}"><div class="pmh"><span class="pres">${m.bye ? "Bye" : m.res}</span><div class="pmt"><b>${m.bye ? "Bye" : `${esc(m.t)}${m.d ? " " + esc(m.d) : ""} ${m.res === "W" ? "over" : "to"} ${esc(m.opp || "opponent")}`}</b><span>${m.ot && !m.bye ? esc(m.ot) + " · " : ""}${esc(m.ev)}${m.sub ? " · " + esc(m.sub) : ""}${m.place ? " · placed " + m.place : ""}</span></div>${m.res === "W" && !m.bye ? `<button type="button" class="btn wg-b" data-wg="${mi}">Picture</button>` : ""}${m.sid ? `<button type="button" class="btn sg-edit sg-e" data-pf="sgedit" data-id="${esc(m.sid)}">Edit</button>` : ""}</div>${logChips(m.log, m.us)}</div>`).join("");
   }
   const stRefresh = () => { stFSave(); if (document.body.dataset.view === "profile") renderProfile(); else renderStats(); };
   document.addEventListener("change", (e) => { const x = e.target.closest("[data-stf]"); if (x) { stF.season = x.value; stRefresh(); } });
@@ -2543,7 +2565,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       const cur = r.id === meet.sid, sx = seasonOf(meetWhen(r)), hd = !i || seasonOf(meetWhen(rows[i - 1])) !== sx ? `<div class="shead">${sx ? sx + " season" : "No date"}</div>` : "";
       const n = Number(r.bouts) || 0;
       return hd + `<div class="srow${cur ? " cur" : ""}" data-id="${esc(r.id)}"><div class="st"><b>${esc(r.title || "Meet")}</b><span>${esc(fmtDate(r.created || r.savedAt))} · ${n === 14 ? "Final" : n + " of 14 bouts"}${cur ? " · on screen" : ""}</span></div>` +
-        `${cur ? "" : `<button type="button" class="btn" data-act="open">Open</button>`}<button type="button" class="btn danger-o" data-act="del">${delArm === r.id ? "Tap again to delete" : "Delete"}</button></div>`;
+        `${cur ? "" : `<button type="button" class="btn" data-act="open">Open</button>`}<button type="button" class="btn danger-o" data-act="del">${delArm === r.id ? "Tap again to delete" : "Delete"}</button>${n ? `<button type="button" class="btn" data-act="pic">Picture</button>` : ""}</div>`;
     }).join("");
   }
   $("statsCsv").addEventListener("click", (e) => saveTextFile(`${myTeam()} ${stF.season ? stF.season : "career"}${stF.kind === "dual" ? " duals" : stF.kind === "tour" ? " tournaments" : ""} stats ${today()}.csv`, statsCSV(), e.currentTarget));
@@ -2559,7 +2581,9 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   });
   $("savedTop").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "new") openNewModal(); else if (b.dataset.go === "import") { tImp.target = ""; setView("import"); } else setView("dual"); });
   $("savedList").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-act]"); if (!b || !canWrite) return;
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "pic") { const x = saved.find((r) => r.id === b.closest(".srow").dataset.id); if (x) openDualPic(x.meet, meetWhen(x), true); return; }
+    if (!canWrite) return;
     const id = b.closest(".srow").dataset.id; const rec = saved.find((r) => r.id === id); if (!rec) return;
     if (b.dataset.act === "del") {
       if (delArm !== id) { delArm = id; renderSaved(); return; }
@@ -2956,6 +2980,185 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
   $("copyIM").addEventListener("click", () => shareText(`${meet.home} vs ${meet.away}`, matbossText(), $("copyIM").querySelector("b"), $("copyOut")));
   $("copyBtn").addEventListener("click", () => { setMenu(false); shareText(`${meet.home} vs ${meet.away}`, matbossText(), $("copyBtn").querySelector("b"), $("copyOut")); });
+
+  // ---- Win pictures: a dual's final score, or one wrestler's win, drawn to share or post. ----
+  const WG = { rec: null, m: null, i: -1, pm: null, fmt: "post", opp: true, ph: {}, blob: null, n: 0 };
+  try { const v = JSON.parse(localStorage.getItem("matbook.winpic") || "null"); if (v) { WG.fmt = v.fmt === "story" ? "story" : "post"; WG.opp = v.opp !== false; } } catch (e) {}
+  const WG_WORD = { Fall: "Fall", TF: "Tech fall", MD: "Major decision", Dec: "Decision", FF: "Forfeit", Inj: "Injury default", DQ: "Disqualification" };
+  const wgDash = (s) => String(s || "").trim().replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
+  const wgDate = (t) => { try { return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
+  const wgTotals = (m) => { const keep = meet; meet = m; try { return totals(); } finally { meet = keep; } };
+  // One wrestler's win, from a bout in a dual or from the match list on the wrestler page.
+  function wgWin() {
+    if (WG.pm) {
+      const m = WG.pm, rk = m.kind === "free" || m.kind === "club" ? m.kind : "all";
+      return { n: WG.name, w: parseInt(m.sub) || "", t: m.t, d: m.d, opp: m.opp, ot: m.ot, ev: (m.place ? `${m.place} place · ` : "") + m.ev, date: m.nd ? "" : wgDate(m.when), rec: wgRec(WG.name, m.season, rk), season: m.season };
+    }
+    const b = WG.m.bouts[WG.i], s = ourSide(WG.m), o = s === "h" ? "a" : "h", ot = (o === "h" ? WG.m.home : WG.m.away).trim();
+    const season = seasonOf(WG.when), T = wgTotals(WG.m), us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf;
+    return { n: b[s].trim(), w: WEIGHTS[WG.m.division][WG.i], t: TYPES[b.t].short, d: b.d, opp: b[o].trim(), ot, ev: T.final ? `Dual vs ${ot || "opponent"}, ${us}–${them}` : `Dual vs ${ot || "opponent"}`, date: wgDate(WG.when), rec: WG.saved ? wgRec(b[s], season, "all") : "", season };
+  }
+  function wgRec(n, season, kind) {
+    const p = seasonStats({ season: season || "", kind }).rows.find((x) => x.n.trim().toLowerCase() === n.trim().toLowerCase());
+    return p && p.W + p.L > 1 ? `${p.W}–${p.L}` : "";
+  }
+  const wgFont = (px, w) => `${w || 700} ${Math.round(px)}px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif`;
+  // Text that shrinks to fit its space, then trims with an ellipsis.
+  function wgText(c, s, x, y, max, px, o) {
+    o = o || {}; let k = px; const min = o.min || px * 0.6; s = String(s);
+    c.font = wgFont(k, o.w);
+    while (k > min && c.measureText(s).width > max) { k -= 1; c.font = wgFont(k, o.w); }
+    if (c.measureText(s).width > max) { while (s.length > 1 && c.measureText(s + "…").width > max) s = s.slice(0, -1); s = s.trim() + "…"; }
+    c.fillStyle = o.c || "#fff"; c.textAlign = o.a || "left"; c.textBaseline = "alphabetic"; c.fillText(s, x, y);
+    return { px: k, w: c.measureText(s).width };
+  }
+  function wgBack(c, W, H) {
+    const g = c.createLinearGradient(0, 0, W * 0.5, H); g.addColorStop(0, "#1a7a40"); g.addColorStop(0.45, "#0e4a27"); g.addColorStop(1, "#071f11");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.globalAlpha = 0.05; c.fillStyle = "#fff"; c.beginPath();
+    for (let x = -H; x < W + H; x += 150) { c.moveTo(x, 0); c.lineTo(x + 62, 0); c.lineTo(x + 62 - H * 0.42, H); c.lineTo(x - H * 0.42, H); c.closePath(); }
+    c.fill(); c.restore();
+  }
+  function wgDual(c, W, H) {
+    const m = WG.m, s = ourSide(m), o = s === "h" ? "a" : "h", T = wgTotals(m), us = s === "h" ? T.Hf : T.Af, them = s === "h" ? T.Af : T.Hf, P = 60, story = H > 1500, top = story ? 210 : 0;
+    const nm = (x) => (x === "h" ? m.home : m.away).trim() || (x === "h" ? "Home" : "Visitor");
+    const won = T.final && us > them;
+    wgBack(c, W, H);
+    wgText(c, wgDate(WG.when).toUpperCase(), W - P, top + 84, 330, 36, { a: "right", c: "#cfe3d6", w: 600 });
+    wgText(c, (T.final ? "Dual meet · Final" : `Dual meet · ${T.n} of 14 bouts`).toUpperCase(), P, top + 84, 600, 36, { c: "#e8c86a" });
+    wgText(c, (won ? `${nm(s)} wins` : `${nm(s)} vs ${nm(o)}`).toUpperCase(), P, top + 204, W - P * 2, 128, { min: 60 });
+    // Score
+    const y0 = top + 240, bh = 210, mid = W / 2;
+    c.fillStyle = "rgba(0,0,0,.30)"; c.fillRect(P, y0, W - P * 2, bh);
+    c.fillStyle = "#e8c86a"; c.fillRect(us >= them ? P : W - P - 10, y0, 10, bh);
+    wgText(c, us, mid - 40, y0 + 164, 210, 176, { a: "right", c: us >= them ? "#fff" : "#9db8a6" });
+    wgText(c, them, mid + 40, y0 + 164, 210, 176, { c: them >= us ? "#fff" : "#9db8a6" });
+    c.fillStyle = "#e8c86a"; c.fillRect(mid - 14, y0 + bh / 2 - 4, 28, 8);
+    // A long school name goes on two lines.
+    const team = (t, x, a, col) => {
+      t = t.toUpperCase(); c.font = wgFont(40); const ws = t.split(/\s+/);
+      if (ws.length < 2 || c.measureText(t).width <= 215) { wgText(c, t, x, y0 + bh / 2 + 16, 215, 50, { min: 28, a, c: col }); return; }
+      let k = 1, best = 1e9; for (let j = 1; j < ws.length; j++) { const z = Math.max(c.measureText(ws.slice(0, j).join(" ")).width, c.measureText(ws.slice(j).join(" ")).width); if (z < best) { best = z; k = j; } }
+      wgText(c, ws.slice(0, k).join(" "), x, y0 + bh / 2 - 8, 215, 44, { min: 26, a, c: col }); wgText(c, ws.slice(k).join(" "), x, y0 + bh / 2 + 40, 215, 44, { min: 26, a, c: col });
+    };
+    team(nm(s), P + 34, "left", us >= them ? "#fff" : "#cfe3d6"); team(nm(o), W - P - 34, "right", them >= us ? "#fff" : "#cfe3d6");
+    // Every bout
+    const yb = y0 + bh + 28, foot = story ? 250 : 74, rh = (H - foot - yb) / 14, fs = Math.min(rh * 0.68, 46), wts = WEIGHTS[m.division];
+    m.bouts.forEach((b, i) => {
+      const y = yb + i * rh, base = y + (rh - 6) / 2 + fs * 0.34, w = b.w === s, l = b.w === o, ff = b.t === "FORF";
+      c.fillStyle = w ? "rgba(46,160,87,.62)" : "rgba(0,0,0,.24)"; c.fillRect(P, y, W - P * 2, rh - 6);
+      wgText(c, wts[i], P + 18, base, 70, fs, { c: "#e8c86a" });
+      const ours = l && ff ? "Forfeit" : b[s].trim() || "–", opp = w && ff ? "Forfeit" : WG.opp ? b[o].trim() || "–" : "";
+      wgText(c, ours, P + 100, base, 262, fs, { w: w ? 700 : 500, c: w ? "#fff" : "#c3d5ca", min: fs * 0.62 });
+      if (opp) wgText(c, opp, W - P - 18, base, 280, fs, { a: "right", w: l ? 700 : 500, c: l ? "#fff" : "#c3d5ca", min: fs * 0.62 });
+      const res = b.w === "dff" ? "Double forfeit" : !done(b) ? "" : (ff ? "" : `${TYPES[b.t].short} ${wgDash(b.d)}`.trim());
+      const cx = P + 430, tag = w ? `+${pts(b)}` : l ? `+${pts(b)}` : "";
+      if (res) wgText(c, res, cx + 62, base, 150, fs * 0.86, { a: "center", w: 600, c: "#fff", min: fs * 0.5 });
+      if (tag) wgText(c, tag, w ? cx - 22 : cx + 146, base, 50, fs * 0.86, { a: w ? "right" : "left", c: "#e8c86a" });
+    });
+    const cb = (x) => m.ded[x] + (Number(m.crit[x].b) || 0), note = [];
+    if (cb(s)) note.push(`${nm(s)} −${cb(s)} team points`); if (cb(o)) note.push(`${nm(o)} −${cb(o)} team points`);
+    if (T.final && T.tb && T.tb.w) note.push(`Won on criterion ${T.tb.k}`);
+    const fy = H - (story ? 200 : 28);
+    if (note.length) wgText(c, note.join(" · "), P, fy, W - P * 2 - 160, 30, { w: 500, c: "#cfe3d6" });
+    wgText(c, "MATBOOK", W - P, fy, 150, 28, { a: "right", w: 600, c: "#8fb39d" });
+  }
+  let wgFigImg = null;
+  function wgFigure() {
+    if (wgFigImg) return wgFigImg;
+    return wgFigImg = wgLoad("data:image/svg+xml;charset=utf-8," + encodeURIComponent(cardFigure().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="920" height="800" ')));
+  }
+  function wgLoad(src) { return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+  // How far the photo can slide inside the picture, and where it sits now.
+  function wgFit(p, W, h) { const k = Math.max(W / p.im.width, h / p.im.height), w = p.im.width * k, ih = p.im.height * k; return { w, h: ih, rx: W - w, ry: h - ih }; }
+  const wgArea = (H) => H > 1500 ? 1350 : 954; // photo height: ends where the dark panel starts
+  function wgSolo(c, W, H, v, ph, fig) {
+    const P = 60, story = H > 1500, team = myTeam(), low = story ? 230 : 56, area = wgArea(H);
+    wgBack(c, W, H);
+    if (ph) { const f = wgFit(ph, W, area); c.drawImage(ph.im, f.rx * ph.x, f.ry * ph.y, f.w, f.h); }
+    else {
+      const cy = story ? 1010 : 760; c.save(); c.translate(W / 2, cy); c.scale(1, 0.3);
+      [["#c0392b", 600], ["#f2efe6", 430], ["#c0392b", 405]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); }); c.restore();
+      if (fig) c.drawImage(fig, 175, cy - 610, 730, 635);
+    }
+    // Fade into the panel so the words always read.
+    const y1 = H - low - 470, g = c.createLinearGradient(0, y1 - 230, 0, y1 + 130); g.addColorStop(0, "rgba(7,31,17,0)"); g.addColorStop(1, "rgba(7,31,17,1)");
+    c.fillStyle = g; c.fillRect(0, y1 - 230, W, 360); c.fillStyle = "#071f11"; c.fillRect(0, y1 + 129, W, H - y1 - 129);
+    const ty = story ? 190 : 0, g2 = c.createLinearGradient(0, 0, 0, ty + 190); g2.addColorStop(0, "rgba(7,31,17,.85)"); g2.addColorStop(1, "rgba(7,31,17,0)"); c.fillStyle = g2; c.fillRect(0, 0, W, ty + 190);
+    wgText(c, `${team} wrestling`.toUpperCase(), P, ty + 92, 700, 50, {});
+    if (v.w) { const x = W - P - 74, y = ty + 122; c.fillStyle = "#e8c86a"; c.beginPath(); c.arc(x, y, 82, 0, 7); c.fill(); wgText(c, v.w, x, y + 22, 130, 82, { a: "center", c: "#12251a" }); wgText(c, "LBS", x, y + 54, 80, 28, { a: "center", c: "#12251a" }); }
+    const pr = v.n.trim().split(/\s+/), last = pr[pr.length - 1], first = pr.slice(0, -1).join(" ");
+    const b = H - low;
+    const big = wgText(c, last.toUpperCase(), P - 4, b - 252, W - P * 2, 188, { min: 80 });
+    if (first) wgText(c, first.toUpperCase(), P, b - 252 - big.px * 0.72 - 24, W - P * 2, 62, { c: "#e8c86a" });
+    c.fillStyle = "#e8c86a"; c.fillRect(P, b - 218, W - P * 2, 92);
+    const word = `${v.t === "FF" || v.t === "Inj" || v.t === "DQ" ? "Wins by" : "Win by"} ${WG_WORD[v.t] || v.t}`.toUpperCase(), d = wgDash(v.d);
+    const dw = d ? wgText(c, d.toUpperCase(), W - P - 28, b - 151, 330, 68, { a: "right", c: "#12251a" }).w + 30 : 0;
+    wgText(c, word, P + 28, b - 151, W - P * 2 - 56 - dw, 68, { c: "#12251a", min: 36 });
+    const who = WG.opp && v.opp ? v.opp + (v.ot ? ` (${v.ot})` : "") : v.ot;
+    if (who) wgText(c, `over ${who}`, P, b - 66, W - P * 2, 50, { w: 600 });
+    const rw = v.rec ? wgText(c, `${v.season ? v.season.replace(/^20(\d\d)-(?:20)?(\d\d)$/, "20$1–$2") + " record " : "Record "}${v.rec}`, W - P, b, 420, 38, { a: "right", c: "#e8c86a" }).w + 30 : 0;
+    wgText(c, [v.ev, v.date].filter(Boolean).join(" · "), P, b, W - P * 2 - rw, 38, { w: 500, c: "#cfe3d6", min: 26 });
+  }
+  async function wgDraw() {
+    const n = ++WG.n; WG.blob = null; const cv = $("wgCv"), W = 1080, H = WG.fmt === "story" ? 1920 : 1350, solo = !!WG.pm || WG.i >= 0, v = solo ? wgWin() : null, key = solo ? v.n.trim().toLowerCase() : "";
+    $("wgPh").hidden = !solo;
+    try { await Promise.race([Promise.all([500, 600, 700].map((w) => document.fonts.load(wgFont(60, w)))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+    let ph = solo ? WG.ph[key] : null, fig = null;
+    if (solo && !ph && ph !== false) { const src = cardPhoto(v.n), im = src ? await wgLoad(src) : null; if (im) ph = WG.ph[key] = { im, x: 0.5, y: 0.25 }; }
+    if (solo && !ph) fig = await wgFigure();
+    if (n !== WG.n) return;
+    const T = document.createElement("canvas"); T.width = W; T.height = H; const c = T.getContext("2d");
+    if (solo) wgSolo(c, W, H, v, ph, fig); else wgDual(c, W, H);
+    cv.width = W; cv.height = H; cv.getContext("2d").drawImage(T, 0, 0);
+    cv.setAttribute("aria-label", solo ? `Picture: ${v.n} wins by ${WG_WORD[v.t] || v.t}` : "Picture: dual score with every bout");
+    cv.classList.toggle("mv", !!ph); $("wgHint").textContent = ph ? "Drag the photo to move it." : solo ? "Add a photo from the match, or use it like this." : "";
+    $("wgPick").textContent = ph ? "Change photo" : "Add photo"; $("wgNoPh").disabled = !ph;
+    $("wgFmt").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.f === WG.fmt)));
+    $("wgOpp").checked = WG.opp; WG.solo = v; WG.photo = ph;
+    // Made ahead of time: iPhone only opens the share sheet right on the tap.
+    clearTimeout(WG.t); WG.t = setTimeout(() => cv.toBlob((bl) => { if (n === WG.n) WG.blob = bl; }, "image/jpeg", 0.93), 60);
+  }
+  function wgOpen() { WG.ph = {}; $("wgMsg").textContent = ""; $("wgModal").hidden = false; wgDraw(); $("wgShare").focus({ preventScroll: true }); }
+  function openDualPic(m, when, isSaved) {
+    WG.pm = null; WG.m = normalize(JSON.parse(JSON.stringify(m))); if (!WG.m) return; WG.i = -1; WG.when = when; WG.saved = isSaved;
+    const s = ourSide(WG.m), wts = WEIGHTS[WG.m.division];
+    $("wgSel").innerHTML = `<option value="-1">Team score, every bout</option>` + WG.m.bouts.map((b, i) => b.w === s && TYPES[b.t] && b[s].trim() ? `<option value="${i}">${wts[i]} ${esc(b[s].trim())}, ${TYPES[b.t].label}</option>` : "").join("");
+    $("wgWhat").hidden = false; wgOpen();
+  }
+  function openWinPic(name, pm) { WG.pm = pm; WG.name = name; $("wgWhat").hidden = true; wgOpen(); }
+  function closePic() { $("wgModal").hidden = true; WG.n++; WG.ph = {}; WG.blob = null; WG.m = WG.pm = WG.photo = null; }
+  const wgKeep = () => { try { localStorage.setItem("matbook.winpic", JSON.stringify({ fmt: WG.fmt, opp: WG.opp })); } catch (e) {} };
+  $("dPic").addEventListener("click", () => { const r = meet.sid && saved.find((x) => x.id === meet.sid); openDualPic(meet, r ? meetWhen(r) : Date.now(), !!r && !unsavedChanges()); });
+  $("wgSel").addEventListener("change", (e) => { WG.i = Number(e.target.value); wgDraw(); });
+  $("wgFmt").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; WG.fmt = b.dataset.f; wgKeep(); wgDraw(); });
+  $("wgOpp").addEventListener("change", (e) => { WG.opp = e.target.checked; wgKeep(); wgDraw(); });
+  $("wgPick").addEventListener("click", () => $("wgFile").click());
+  $("wgNoPh").addEventListener("click", () => { if (WG.solo) { WG.ph[WG.solo.n.trim().toLowerCase()] = false; wgDraw(); } });
+  $("wgFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0], key = WG.solo && WG.solo.n.trim().toLowerCase(); e.target.value = ""; if (!f || !key) return;
+    const url = URL.createObjectURL(f), im = await wgLoad(url); if (!im) { URL.revokeObjectURL(url); $("wgMsg").textContent = "Couldn't open that photo. Try another one."; return; }
+    // Shrunk once, so dragging stays smooth.
+    const k = Math.min(1, 2200 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    WG.ph[key] = { im: c, x: 0.5, y: 0.3 }; $("wgMsg").textContent = ""; wgDraw();
+  });
+  {
+    const cv = $("wgCv"); let d = null;
+    cv.addEventListener("pointerdown", (e) => { if (!WG.photo) return; d = { x: e.clientX, y: e.clientY, p: WG.photo, px: WG.photo.x, py: WG.photo.y }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+    cv.addEventListener("pointermove", (e) => {
+      if (!d) return; const k = 1080 / cv.getBoundingClientRect().width, f = wgFit(d.p, 1080, wgArea(WG.fmt === "story" ? 1920 : 1350)), lim = (x) => Math.min(1, Math.max(0, x));
+      if (f.rx < -1) d.p.x = lim(d.px + (e.clientX - d.x) * k / f.rx); if (f.ry < -1) d.p.y = lim(d.py + (e.clientY - d.y) * k / f.ry); wgDraw();
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { d = null; }));
+  }
+  $("wgShare").addEventListener("click", async () => {
+    const bl = WG.blob || await new Promise((r) => $("wgCv").toBlob(r, "image/jpeg", 0.93)); if (!bl) return;
+    const nm = (WG.solo ? `${WG.solo.n} win` : `${WG.m.home.trim() || "Home"} vs ${WG.m.away.trim() || "Visitor"}`).replace(/[^\w .-]+/g, "").trim() + ".jpg", file = new File([bl], nm, { type: "image/jpeg" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e && e.name === "AbortError") return; if (e && e.name === "NotAllowedError") { $("wgMsg").textContent = "Picture ready. Tap Share or save again."; return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); $("wgMsg").textContent = "Picture saved to your downloads.";
+  });
+  $("wgClose").addEventListener("click", closePic);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wgModal").hidden) closePic(); });
 
   // ---- Live sharing: one shared meet document; scorers write, everyone else watches. ----
   let docRef = null, syncTimer = null, writing = false, dirty = false, userKnown = true;
@@ -4635,7 +4838,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 132";
+  const APP_VERSION = "Update 133";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
