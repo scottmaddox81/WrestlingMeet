@@ -433,6 +433,10 @@ body:not([data-view="home"]) .appbar-in { gap: 8px; } .homeb { margin-right: aut
 .wgbox { height: min(46vh, 520px); display: flex; justify-content: center; align-items: center; } .wgbox canvas { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); background: #0e4a27; } .wgbox canvas.mv { touch-action: none; cursor: grab; }
 .wg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .wg-row[hidden], .mf[hidden] { display: none; } .wg-row .btn { min-height: 44px; } .wg-row .btn[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; } .wg-row .btn:disabled { opacity: .45; }
 .wg-ck { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; } .wg-ck input { width: 22px; height: 22px; accent-color: var(--green); } #wgHint { text-align: center; min-height: 1.45em; } #wgMsg:empty { display: none; } #wgSel { font-size: 16px; min-height: 44px; width: 100%; }
+/* Live follow */
+.lfb { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; } .lfb::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #7f8c84; } .lfb.on { border-color: #f0575e; } .lfb.on::before { background: #f0575e; } .lfb.bad::before { background: #f0a840; }
+.lf-qr { align-self: center; width: 190px; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--line); } .lf-qr svg { display: block; width: 100%; height: auto; }
+.lf-st { margin: 0; font-weight: 600; } #lfGo[data-on] { background: var(--surface); color: var(--red); border-color: var(--red); } #lfNew { align-self: center; min-height: 40px; }
 .pm .wg-b { margin-left: auto; align-self: center; flex: none; min-height: 34px; padding: 4px 12px; } .pm .wg-b + .sg-e { margin-left: 0; }
 .bc-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) { .bcard { transition: none; } }
@@ -1029,6 +1033,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     </div>
     <div class="mid">
       <span class="live" id="liveStatus" data-state="connecting">Connecting…</span>
+      <button type="button" class="lfb" id="lfBtn" hidden>Live follow</button>
       <span class="label">On the mat</span>
       <span class="onmat" id="onMat">—</span>
       <span class="prog" id="prog">0 of 14 bouts</span>
@@ -1249,6 +1254,19 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     <div class="wg-row" id="wgPh"><button type="button" class="btn" id="wgPick">Add photo</button><button type="button" class="btn" id="wgNoPh">No photo</button></div>
     <input type="file" id="wgFile" accept="image/*" hidden>
     <button type="button" class="btn cmb" id="wgClose">Close</button>
+  </div>
+</div>
+<div class="modal" id="lfModal" hidden role="dialog" aria-modal="true" aria-labelledby="lfT">
+  <div class="mbox">
+    <h2 id="lfT">Live follow</h2>
+    <p class="hint">Anyone with the link can watch the score, clock and wrestlers move as you score. They can't change anything.</p>
+    <p class="lf-st" id="lfSt" role="status"></p>
+    <button type="button" class="btn cmb" id="lfGo">Go live</button>
+    <div class="lf-qr" id="lfQr" role="img" aria-label="Code to scan with a phone camera to open the live link"></div>
+    <div class="wg-row"><button type="button" class="btn" id="lfShare">Share link</button><button type="button" class="btn" id="lfCopy">Copy link</button></div>
+    <p class="hint">The link stays the same for every dual scored on this phone, so you only have to send it once.</p>
+    <button type="button" class="linkb" id="lfNew">Make a new link</button>
+    <button type="button" class="btn cmb" id="lfClose">Close</button>
   </div>
 </div>
 <div class="modal" id="closeModal" hidden role="dialog" aria-modal="true" aria-labelledby="cmTitle">
@@ -1591,6 +1609,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   }
 
   let meet = load();
+  const LF = { on: false, room: null, tx: null, timer: 0, key: "", sent: 0, kept: 0, msg: "", busy: false, arm: false }; // live follow
   let canWrite = true;
   let VIEWER = false; // View only (GitHub settings): nothing on this phone changes the team's data
   const $ = (id) => document.getElementById(id);
@@ -2085,6 +2104,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
     return m;
   }
   function loadMeet(m) {
+    if (LF.on) lfStop(); // live follow is for the dual it was started on
     try { localStorage.removeItem(SNAP_KEY); } catch (e) {}
     lastDone = -1; clearTimeout(autoT);
     meet = m; last = { h: null, a: null }; openMS.clear();
@@ -3239,6 +3259,85 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
       if (stale) clearTimeout(stale);
       setLive(err && err.code === "revoked" ? "local" : "error");
     });
+  }
+
+  // ---- Live follow: people with the link watch this dual on live.html. This side sends a small copy of the scoreboard whenever it changes
+  // (see live.js for how it travels), and every 10 seconds so late joiners and clocks stay right. ----
+  const LF_KEY = "matbook.live";
+  function lfKeep() { try { localStorage.setItem(LF_KEY, JSON.stringify({ room: LF.room, on: LF.on ? Date.now() : 0 })); } catch (e) {} }
+  const lfUrl = () => new URL("live.html#" + LF.room.id + LF.room.key, location.href.split(/[?#]/)[0]).href;
+  function lfScript(src, ok) { return ok() ? Promise.resolve() : new Promise((res, rej) => { const x = document.createElement("script"); x.src = src; x.onload = () => ok() ? res() : rej(new Error("load")); x.onerror = () => { x.remove(); rej(new Error("load")); }; document.head.appendChild(x); }); }
+  async function lfReady() {
+    await Promise.all([lfScript("live.js?v=135", () => window.MatLive), lfScript("qr.js?v=135", () => window.qrcode)]);
+    if (!window.MatLive.ok) throw new Error("old");
+    if (!LF.room) { LF.room = await window.MatLive.makeRoom(); lfKeep(); }
+  }
+  // What followers see. key leaves out the ticking part of the clocks, so it only changes when something really happened.
+  function lfState() {
+    const o = order(), wt = WEIGHTS[meet.division], T = totals(), res = (b) => (TYPES[b.t] ? TYPES[b.t].short : "") + (b.d.trim() ? " " + b.d.trim() : "");
+    const run = o.find((i) => TK.some((k) => meet.bouts[i].tm[k].at)), i = REC.open && !REC.file && !REC.tour ? REC.i : run !== undefined ? run : T.final ? o[13] : curBout();
+    const b = meet.bouts[i], t = tally(b.log), c = t.c, d = done(b), f = []; let per = 1;
+    t.items.forEach((x, n) => { if (x.mark) { per = x.mark; return; } if (x.fix) return; const at = b.lt && b.lt[n] != null ? b.lt[n] : null;
+      f.push(x.ch ? { s: x.ch, l: x.v === "D" ? "deferred" : "chose " + CHW[x.v], c: 1, r: per } : { s: x.s, to: x.p ? x.to : "", p: x.p, l: x.lab, r: per, t: at }); });
+    const tg = (s) => [c[s].S ? `Stalling ${c[s].S}` : "", c[s].C ? `Caution ${c[s].C}` : "", c[s].P ? `Penalty ${c[s].P}` : ""].filter(Boolean).join(" · ");
+    const tk = TK.filter((k) => b.tm[k].at || k === "m"), ck = (k) => ({ el: tv(b.tm[k]), run: !!b.tm[k].at, lim: limOf(b, k) });
+    const st = { t: [teamOf("h"), teamOf("a")], sc: [T.Hf, T.Af], fin: T.final,
+      b: o.map((n) => { const q = meet.bouts[n]; return { wt: wt[n], n: [q.h.trim(), q.a.trim()], w: done(q) ? q.w : "", r: done(q) ? res(q) : "" }; }),
+      c: { i: o.indexOf(i), wt: wt[i], n: [b.h.trim(), b.a.trim()], x: [t.h, t.a], p: t.per, q: !d && choicePending(b, t) ? 1 : 0, o: d ? "" : posOf(posLog(b)), w: d ? b.w : "", r: d ? res(b) : "", g: [tg("h"), tg("a")], f: f.slice(-40), fn: f.length } };
+    const key = JSON.stringify([st, tk.map((k) => [k, b.tm[k].at ? b.tm[k].at - b.tm[k].el : b.tm[k].el])]);
+    st.c.k = ck("m"); st.c.tm = tk.filter((k) => k !== "m").map((k) => Object.assign({ s: k[1], k: k[0] === "i" ? "Injury" : "Blood" }, ck(k)));
+    return { st, key };
+  }
+  function lfTick(force) {
+    if (!LF.on || !LF.tx) return; const x = lfState(), now = Date.now();
+    if (!force && x.key === LF.key && now - LF.sent < 10000) return;
+    if (now - LF.kept > 60000) { LF.kept = now; lfKeep(); }
+    LF.key = x.key; LF.sent = now; LF.tx.send(Object.assign({ s: now, on: true, u: LF.ses }, x.st));
+  }
+  function lfPaint() {
+    const n = LF.tx ? LF.tx.n() : 0, w = LF.tx ? LF.tx.watching() : 0, btn = $("lfBtn");
+    btn.classList.toggle("on", LF.on && n > 0); btn.classList.toggle("bad", LF.on && !n);
+    btn.textContent = !LF.on ? "Live follow" : n ? `Live · ${w} watching` : "Live · no signal";
+    $("lfSt").textContent = LF.msg || (!LF.on ? "Not live right now." : n ? `You're live. ${w === 1 ? "1 person is" : w + " people are"} watching.` : "Connecting. If this doesn't change, try cell data instead of Wi-Fi.");
+    const go = $("lfGo"); go.textContent = LF.on ? "Stop live" : "Go live"; go.toggleAttribute("data-on", LF.on); go.classList.toggle("gobtn", !LF.on);
+    ["lfShare", "lfCopy", "lfNew"].forEach((k) => { $(k).disabled = !LF.room; });
+  }
+  async function lfStart() {
+    if (LF.on || LF.busy || !canWrite) return; LF.busy = true; LF.msg = "";
+    try { await lfReady(); LF.tx = await window.MatLive.broadcast(LF.room, () => lfPaint()); LF.on = true; LF.ses = Date.now(); LF.key = ""; LF.timer = setInterval(() => lfTick(), 250); LF.kept = Date.now(); lfKeep(); lfTick(true); }
+    catch (e) { LF.msg = "Couldn't start. Check your signal and try again."; }
+    LF.busy = false; lfPaint();
+  }
+  // The last score stays up for followers, marked as ended.
+  function lfStop() {
+    if (!LF.on) return; clearInterval(LF.timer); LF.on = false; lfKeep();
+    LF.tx.send(Object.assign({ s: Date.now(), on: false }, lfState().st)); LF.tx.close(); LF.tx = null; lfPaint();
+  }
+  function lfCode() {
+    if (!LF.room || !window.qrcode) { $("lfQr").innerHTML = ""; return; }
+    const q = window.qrcode(0, "M"); q.addData(lfUrl()); q.make(); $("lfQr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+  async function lfOpen() { LF.msg = ""; LF.arm = false; $("lfNew").textContent = "Make a new link"; $("lfModal").hidden = false; lfPaint(); try { await lfReady(); lfCode(); } catch (e) { LF.msg = e.message === "old" ? "This browser can't go live. Update your phone and try again." : "No signal. Connect to the internet, then open this again."; } lfPaint(); }
+  async function lfCopy() { try { await navigator.clipboard.writeText(lfUrl()); LF.msg = "Link copied."; } catch (e) { LF.msg = "Couldn't copy. Use Share link instead."; } lfPaint(); setTimeout(() => { LF.msg = ""; lfPaint(); }, 2500); }
+  $("lfBtn").addEventListener("click", lfOpen);
+  $("lfGo").addEventListener("click", () => { if (LF.on) lfStop(); else lfStart(); });
+  $("lfCopy").addEventListener("click", lfCopy);
+  $("lfShare").addEventListener("click", async () => { if (!navigator.share) { lfCopy(); return; } try { await navigator.share({ title: `Follow ${myTeam()} wrestling live`, url: lfUrl() }); } catch (e) { if (!e || e.name !== "AbortError") lfCopy(); } });
+  $("lfNew").addEventListener("click", async () => {
+    if (!LF.arm) { LF.arm = true; $("lfNew").textContent = "Tap again: the old link stops working"; return; }
+    const was = LF.on; LF.arm = false; $("lfNew").textContent = "Make a new link";
+    if (was) { clearInterval(LF.timer); LF.on = false; LF.tx.wipe(); LF.tx.close(); LF.tx = null; }
+    LF.room = null; try { await lfReady(); lfCode(); if (was) await lfStart(); LF.msg = "New link ready. Share it again."; } catch (e) { LF.msg = "Couldn't make a new link."; } lfPaint();
+  });
+  const lfHide = () => { $("lfModal").hidden = true; LF.arm = false; };
+  $("lfClose").addEventListener("click", lfHide);
+  $("lfModal").addEventListener("click", (e) => { if (e.target === $("lfModal")) lfHide(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("lfModal").hidden) lfHide(); });
+  // Reopening the app in the middle of a dual picks up where it left off.
+  function lfInit() {
+    if (window.claude) return; $("lfBtn").hidden = false; $("liveStatus").hidden = true;
+    try { const x = JSON.parse(localStorage.getItem(LF_KEY) || "null"); if (x && x.room && x.room.id && x.room.key && x.room.jwk) { LF.room = x.room; if (x.on && Date.now() - x.on < 6 * 3600000 && meetHasData()) lfStart(); } } catch (e) {}
+    lfPaint(); window.addEventListener("online", () => { if (LF.on) lfTick(true); });
   }
 
   // ---- Video recording: camera frames drawn onto a canvas with a scorebug, and the canvas is recorded. ----
@@ -4836,7 +4935,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   // Season stats were first drawn before tournaments loaded; draw them again with tournaments included.
   renderStats();
   // ---- App flow: a home screen with cards; each section is its own page. ----
-  const APP_VERSION = "Update 134";
+  const APP_VERSION = "Update 135";
   const VIEW_KEY = "dualMeetScorer.view";
   const VIEWS = { home: "", dual: "", tours: "", stats: "", rosters: "Rosters", saved: "", settings: "", profile: "", import: "", schedule: "", scout: "", more: "" };
   // Which views each part of the page belongs to.
@@ -5568,6 +5667,7 @@ input:not([type=checkbox]):not([type=radio]):not(.team-name), select, textarea {
   if ("serviceWorker" in navigator && /^https:$/.test(location.protocol) && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {});
   goLive().catch(() => setLive("local"));
   setInterval(tick, 250);
+  lfInit();
 })();
 </script>
 
